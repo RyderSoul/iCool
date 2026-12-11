@@ -18,13 +18,14 @@
 ### 本地设备状态
 
 - **Mac mini**：
-  - 源码保留在 `/Users/ryder/Documents/mac/c001apk-compose`（8.6 MB）。
+  - 正式独立项目目录：`/Users/ryder/Code/iCool`（已注册为 AiHub-T3 独立项目 `iCool`，与 `AiHub-T3`、`flclash`、`AIInterviewAssistant` 平级）。
   - `gh 2.107.0` 已永久登录 `RyderSoul`。
   - 本地 Android SDK / Gradle / JDK 17 缓存已清空腾回空间。
 - **MacBook**：
-  - 准备接手真机调试与 UI 细节精修：
+  - 推荐同路径克隆并在 AiHub-T3 中注册为独立项目 `iCool`，接手真机调试与 UI 细节精修：
     ```bash
-    git clone https://github.com/RyderSoul/iCool.git
+    mkdir -p ~/Code && git clone https://github.com/RyderSoul/iCool.git ~/Code/iCool
+    cd ~/Code/iCool && git remote add upstream https://github.com/bggRGjQaUbCoE/c001apk-compose.git
     ```
 
 ---
