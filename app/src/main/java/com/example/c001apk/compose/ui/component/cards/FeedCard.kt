@@ -1,7 +1,8 @@
 package com.example.c001apk.compose.ui.component.cards
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,20 +12,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Message
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.ThumbUpAlt
-import androidx.compose.material.icons.filled.ThumbUpOffAlt
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -39,22 +40,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.base.LikeType
 import com.example.c001apk.compose.ui.component.CoilLoader
-import com.example.c001apk.compose.ui.component.IconText
 import com.example.c001apk.compose.ui.component.LinkText
 import com.example.c001apk.compose.ui.component.NineImageView
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.IosTagPill
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.DateUtils.fromToday
@@ -81,27 +88,27 @@ fun FeedCard(
     onDelete: ((String, LikeType, String?) -> Unit)? = null,
     onBlockUser: (String) -> Unit,
 ) {
-    val horizontal = if (isFeedContent) 16.dp else 10.dp
-    // val vertical = if (isFeedContent) 12.dp else 10.dp
+    val ios = LocalIosColors.current
+    val horizontal = IosSpacing.ScreenHorizontal
+    val cardShape = if (isFeedContent) RectangleShape else RoundedCornerShape(IosRadii.Card)
+
     Column(
         modifier = run {
-            val tmp = modifier
+            val base = modifier
                 .fillMaxWidth()
                 .wrapContentHeight()
-                .clip(
-                    if (isFeedContent) RectangleShape
-                    else RoundedCornerShape(12.0.dp)
-                )
-                .background(
-                    if (isFeedContent) MaterialTheme.colorScheme.surface
-                    else cardBg()
-                )
-            if (isFeedContent)
-                tmp.longClick {
+                .clip(cardShape)
+                .background(ios.surfaceCard, cardShape)
+                .let {
+                    if (isFeedContent) it
+                    else it.border(0.5.dp, ios.cardBorder, cardShape)
+                }
+            if (isFeedContent) {
+                base.longClick {
                     onCopyText(data.message)
                 }
-            else
-                tmp.combinedClickable(
+            } else {
+                base.combinedClickable(
                     onClick = {
                         onViewFeed(data.id.orEmpty(), false)
                     },
@@ -109,11 +116,12 @@ fun FeedCard(
                         onCopyText(data.message)
                     }
                 )
+            }
         }
     ) {
         if (!isFeedContent) {
             FeedHeader(
-                modifier = Modifier.padding(start = horizontal),
+                modifier = Modifier.padding(horizontal = horizontal),
                 data = data,
                 onViewUser = onViewUser,
                 isFeedContent = false,
@@ -136,7 +144,7 @@ fun FeedCard(
         FeedBottomInfo(
             modifier = Modifier
                 .padding(horizontal = horizontal)
-                .padding(bottom = if (data.targetRow == null && data.relationRows.isNullOrEmpty()) 12.dp else 0.dp),
+                .padding(bottom = if (data.targetRow == null && data.relationRows.isNullOrEmpty()) 14.dp else 0.dp),
             isFeedContent = isFeedContent,
             ip = data.ipLocation.orEmpty(),
             dateline = data.dateline ?: 0,
@@ -155,7 +163,7 @@ fun FeedCard(
             like = data.userAction?.like
         )
         FeedRows(
-            modifier = Modifier.padding(bottom = 10.dp),
+            modifier = Modifier.padding(bottom = 14.dp),
             isFeedContent = isFeedContent,
             relationRows = data.relationRows,
             targetRow = data.targetRow,
@@ -191,8 +199,8 @@ fun FeedRows(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = if (isFeedContent) 16.dp else 10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = IosSpacing.ScreenHorizontal)
         ) {
             dataList.forEach {
                 item(key = it.url) {
@@ -207,7 +215,6 @@ fun FeedRows(
             }
         }
     }
-
 }
 
 @Composable
@@ -222,38 +229,98 @@ fun FeedBottomInfo(
     onLike: () -> Unit,
     like: Int?,
 ) {
+    val ios = LocalIosColors.current
+    val isLiked = like == 1
+    val likeContainerColor by animateColorAsState(
+        targetValue = if (isLiked) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        else ios.surfaceElevated,
+        animationSpec = tween(durationMillis = 200),
+        label = "feedLikeContainer",
+    )
+    val likeContentColor by animateColorAsState(
+        targetValue = if (isLiked) MaterialTheme.colorScheme.primary else ios.labelSecondary,
+        animationSpec = tween(durationMillis = 200),
+        label = "feedLikeContent",
+    )
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 10.dp)
+            .padding(top = 12.dp)
     ) {
-        Text(
-            modifier = Modifier.weight(1f),
-            text = if (isFeedContent) {
-                if (ip.isNotEmpty()) "发布于 $ip"
-                else EMPTY_STRING
-            } else fromToday(dateline),
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-            color = MaterialTheme.colorScheme.outline
+        IosHairlineDivider(
+            modifier = Modifier.padding(bottom = 10.dp)
         )
 
-        IconText(
-            imageVector = Icons.AutoMirrored.Outlined.Message,
-            title = replyNum,
-            onClick = onViewFeed,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                modifier = Modifier.weight(1f),
+                text = if (isFeedContent) {
+                    if (ip.isNotEmpty()) "发布于 $ip" else EMPTY_STRING
+                } else {
+                    fromToday(dateline)
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = ios.labelSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
 
-        IconText(
-            modifier = Modifier.padding(start = 10.dp),
-            imageVector = if (like == 1) Icons.Filled.ThumbUpAlt
-            else Icons.Default.ThumbUpOffAlt,
-            title = likeNum,
-            onClick = onLike,
-            isLike = like == 1,
-        )
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(ios.surfaceElevated)
+                    .clickable(onClick = onViewFeed)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Message,
+                    contentDescription = null,
+                    tint = ios.labelSecondary,
+                    modifier = Modifier.size(14.dp),
+                )
+                if (replyNum.isNotEmpty()) {
+                    Text(
+                        text = replyNum,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ios.labelSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(likeContainerColor)
+                    .clickable(onClick = onLike)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = if (isLiked) Icons.Filled.ThumbUpAlt else Icons.Outlined.ThumbUp,
+                    contentDescription = null,
+                    tint = likeContentColor,
+                    modifier = Modifier.size(14.dp),
+                )
+                if (likeNum.isNotEmpty()) {
+                    Text(
+                        text = likeNum,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = likeContentColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
-
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -266,13 +333,17 @@ fun FeedMessage(
     onViewFeed: (String, Boolean) -> Unit,
     onCopyText: (String?) -> Unit,
 ) {
+    val ios = LocalIosColors.current
+    val quotedShape = RoundedCornerShape(IosRadii.Media)
+    val labelPrimaryArgb = ios.labelPrimary.toArgb()
 
     if (!data.messageTitle.isNullOrEmpty()) {
         LinkText(
             text = data.messageTitle,
-            textSize = 16f,
+            textSize = 17f,
             isBold = true,
-            lineSpacingMultiplier = 1.3f,
+            lineSpacingMultiplier = 1.32f,
+            color = labelPrimaryArgb,
             modifier = modifier.padding(top = 10.dp),
             onOpenLink = onOpenLink
         )
@@ -280,9 +351,10 @@ fun FeedMessage(
     if (!data.message.isNullOrEmpty()) {
         LinkText(
             text = data.message,
-            textSize = 16f,
-            lineSpacingMultiplier = 1.3f,
-            modifier = modifier.padding(top = 10.dp),
+            textSize = 15.5f,
+            lineSpacingMultiplier = 1.35f,
+            color = labelPrimaryArgb,
+            modifier = modifier.padding(top = 8.dp),
             onOpenLink = onOpenLink
         )
     }
@@ -298,32 +370,30 @@ fun FeedMessage(
 
     if (!data.forwardSourceType.isNullOrEmpty()) {
         if (data.forwardSourceFeed == null) {
-            Text(
-                text = "动态已被删除",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.outline,
+            Box(
                 modifier = modifier
                     .padding(top = 10.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(
-                        if (isFeedContent)
-                            cardBg()
-                        else
-                            MaterialTheme.colorScheme.surface
-                    )
-                    .padding(10.dp)
-            )
+                    .fillMaxWidth()
+                    .clip(quotedShape)
+                    .background(ios.surfaceElevated, quotedShape)
+                    .border(0.5.dp, ios.cardBorder, quotedShape)
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = "动态已被删除",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ios.labelSecondary,
+                )
+            }
         } else {
+            val primaryColor = MaterialTheme.colorScheme.primary
             Column(
                 modifier = modifier
                     .padding(top = 10.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(
-                        if (isFeedContent)
-                            cardBg()
-                        else
-                            MaterialTheme.colorScheme.surface
-                    )
+                    .fillMaxWidth()
+                    .clip(quotedShape)
+                    .background(ios.surfaceElevated, quotedShape)
+                    .border(0.5.dp, ios.cardBorder, quotedShape)
                     .combinedClickable(
                         onClick = {
                             onOpenLink(data.forwardSourceFeed.url.orEmpty(), null)
@@ -332,25 +402,40 @@ fun FeedMessage(
                             onCopyText(data.forwardSourceFeed.message)
                         }
                     )
-                    .padding(10.dp)
+                    .drawBehind {
+                        val barWidth = 3.dp.toPx()
+                        val paddingPx = 12.dp.toPx()
+                        drawRoundRect(
+                            color = primaryColor,
+                            topLeft = Offset(paddingPx, paddingPx),
+                            size = Size(barWidth, (size.height - paddingPx * 2f).coerceAtLeast(0f)),
+                            cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                        )
+                    }
+                    .padding(start = 25.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
             ) {
                 if (!data.forwardSourceFeed.messageTitle.isNullOrEmpty()) {
                     LinkText(
                         text = """<a class="feed-link-uname" href="/u/${data.forwardSourceFeed.uid}">@${data.forwardSourceFeed.username}</a>: ${data.forwardSourceFeed.messageTitle}""",
                         onOpenLink = onOpenLink,
-                        lineSpacingMultiplier = 1.2f,
+                        lineSpacingMultiplier = 1.25f,
+                        color = labelPrimaryArgb,
                     )
-                    if (!data.forwardSourceFeed.message.isNullOrEmpty())
+                    if (!data.forwardSourceFeed.message.isNullOrEmpty()) {
                         LinkText(
                             text = data.forwardSourceFeed.message,
                             onOpenLink = onOpenLink,
-                            lineSpacingMultiplier = 1.2f,
+                            lineSpacingMultiplier = 1.25f,
+                            color = labelPrimaryArgb,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
+                    }
                 } else {
                     LinkText(
                         text = """<a class="feed-link-uname" href="/u/${data.forwardSourceFeed.uid}">@${data.forwardSourceFeed.username}</a>: ${data.forwardSourceFeed.message}""",
                         onOpenLink = onOpenLink,
-                        lineSpacingMultiplier = 1.2f,
+                        lineSpacingMultiplier = 1.25f,
+                        color = labelPrimaryArgb,
                     )
                 }
                 if (!data.forwardSourceFeed.picArr.isNullOrEmpty()) {
@@ -369,21 +454,24 @@ fun FeedMessage(
 
     if (!data.replyRows.isNullOrEmpty()) {
         val reply = data.replyRows?.getOrNull(0)
-        val replyPic = when (reply?.pic) {
-            EMPTY_STRING -> EMPTY_STRING
-            else -> """ <a class=\"feed-forward-pic\" href=${reply?.pic}>查看图片(${reply?.picArr?.size})</a>"""
+        val replyPic = if (!reply?.pic.isNullOrEmpty()) {
+            """ <a class="feed-forward-pic" href="${reply?.pic}">查看图片(${reply?.picArr?.size ?: 0})</a>"""
+        } else {
+            EMPTY_STRING
         }
         LinkText(
             text = """<a class="feed-link-uname" href="/u/${reply?.uid}">${reply?.username}</a>: ${reply?.message}$replyPic""",
             onOpenLink = onOpenLink,
-            lineSpacingMultiplier = 1.2f,
+            lineSpacingMultiplier = 1.25f,
             imgList = reply?.picArr,
             textSize = 14f,
+            color = labelPrimaryArgb,
             modifier = modifier
                 .padding(top = 10.dp)
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surface)
+                .clip(quotedShape)
+                .background(ios.surfaceElevated, quotedShape)
+                .border(0.5.dp, ios.cardBorder, quotedShape)
                 .combinedClickable(
                     onClick = {
                         onViewFeed(data.id.orEmpty(), true)
@@ -392,135 +480,75 @@ fun FeedMessage(
                         onCopyText(reply?.message)
                     }
                 )
-                .padding(10.dp)
+                .padding(12.dp)
         )
     }
 
     if (!data.extraUrl.isNullOrEmpty()) {
-        ConstraintLayout(
+        Row(
             modifier = modifier
                 .padding(top = 10.dp)
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(
-                    if (isFeedContent)
-                        cardBg()
-                    else
-                        MaterialTheme.colorScheme.surface
-                )
+                .clip(quotedShape)
+                .background(ios.surfaceElevated, quotedShape)
+                .border(0.5.dp, ios.cardBorder, quotedShape)
                 .clickable {
                     onOpenLink(data.extraUrl, data.extraTitle)
                 }
-                .padding(10.dp)
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val (pic, title, url) = createRefs()
-
+            val thumbShape = RoundedCornerShape(IosRadii.Thumb)
             if (!data.extraPic.isNullOrEmpty()) {
                 CoilLoader(
                     url = data.extraPic,
                     modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .constrainAs(pic) {
-                            top.linkTo(parent.top)
-                            bottom.linkTo(parent.bottom)
-                            start.linkTo(parent.start)
-                            height = Dimension.fillToConstraints
-                        })
+                        .size(44.dp)
+                        .clip(thumbShape)
+                        .background(ios.artworkPlaceholder, thumbShape)
+                        .border(0.5.dp, ios.artworkBorder, thumbShape)
+                )
             } else {
                 Box(
                     modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .constrainAs(pic) {
-                            top.linkTo(parent.top)
-                            bottom.linkTo(parent.bottom)
-                            start.linkTo(parent.start)
-                            height = Dimension.fillToConstraints
-                        }
-                        .background(MaterialTheme.colorScheme.primary),
+                        .size(44.dp)
+                        .clip(thumbShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), thumbShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        imageVector = Icons.Default.Link,
+                    Icon(
+                        imageVector = Icons.Rounded.Link,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
 
-            if (!data.extraTitle.isNullOrEmpty()) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (!data.extraTitle.isNullOrEmpty()) {
+                    Text(
+                        text = data.extraTitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ios.labelPrimary,
+                    )
+                }
                 Text(
-                    text = data.extraTitle,
+                    text = data.extraUrl,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
-                    modifier = Modifier
-                        .padding(start = 10.dp)
-                        .constrainAs(title) {
-                            start.linkTo(pic.end)
-                            top.linkTo(parent.top)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelSecondary,
                 )
             }
-
-            Text(
-                text = data.extraUrl,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
-                modifier = Modifier
-                    .padding(start = 10.dp)
-                    .constrainAs(url) {
-                        start.linkTo(pic.end)
-                        top.linkTo(if (!data.extraTitle.isNullOrEmpty()) title.bottom else parent.top)
-                        end.linkTo(parent.end)
-                        width = Dimension.fillToConstraints
-                    }
-            )
         }
     }
-
-    /*if (!data.picArr.isNullOrEmpty()) {
-
-        val imageWidth = (minOf(screenWidth, screenHeight) - 46 * density) / 3f / density
-
-        val column = when (data.picArr.size) {
-            in 1..3 -> 1
-            in 4..6 -> 2
-            in 7..9 -> 3
-            else -> 0
-        }
-
-        val context = LocalContext.current
-        LazyVerticalGrid(
-            modifier = Modifier
-                .padding(top = 10.dp)
-                .height((column * imageWidth).dp + 3.dp * (column - 1)),
-            columns = GridCells.Fixed(3)
-        ) {
-            itemsIndexed(data.picArr) { index, item ->
-
-                val startPadding = if (index % 3 == 0) 0.dp else 3.dp
-                val topPadding = if (index > 2) 3.dp else 0.dp
-
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data("$item$SUFFIX_THUMBNAIL")
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .padding(start = startPadding, top = topPadding)
-                        .clip(MaterialTheme.shapes.medium)
-                        .size(imageWidth.dp)
-                )
-            }
-        }
-    }*/
 }
 
 @Composable
@@ -534,136 +562,129 @@ fun FeedHeader(
     onDelete: ((String, LikeType, String?) -> Unit)? = null,
     onBlockUser: ((String) -> Unit)? = null,
 ) {
-
-    val vertical = if (isFeedContent) 12.dp else 10.dp
+    val ios = LocalIosColors.current
+    val avatarSize = if (isFeedTop) 32.dp else 40.dp
+    val topPadding = if (isFeedTop) 0.dp else 14.dp
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    ConstraintLayout(
+    val subtitleText = if (isFeedContent) {
+        fromToday(data.dateline ?: 0)
+    } else {
+        data.infoHtml.orEmpty().richToString()
+    }
+    val deviceText = data.deviceTitle?.richToString().orEmpty()
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .wrapContentHeight()
+            .padding(top = topPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val (avatar, username, from, device, expand, stickTop) = createRefs()
-
         CoilLoader(
             url = data.userAvatar,
             modifier = Modifier
-                .padding(top = vertical)
+                .size(avatarSize)
                 .clip(CircleShape)
-                .aspectRatio(1f, false)
-                .constrainAs(avatar) {
-                    top.linkTo(username.top)
-                    bottom.linkTo(device.bottom)
-                    start.linkTo(parent.start)
-                    height = Dimension.fillToConstraints
-                }
+                .background(ios.artworkPlaceholder, CircleShape)
+                .border(0.5.dp, ios.artworkBorder, CircleShape)
                 .clickable {
                     onViewUser(data.uid.orEmpty())
                 },
         )
 
-        Text(
-            modifier = Modifier
-                .padding(
-                    start = 10.dp,
-                    top = vertical,
-                    end = if (isFeedTop) 0.dp else if (!isFeedContent) 10.dp else 16.dp
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    modifier = Modifier.weight(1f, fill = false),
+                    text = data.username.orEmpty(),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = if (isFeedTop) 14.sp else 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = ios.labelPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                .constrainAs(username) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(parent.top)
-                    end.linkTo(
-                        if (isFeedContent) parent.end
-                        else if (data.isStickTop == 1) stickTop.start
-                        else expand.start
+
+                if (!isFeedContent && data.isStickTop == 1) {
+                    IosTagPill(
+                        text = "置顶",
+                        containerColor = ios.accentOrange.copy(alpha = 0.14f),
+                        contentColor = ios.accentOrange,
                     )
-                    width = Dimension.fillToConstraints
-                },
-            text = data.username.orEmpty(),
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+                }
+            }
 
-        if (!isFeedContent && data.isStickTop == 1) {
-            Text(
-                text = "置顶",
-                modifier = Modifier
-                    .padding(top = 10.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                    .constrainAs(stickTop) {
-                        top.linkTo(username.top)
-                        bottom.linkTo(username.bottom)
-                        end.linkTo(expand.start)
+            if (isFeedContent || subtitleText.isNotEmpty() || deviceText.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (isFeedContent || subtitleText.isNotEmpty()) {
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ios.labelSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
-                    .padding(horizontal = 6.dp),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 10.sp)
-            )
+
+                    if (deviceText.isNotBlank()) {
+                        val chipShape = RoundedCornerShape(IosRadii.Badge)
+                        Row(
+                            modifier = Modifier
+                                .clip(chipShape)
+                                .background(ios.surfaceElevated, chipShape)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Smartphone,
+                                contentDescription = null,
+                                tint = ios.labelSecondary,
+                                modifier = Modifier.size(11.dp),
+                            )
+                            Text(
+                                text = deviceText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = ios.labelSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
         }
-
-        if (isFeedContent || !data.infoHtml.isNullOrEmpty()) {
-            Text(
-                modifier = Modifier
-                    .padding(start = 10.dp)
-                    .constrainAs(from) {
-                        start.linkTo(avatar.end)
-                        top.linkTo(username.bottom)
-                    },
-                text = if (isFeedContent) fromToday(
-                    data.dateline ?: 0
-                ) else data.infoHtml.orEmpty().richToString(),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.outline,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-
-        IconText(
-            modifier = Modifier
-                .padding(
-                    start = 10.dp,
-                    end = if (isFeedTop) 0.dp else if (!isFeedContent) 10.dp else 16.dp
-                )
-                .constrainAs(device) {
-                    start.linkTo(if (isFeedContent || !data.infoHtml.isNullOrEmpty()) from.end else avatar.end)
-                    if (isFeedContent || !data.infoHtml.isNullOrEmpty())
-                        bottom.linkTo(from.bottom)
-                    else
-                        top.linkTo(username.bottom)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                },
-            imageVector = Icons.Default.Smartphone,
-            title = data.deviceTitle?.richToString().orEmpty(),
-            textSize = 13f,
-        )
 
         if (!isFeedContent) {
-            Box(
-                modifier = Modifier
-                    .aspectRatio(1f, false)
-                    .constrainAs(expand) {
-                        top.linkTo(parent.top)
-                        end.linkTo(parent.end)
-                        bottom.linkTo(device.bottom)
-                        height = Dimension.fillToConstraints
-                    }) {
-
+            Box {
                 IconButton(
+                    modifier = Modifier.size(32.dp),
                     onClick = {
                         dropdownMenuExpanded = true
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ExpandMore,
+                        imageVector = Icons.Rounded.MoreHoriz,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline
+                        tint = ios.labelSecondary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
 
@@ -673,24 +694,25 @@ fun FeedHeader(
                         dropdownMenuExpanded = false
                     },
                 ) {
-                    listOf("Copy", "Block").forEachIndexed { index, menu ->
-                        DropdownMenuItem(
-                            text = { Text(menu) },
-                            onClick = {
-                                dropdownMenuExpanded = false
-                                when (index) {
-                                    0 -> context.copyText(
-                                        getShareText(ShareType.FEED, data.id.orEmpty())
-                                    )
-
-                                    1 -> onBlockUser?.let { it(data.uid.orEmpty()) }
-                                }
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("复制") },
+                        onClick = {
+                            dropdownMenuExpanded = false
+                            context.copyText(
+                                getShareText(ShareType.FEED, data.id.orEmpty())
+                            )
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("屏蔽") },
+                        onClick = {
+                            dropdownMenuExpanded = false
+                            onBlockUser?.let { it(data.uid.orEmpty()) }
+                        }
+                    )
                     if (isLogin) {
                         DropdownMenuItem(
-                            text = { Text("Report") },
+                            text = { Text("举报") },
                             onClick = {
                                 dropdownMenuExpanded = false
                                 onReport?.let { it(data.id.orEmpty(), ReportType.FEED) }
@@ -699,7 +721,7 @@ fun FeedHeader(
                     }
                     if (data.uid == CookieUtil.uid) {
                         DropdownMenuItem(
-                            text = { Text("Delete") },
+                            text = { Text("删除") },
                             onClick = {
                                 dropdownMenuExpanded = false
                                 onDelete?.let { it(data.id.orEmpty(), LikeType.FEED, null) }
@@ -707,10 +729,7 @@ fun FeedHeader(
                         )
                     }
                 }
-
             }
         }
-
     }
-
 }

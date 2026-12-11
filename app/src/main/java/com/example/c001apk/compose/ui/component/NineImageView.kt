@@ -29,30 +29,32 @@ fun NineImageView(
     AndroidView(
         modifier = modifier,
         factory = {
-            NineGridImageView(it).apply {
-                this.colorPrimaryContainer = primaryContainer
-                this.colorOnPrimaryContainer = onPrimaryContainer
-                this.isSingle = isSingle
-                this.userAgent = prefs.userAgent
-            }
+            NineGridImageView(it)
         },
         update = { imageView ->
-            if (!picArr.isNullOrEmpty()) {
-                if (picArr.size == 1 || feedType in listOf("feedArticle", "trade")) {
-                    val imageLp = getImageLp(pic ?: picArr[0])
-                    imageView.imgWidth = imageLp.first
-                    imageView.imgHeight = imageLp.second
-                }
-                imageView.apply {
-                    val urlList: MutableList<String> = ArrayList()
-                    if (feedType in listOf("feedArticle", "trade") && imgWidth > imgHeight)
-                        if (!pic.isNullOrEmpty()) urlList.add("$pic$SUFFIX_THUMBNAIL")
-                        else urlList.add("${picArr[0]}$SUFFIX_THUMBNAIL")
-                    else
-                        urlList.addAll(picArr.map { "$it$SUFFIX_THUMBNAIL" })
-                    setUrlList(urlList)
-                }
+            imageView.colorPrimaryContainer = primaryContainer
+            imageView.colorOnPrimaryContainer = onPrimaryContainer
+            imageView.isSingle = isSingle
+            imageView.userAgent = prefs.userAgent
+
+            if (picArr.isNullOrEmpty()) {
+                imageView.setUrlList(emptyList())
+                return@AndroidView
             }
+
+            if (picArr.size == 1 || feedType in listOf("feedArticle", "trade")) {
+                val imageLp = getImageLp(pic ?: picArr[0])
+                imageView.imgWidth = imageLp.first
+                imageView.imgHeight = imageLp.second
+            }
+            val urlList: MutableList<String> = ArrayList()
+            if (feedType in listOf("feedArticle", "trade") && imageView.imgWidth > imageView.imgHeight) {
+                if (!pic.isNullOrEmpty()) urlList.add("$pic$SUFFIX_THUMBNAIL")
+                else urlList.add("${picArr[0]}$SUFFIX_THUMBNAIL")
+            } else {
+                urlList.addAll(picArr.map { "$it$SUFFIX_THUMBNAIL" })
+            }
+            imageView.setUrlList(urlList)
         }
     )
 }

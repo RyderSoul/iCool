@@ -1,23 +1,33 @@
 package com.example.c001apk.compose.ui.component.cards
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/12
@@ -29,70 +39,75 @@ fun FeedReplySortCard(
     selected: Int = 0,
     updateSortReply: (Int) -> Unit,
 ) {
+    val ios = LocalIosColors.current
+    val segmentShape = RoundedCornerShape(10.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .background(MaterialTheme.colorScheme.surface),
+            .background(ios.surfaceCard),
     ) {
-        HorizontalDivider()
-
         Row(
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = IosSpacing.ScreenHorizontal, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "评论",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = ios.labelPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
 
-            Text(
-                text = "共 $replyCount 回复",
+                if (replyCount.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(ios.surfaceElevated)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = replyCount,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ios.labelSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 16.dp)
-                    .padding(vertical = 2.dp),
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            VerticalDivider()
-
-            FeedReplySortCardItem(
-                title = "默认",
-                isSelected = selected == 0,
-                updateSortReply = {
-                    updateSortReply(0)
+                    .clip(segmentShape)
+                    .background(ios.surfaceElevated, segmentShape)
+                    .padding(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                val tabs = listOf("默认", "最新", "热门", "楼主")
+                tabs.forEachIndexed { index, title ->
+                    FeedReplySortCardItem(
+                        title = title,
+                        isSelected = selected == index,
+                        updateSortReply = { updateSortReply(index) }
+                    )
                 }
-            )
-
-            FeedReplySortCardItem(
-                title = "最新",
-                isSelected = selected == 1,
-                updateSortReply = {
-                    updateSortReply(1)
-                }
-            )
-
-            FeedReplySortCardItem(
-                title = "热门",
-                isSelected = selected == 2,
-                updateSortReply = {
-                    updateSortReply(2)
-                }
-            )
-
-            FeedReplySortCardItem(
-                modifier = Modifier.padding(end = 16.dp),
-                title = "楼主",
-                isSelected = selected == 3,
-                updateSortReply = {
-                    updateSortReply(3)
-                }
-            )
-
+            }
         }
 
-        HorizontalDivider()
+        IosHairlineDivider()
     }
-
 }
 
 @Composable
@@ -102,23 +117,40 @@ fun FeedReplySortCardItem(
     isSelected: Boolean,
     updateSortReply: () -> Unit,
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .clickable {
-                updateSortReply()
-            }
-            .background(
-                if (isSelected)
-                    MaterialTheme.colorScheme.secondaryContainer
-                else
-                    MaterialTheme.colorScheme.surface
-            )
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+    val ios = LocalIosColors.current
+    val pillShape = RoundedCornerShape(7.dp)
+    val bgColor by animateColorAsState(
+        targetValue = if (isSelected) ios.surfaceCard else Color.Transparent,
+        animationSpec = tween(durationMillis = 160),
+        label = "sortPillBg",
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (isSelected) ios.labelPrimary else ios.labelSecondary,
+        animationSpec = tween(durationMillis = 160),
+        label = "sortPillText",
     )
 
-    VerticalDivider(modifier = modifier)
+    Box(
+        modifier = modifier
+            .clip(pillShape)
+            .background(bgColor, pillShape)
+            .let {
+                if (isSelected) it.border(0.5.dp, ios.cardBorder, pillShape)
+                else it
+            }
+            .clickable(onClick = updateSortReply)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 12.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

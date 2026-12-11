@@ -6,12 +6,12 @@ import android.os.Build.VERSION_CODES.Q
 import android.os.Build.VERSION_CODES.S
 import androidx.annotation.FloatRange
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import com.example.c001apk.compose.ThemeType
@@ -28,26 +29,12 @@ import com.example.c001apk.compose.constant.Constants.seedColors
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80,
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+val IosShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 enum class ColorSchemeMode {
@@ -79,7 +66,13 @@ fun C001apkComposeTheme(
             false -> ColorSchemeMode.LIGHT
         }
 
-    val colorScheme = if (SDK_INT >= S && materialYou) {
+    val iosColors = when (colorSchemeMode) {
+        ColorSchemeMode.LIGHT -> LightIosColors
+        ColorSchemeMode.DARK -> DarkIosColors
+        ColorSchemeMode.BLACK -> PureBlackIosColors
+    }
+
+    val baseColorScheme = if (SDK_INT >= S && materialYou) {
         val context = LocalContext.current
         when (colorSchemeMode) {
             ColorSchemeMode.LIGHT -> dynamicLightColorScheme(context)
@@ -87,25 +80,32 @@ fun C001apkComposeTheme(
             ColorSchemeMode.BLACK -> dynamicDarkColorScheme(context).toAmoled()
         }
     } else {
+        val customSeed = seedColor?.trim()
+            ?.takeIf { it.length == 6 || it.length == 8 }
+            ?.let { hex -> (if (hex.length == 6) "FF$hex" else hex).toLongOrNull(16) }
         val color = Color(
             seedColors.getOrNull(ThemeType.entries.indexOf(themeType))
-                ?: "FF$seedColor".toLongOrNull(16) ?: seedColors[0]
+                ?: customSeed
+                ?: seedColors[0]
         )
+        val style = PaletteStyle.entries.getOrElse(paletteStyle) { PaletteStyle.TonalSpot }
         when (colorSchemeMode) {
             ColorSchemeMode.LIGHT ->
-                rememberDynamicColorScheme(color, false, style = PaletteStyle.entries[paletteStyle])
+                rememberDynamicColorScheme(color, false, style = style)
 
             ColorSchemeMode.DARK ->
-                rememberDynamicColorScheme(color, true, style = PaletteStyle.entries[paletteStyle])
+                rememberDynamicColorScheme(color, true, style = style)
 
             ColorSchemeMode.BLACK ->
                 rememberDynamicColorScheme(
                     color,
                     true,
-                    style = PaletteStyle.entries[paletteStyle]
+                    style = style
                 ).toAmoled()
         }
     }
+
+    val colorScheme = baseColorScheme.applyIosSurfaces(iosColors)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -126,8 +126,10 @@ fun C001apkComposeTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = IosShapes,
         content = {
             CompositionLocalProvider(
+                LocalIosColors provides iosColors,
                 LocalDensity provides Density(
                     LocalDensity.current.density * contentScale,
                     LocalDensity.current.fontScale * fontScale,
@@ -139,6 +141,24 @@ fun C001apkComposeTheme(
     )
 
 }
+
+internal fun ColorScheme.applyIosSurfaces(ios: IosColors): ColorScheme = copy(
+    background = ios.bgGrouped,
+    onBackground = ios.labelPrimary,
+    surface = ios.bgGrouped,
+    onSurface = ios.labelPrimary,
+    surfaceVariant = ios.surfaceElevated,
+    onSurfaceVariant = ios.labelSecondary,
+    surfaceContainerLowest = ios.bgCanvas,
+    surfaceContainerLow = ios.bgGrouped,
+    surfaceContainer = ios.surfaceCard,
+    surfaceContainerHigh = ios.surfaceCard,
+    surfaceContainerHighest = ios.surfaceElevated,
+    outline = ios.labelSecondary,
+    outlineVariant = ios.separatorHairline,
+    error = ios.accentRed,
+    surfaceTint = Color.Transparent,
+)
 
 fun Color.darken(fraction: Float = 0.5f): Color =
     Color(toArgb().blend(Color.Black.toArgb(), fraction))
@@ -163,19 +183,7 @@ fun ColorScheme.toAmoled(): ColorScheme {
         onTertiary = onTertiary.darken(0.3f),
         tertiaryContainer = tertiaryContainer.darken(0.3f),
         onTertiaryContainer = onTertiaryContainer.darken(0.2f),
-        background = Color.Black,
-        onBackground = onBackground.darken(0.15f),
-        surface = Color.Black,
-        onSurface = onSurface.darken(0.15f),
-        surfaceVariant = surfaceVariant,
-        onSurfaceVariant = onSurfaceVariant,
-        surfaceTint = surfaceTint,
         inverseSurface = inverseSurface.darken(),
         inverseOnSurface = inverseOnSurface.darken(0.2f),
-        outline = outline.darken(0.2f),
-        outlineVariant = outlineVariant.darken(0.2f),
-        surfaceContainer = surfaceContainer.darken(),
-        surfaceContainerHigh = surfaceContainerHigh.darken(),
-        surfaceContainerHighest = surfaceContainerHighest.darken(0.4f),
-    )
+    ).applyIosSurfaces(PureBlackIosColors)
 }

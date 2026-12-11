@@ -1,7 +1,12 @@
 package com.example.c001apk.compose.ui.user
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,19 +15,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.ArrowBackIosNew
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -45,20 +52,24 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.state.LoadingState
-import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.FooterCard
 import com.example.c001apk.compose.ui.component.ItemCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.component.cards.UserInfoCard
+import com.example.c001apk.compose.ui.theme.IosGlassIconButton
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.DateUtils.timeStamp2Date
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
+import com.example.c001apk.compose.util.composeClick
 import com.example.c001apk.compose.util.copyText
 import com.example.c001apk.compose.util.getShareText
 import com.example.c001apk.compose.util.makeToast
@@ -82,8 +93,8 @@ fun UserScreen(
     onPMUser: (String, String) -> Unit,
 ) {
 
+    val ios = LocalIosColors.current
     val layoutDirection = LocalLayoutDirection.current
-
     val context = LocalContext.current
     val state = rememberPullToRefreshState()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -95,96 +106,150 @@ fun UserScreen(
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
     val firstVisibleItemIndex by remember { derivedStateOf { lazyListState.firstVisibleItemIndex } }
+    val isScrolled by remember { derivedStateOf { firstVisibleItemIndex > 0 } }
+    val topBarColor by animateColorAsState(
+        targetValue = if (isScrolled) ios.glassTintBar else Color.Transparent,
+        label = "user_topbar_color",
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.systemBars
-                    .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
-                navigationIcon = {
-                    BackButton { onBackClick() }
-                },
-                title = {
-                    Text(
-                        text = if (firstVisibleItemIndex > 0)
-                            (viewModel.userState as? LoadingState.Success)?.response?.username
-                                ?: uid
-                        else EMPTY_STRING,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                actions = {
-                    if (viewModel.userState is LoadingState.Success) {
-                        Row(Modifier.wrapContentSize(Alignment.TopEnd)) {
-                            IconButton(
-                                onClick = {
-                                    onSearch(viewModel.username, "user", viewModel.uid)
-                                }
+            Column {
+                TopAppBar(
+                    windowInsets = WindowInsets.systemBars
+                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                    navigationIcon = {
+                        Box(modifier = Modifier.padding(start = 8.dp)) {
+                            IosGlassIconButton(
+                                onClick = composeClick { onBackClick() },
+                                size = 38.dp,
                             ) {
-                                Icon(Icons.Default.Search, contentDescription = null)
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowBackIosNew,
+                                    contentDescription = "返回",
+                                    tint = ios.labelPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
-                            Box {
-                                IconButton(onClick = { dropdownMenuExpanded = true }) {
+                        }
+                    },
+                    title = {
+                        AnimatedVisibility(
+                            visible = isScrolled,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                        ) {
+                            Text(
+                                text = (viewModel.userState as? LoadingState.Success)?.response?.username
+                                    ?: uid,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = ios.labelPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    actions = {
+                        if (viewModel.userState is LoadingState.Success) {
+                            Row(
+                                modifier = Modifier
+                                    .wrapContentSize(Alignment.TopEnd)
+                                    .padding(end = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IosGlassIconButton(
+                                    onClick = {
+                                        onSearch(viewModel.username, "user", viewModel.uid)
+                                    },
+                                    size = 38.dp,
+                                ) {
                                     Icon(
-                                        Icons.Default.MoreVert,
-                                        contentDescription = null
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = "搜索",
+                                        tint = ios.labelPrimary,
+                                        modifier = Modifier.size(19.dp),
                                     )
                                 }
-                                DropdownMenu(
-                                    expanded = dropdownMenuExpanded,
-                                    onDismissRequest = { dropdownMenuExpanded = false }
-                                ) {
-                                    listOf("Copy", "Share", "User Info")
-                                        .forEachIndexed { index, menu ->
+                                Box {
+                                    IosGlassIconButton(
+                                        onClick = { dropdownMenuExpanded = true },
+                                        size = 38.dp,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.MoreHoriz,
+                                            contentDescription = "更多",
+                                            tint = ios.labelPrimary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = dropdownMenuExpanded,
+                                        onDismissRequest = { dropdownMenuExpanded = false },
+                                        containerColor = ios.surfaceCard,
+                                        shape = RoundedCornerShape(14.dp),
+                                    ) {
+                                        listOf("复制主页链接", "分享主页", "详细资料")
+                                            .forEachIndexed { index, menu ->
+                                                DropdownMenuItem(
+                                                    text = { Text(menu) },
+                                                    onClick = {
+                                                        dropdownMenuExpanded = false
+                                                        when (index) {
+                                                            0 -> context.copyText(
+                                                                getShareText(ShareType.USER, uid)
+                                                            )
+
+                                                            1 -> context.shareText(
+                                                                getShareText(ShareType.USER, uid)
+                                                            )
+
+                                                            2 -> showUserInfoDialog = true
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    if (viewModel.isBlocked) "取消屏蔽" else "屏蔽用户"
+                                                )
+                                            },
+                                            onClick = {
+                                                dropdownMenuExpanded = false
+                                                viewModel.onBlockUser(viewModel.uid)
+                                            }
+                                        )
+                                        if (isLogin) {
                                             DropdownMenuItem(
-                                                text = { Text(menu) },
+                                                text = { Text("举报", color = ios.accentRed) },
                                                 onClick = {
                                                     dropdownMenuExpanded = false
-                                                    when (index) {
-                                                        0 -> context.copyText(
-                                                            getShareText(ShareType.USER, uid)
-                                                        )
-
-                                                        1 -> context.shareText(
-                                                            getShareText(ShareType.USER, uid)
-                                                        )
-
-                                                        2 -> showUserInfoDialog = true
-                                                    }
+                                                    onReport(uid, ReportType.USER)
                                                 }
                                             )
                                         }
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (viewModel.isBlocked) "UnBlock" else "Block"
-                                            )
-                                        },
-                                        onClick = {
-                                            dropdownMenuExpanded = false
-                                            viewModel.onBlockUser(viewModel.uid)
-                                        }
-                                    )
-                                    if (isLogin) {
-                                        DropdownMenuItem(
-                                            text = { Text("Report") },
-                                            onClick = {
-                                                dropdownMenuExpanded = false
-                                                onReport(uid, ReportType.USER)
-                                            }
-                                        )
                                     }
                                 }
                             }
-
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                scrollBehavior = scrollBehavior
-            )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = topBarColor,
+                        scrolledContainerColor = topBarColor,
+                    ),
+                    scrollBehavior = scrollBehavior
+                )
+                AnimatedVisibility(
+                    visible = isScrolled,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    IosHairlineDivider()
+                }
+            }
         }
     ) { paddingValues ->
 
@@ -211,8 +276,8 @@ fun UserScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(bottom = 10.dp + paddingValues.calculateBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp + paddingValues.calculateBottomPadding()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 state = lazyListState
             ) {
 
@@ -223,7 +288,7 @@ fun UserScreen(
                                 LoadingCard(
                                     modifier = Modifier
                                         .align(Alignment.Center)
-                                        .padding(horizontal = 10.dp),
+                                        .padding(horizontal = IosSpacing.ScreenHorizontal),
                                     state = viewModel.userState,
                                     onClick = if (viewModel.userState is LoadingState.Loading) null
                                     else viewModel::refresh
@@ -269,7 +334,7 @@ fun UserScreen(
                     )
 
                     FooterCard(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
                         footerState = viewModel.footerState,
                         loadMore = viewModel::loadMore,
                     )
@@ -278,43 +343,75 @@ fun UserScreen(
             }
         }
 
-
     }
 
-    when {
-        showUserInfoDialog -> {
-            val data = (viewModel.userState as LoadingState.Success).response
-            AlertDialog(
-                onDismissRequest = { showUserInfoDialog = false },
-                confirmButton = {
-                    TextButton(
-                        onClick = { showUserInfoDialog = false }) {
-                        Text(text = stringResource(id = android.R.string.ok))
+    if (showUserInfoDialog && viewModel.userState is LoadingState.Success) {
+        val data = (viewModel.userState as LoadingState.Success).response
+        val regDays = ((System.currentTimeMillis() / 1000 - (data.regdate ?: 0)) / 24 / 3600)
+        val infoRows = listOf(
+            "UID" to (data.uid ?: "—"),
+            "等级" to "Lv.${data.level ?: "0"}",
+            "性别" to if (data.gender == 0) "女" else if (data.gender == 1) "男" else "未知",
+            "注册时长" to "$regDays 天",
+            "注册时间" to timeStamp2Date(data.regdate ?: 0),
+        )
+        AlertDialog(
+            onDismissRequest = { showUserInfoDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = ios.surfaceCard,
+            confirmButton = {
+                TextButton(
+                    onClick = { showUserInfoDialog = false }
+                ) {
+                    Text(
+                        text = stringResource(id = android.R.string.ok),
+                        color = ios.accentBlue,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            title = {
+                Text(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = data.username.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = ios.labelPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    infoRows.forEachIndexed { index, (label, value) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ios.labelSecondary,
+                            )
+                            Text(
+                                text = value,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = ios.labelPrimary,
+                            )
+                        }
+                        if (index < infoRows.lastIndex) {
+                            IosHairlineDivider()
+                        }
                     }
-                },
-                title = {
-                    Text(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = data.username.orEmpty(),
-                    )
-                },
-                text = {
-                    Text(
-                        text = """
-                                uid: ${data.uid}
-                                
-                                等级: Lv.${data.level}
-                                
-                                性别: ${if (data.gender == 0) "女" else if (data.gender == 1) "男" else "未知"}
-                                
-                                注册时长: ${((System.currentTimeMillis() / 1000 - (data.regdate ?: 0)) / 24 / 3600)} 天
-                                
-                                注册时间: ${timeStamp2Date(data.regdate ?: 0)}
-                            """.trimIndent()
-                    )
-                },
-            )
-        }
+                }
+            },
+        )
     }
 
     viewModel.toastText?.let {

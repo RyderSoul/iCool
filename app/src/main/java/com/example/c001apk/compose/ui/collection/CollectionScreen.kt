@@ -1,6 +1,7 @@
 package com.example.c001apk.compose.ui.collection
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,11 +19,13 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -33,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +50,11 @@ import com.example.c001apk.compose.ui.component.CoilLoader
 import com.example.c001apk.compose.ui.component.FooterCard
 import com.example.c001apk.compose.ui.component.ItemCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.DateUtils.fromToday
 import com.example.c001apk.compose.util.ReportType
 
@@ -68,6 +77,7 @@ fun CollectionScreen(
         hiltViewModel<CollectionViewModel, CollectionViewModel.ViewModelFactory>(key = id) { factory ->
             factory.create(id = id)
         }
+    val ios = LocalIosColors.current
     val layoutDirection = LocalLayoutDirection.current
     val state = rememberPullToRefreshState()
     val lazyListState = rememberLazyListState()
@@ -77,28 +87,42 @@ fun CollectionScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.systemBars
-                    .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
-                navigationIcon = {
-                    BackButton {
-                        onBackClick()
-                    }
-                },
-                title = {
-                    AnimatedContent(
-                        shouldShowTitle,
-                        label = EMPTY_STRING,
-                    ) {
-                        if (it) {
-                            Text(text = viewModel.title)
-                        } else {
-                            Text(text = "收藏单")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar),
+            ) {
+                TopAppBar(
+                    windowInsets = WindowInsets.systemBars
+                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                    navigationIcon = {
+                        BackButton {
+                            onBackClick()
                         }
-                    }
-                }
-            )
+                    },
+                    title = {
+                        AnimatedContent(
+                            shouldShowTitle,
+                            label = EMPTY_STRING,
+                        ) {
+                            Text(
+                                text = if (it) viewModel.title else "收藏单",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = ios.labelPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+                IosHairlineDivider()
+            }
         }
     ) { paddingValues ->
 
@@ -125,8 +149,11 @@ fun CollectionScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 10.dp + paddingValues.calculateBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(
+                    top = 12.dp,
+                    bottom = 12.dp + paddingValues.calculateBottomPadding(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap),
                 state = lazyListState
             ) {
                 when (viewModel.collectionState) {
@@ -147,67 +174,75 @@ fun CollectionScreen(
 
                     is LoadingState.Success -> {
                         val response = (viewModel.collectionState as LoadingState.Success).response
-                        item(key = "title") {
-                            Text(
-                                text = viewModel.title,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 20.sp
-                                ),
+                        item(key = "header") {
+                            IosGroupedCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                            )
-                        }
-                        item(key = "info") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
+                                    .padding(horizontal = IosSpacing.ScreenHorizontal),
+                                shape = RoundedCornerShape(IosRadii.GroupedCard),
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    CoilLoader(
-                                        url = response.userAvatar,
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .clickable { onViewUser(response.uid.orEmpty()) }
-                                    )
                                     Text(
-                                        text = response.username.orEmpty(),
-                                        color = MaterialTheme.colorScheme.outline,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(start = 10.dp),
+                                        text = viewModel.title,
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 20.sp,
+                                        ),
+                                        color = ios.labelPrimary,
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
-                                    Text(
-                                        text = "${fromToday(response.lastupdate ?: 0)}更新",
-                                        color = MaterialTheme.colorScheme.outline,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(start = 10.dp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${response.followNum}人关注",
-                                        color = MaterialTheme.colorScheme.outline,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                response.description?.let {
-                                    Text(
-                                        text = it,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        modifier = Modifier.padding(top = 10.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CoilLoader(
+                                            url = response.userAvatar,
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .clickable { onViewUser(response.uid.orEmpty()) }
+                                        )
+                                        Text(
+                                            text = response.username.orEmpty(),
+                                            color = ios.labelSecondary,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(start = 10.dp),
+                                        )
+                                        Text(
+                                            text = "${fromToday(response.lastupdate ?: 0)}更新",
+                                            color = ios.labelSecondary,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(start = 10.dp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${response.followNum}人关注",
+                                            color = ios.labelSecondary,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    response.description?.let {
+                                        if (it.isNotEmpty()) {
+                                            IosHairlineDivider()
+                                            Text(
+                                                text = it,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = ios.labelPrimary,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

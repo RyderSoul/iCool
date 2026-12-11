@@ -5,15 +5,19 @@ import android.net.Uri
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.surfaceColorAtElevation
+import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,6 +75,7 @@ import com.example.c001apk.compose.ui.search.SearchScreen
 import com.example.c001apk.compose.ui.settings.AboutScreen
 import com.example.c001apk.compose.ui.settings.LicenseScreen
 import com.example.c001apk.compose.ui.settings.ParamsScreen
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.ui.topic.TopicScreen
 import com.example.c001apk.compose.ui.user.UserScreen
 import com.example.c001apk.compose.ui.webview.WebViewScreen
@@ -687,21 +692,37 @@ fun MainNavigation(
         }
         if (selectIndex != 2 && !isCompat) {
             if (compatId.isNullOrEmpty()) {
+                val ios = LocalIosColors.current
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
-                        ),
-                    contentAlignment = Alignment.Center
+                        .background(ios.bgGrouped),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AllInclusive,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(55.dp)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .fillMaxHeight()
+                            .width(0.5.dp)
+                            .background(ios.separatorHairline)
                     )
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AllInclusive,
+                            contentDescription = null,
+                            tint = ios.labelTertiary,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text(
+                            text = "选择一条动态查看详情",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ios.labelSecondary,
+                        )
+                    }
                 }
             } else {
                 FeedScreen(

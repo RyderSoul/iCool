@@ -72,7 +72,7 @@ object Constants {
         )
 
     val seedColors = listOf(
-        0xFF6650A4,
+        0xFF0F9D58,
         0xFFF44336,
         0xFFE91E63,
         0xFF9C27B0,

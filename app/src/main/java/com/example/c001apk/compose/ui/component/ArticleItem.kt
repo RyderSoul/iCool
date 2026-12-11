@@ -1,11 +1,17 @@
 package com.example.c001apk.compose.ui.component
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -15,6 +21,8 @@ import com.example.c001apk.compose.ui.component.cards.FeedArticleCard
 import com.example.c001apk.compose.ui.component.cards.FeedBottomInfo
 import com.example.c001apk.compose.ui.component.cards.FeedHeader
 import com.example.c001apk.compose.ui.component.cards.FeedRows
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/17
@@ -27,10 +35,15 @@ fun LazyListScope.ArticleItem(
     onLike: () -> Unit,
     onViewUser: (String) -> Unit,
 ) {
+    val horizontal = IosSpacing.ScreenHorizontal
 
     item(key = "header") {
+        val ios = LocalIosColors.current
         FeedHeader(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ios.surfaceCard)
+                .padding(horizontal = horizontal),
             data = response,
             onViewUser = onViewUser,
             isFeedContent = true,
@@ -40,28 +53,45 @@ fun LazyListScope.ArticleItem(
 
     if (!response.messageCover.isNullOrEmpty()) {
         item(key = "cover") {
-            NineImageView(
+            val ios = LocalIosColors.current
+            val coverShape = RoundedCornerShape(14.dp)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp),
-                pic = null,
-                picArr = listOf(response.messageCover),
-                feedType = null,
-                isSingle = true
-            )
+                    .background(ios.surfaceCard)
+                    .padding(horizontal = horizontal)
+                    .padding(top = 12.dp)
+            ) {
+                NineImageView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(coverShape)
+                        .border(0.5.dp, ios.artworkBorder, coverShape),
+                    pic = null,
+                    picArr = listOf(response.messageCover),
+                    feedType = null,
+                    isSingle = true
+                )
+            }
         }
     }
+
     if (!response.title.isNullOrEmpty()) {
         item(key = "title") {
+            val ios = LocalIosColors.current
             Text(
                 text = response.title,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp),
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
+                    .background(ios.surfaceCard)
+                    .padding(horizontal = horizontal)
+                    .padding(top = 14.dp),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    lineHeight = 27.sp,
+                ),
+                color = ios.labelPrimary,
             )
         }
     }
@@ -78,10 +108,15 @@ fun LazyListScope.ArticleItem(
     }
 
     item(key = "bottom") {
+        val ios = LocalIosColors.current
         FeedBottomInfo(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(bottom = if (response.targetRow == null && response.relationRows.isNullOrEmpty()) 12.dp else 0.dp),
+                .fillMaxWidth()
+                .background(ios.surfaceCard)
+                .padding(horizontal = horizontal)
+                .padding(
+                    bottom = if (response.targetRow == null && response.relationRows.isNullOrEmpty()) 14.dp else 0.dp
+                ),
             isFeedContent = true,
             ip = response.ipLocation.orEmpty(),
             dateline = response.dateline ?: 0,
@@ -93,14 +128,19 @@ fun LazyListScope.ArticleItem(
         )
     }
 
-    item(key = "rows") {
-        FeedRows(
-            modifier = Modifier.padding(bottom = 12.dp),
-            isFeedContent = true,
-            relationRows = response.relationRows,
-            targetRow = response.targetRow,
-            onOpenLink = onOpenLink
-        )
+    if (response.targetRow != null || !response.relationRows.isNullOrEmpty()) {
+        item(key = "rows") {
+            val ios = LocalIosColors.current
+            FeedRows(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.surfaceCard)
+                    .padding(bottom = 14.dp),
+                isFeedContent = true,
+                relationRows = response.relationRows,
+                targetRow = response.targetRow,
+                onOpenLink = onOpenLink
+            )
+        }
     }
-
 }

@@ -1,19 +1,27 @@
 package com.example.c001apk.compose.ui.component
 
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.c001apk.compose.util.noRippleClickable
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/9
@@ -27,47 +35,50 @@ fun IconText(
     onClick: (() -> Unit)? = null,
     isLike: Boolean = false,
 ) {
-
-    val color = if (isLike) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.outline
-
-    val id = "0"
-    val text1 = buildAnnotatedString {
-        if (title.isNotEmpty()) appendInlineContent(id, "[icon]")
-        append(title)
-    }
-
-    val inlineContent = if (title.isNotEmpty()) mapOf(
-        Pair(
-            id,
-            InlineTextContent(
-                Placeholder(
-                    width = textSize.sp,
-                    height = textSize.sp,
-                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
-                )
-            ) {
-                Icon(imageVector, null, tint = color)
-            }
-        )
-    ) else mapOf()
-
-    Text(
-        inlineContent = inlineContent,
-        text = text1,
-        lineHeight = textSize.sp,
-        fontSize = textSize.sp,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = run {
-            val tmp = if (onClick == null) modifier
-            else modifier
-                .noRippleClickable {
-                    onClick()
-                }
-            tmp
-        }
+    val contentColor by animateColorAsState(
+        targetValue = if (isLike) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "IconTextColor",
     )
 
+    val rowModifier = if (onClick != null) {
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+    } else {
+        modifier
+    }
+
+    val iconSize = with(LocalDensity.current) { textSize.sp.toDp() }
+
+    Row(
+        modifier = rowModifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (title.isNotEmpty()) {
+            Icon(
+                imageVector = imageVector,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(iconSize),
+            )
+            Text(
+                text = title,
+                style = LocalTextStyle.current.copy(
+                    fontSize = textSize.sp,
+                    lineHeight = textSize.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }

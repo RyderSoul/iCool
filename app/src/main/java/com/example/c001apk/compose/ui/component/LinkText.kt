@@ -24,7 +24,7 @@ fun LinkText(
     text: String?,
     textSize: Float = 15f,
     isBold: Boolean = false,
-    lineSpacingMultiplier: Float = 1.0f,
+    lineSpacingMultiplier: Float = 1.22f,
     maxLines: Int? = null,
     ellipsize: TextUtils.TruncateAt = TextUtils.TruncateAt.END,
     color: Int? = null,
@@ -40,26 +40,27 @@ fun LinkText(
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            LinkTextView(context).apply {
-                setParams(
-                    isReply = isReply,
-                    size = textSize,
-                    fontScale = userPreference.fontScale,
-                )
-                if (isBold)
-                    setTypeface(typeface, Typeface.BOLD)
-                setLineSpacing(0.0f, lineSpacingMultiplier)
-                maxLines?.let {
-                    this.maxLines = it
-                    this.ellipsize = ellipsize
-                }
-                setTextColor(contentColor.toArgb())
-                color?.let {
-                    setTextColor(it)
-                }
-            }
+            LinkTextView(context)
         },
         update = { textView ->
+            textView.setParams(
+                isReply = isReply,
+                size = textSize,
+                fontScale = userPreference.fontScale,
+            )
+            textView.setTypeface(
+                Typeface.DEFAULT,
+                if (isBold) Typeface.BOLD else Typeface.NORMAL,
+            )
+            textView.setLineSpacing(0.0f, lineSpacingMultiplier)
+            if (maxLines != null) {
+                textView.maxLines = maxLines
+                textView.ellipsize = ellipsize
+            } else {
+                textView.maxLines = Int.MAX_VALUE
+                textView.ellipsize = null
+            }
+            textView.setTextColor(color ?: contentColor.toArgb())
             textView.setSpText(
                 text = text.orEmpty(),
                 color = primary,
@@ -88,10 +89,12 @@ fun HtmlText(html: String, modifier: Modifier = Modifier) {
         factory = { context ->
             TextView(context).apply {
                 movementMethod = LinkMovementMethodCompat.getInstance()
-                setTextColor(contentColor)
-                setLinkTextColor(primary)
-                text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
             }
+        },
+        update = { textView ->
+            textView.setTextColor(contentColor)
+            textView.setLinkTextColor(primary)
+            textView.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
         }
     )
 }

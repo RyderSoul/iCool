@@ -2,15 +2,20 @@ package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -22,17 +27,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.CoilLoader
 import com.example.c001apk.compose.ui.component.LinkText
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.DateUtils
 import com.example.c001apk.compose.util.ReportType
 import org.jsoup.Jsoup
@@ -52,16 +60,18 @@ fun NotificationCard(
     onReport: ((String, ReportType) -> Unit)? = null,
     onDeleteNotice: ((String) -> Unit)? = null,
 ) {
-
+    val ios = LocalIosColors.current
+    val cardShape = RoundedCornerShape(IosRadii.Card)
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
-    val isFollow by lazy { data.type == "contacts_follow" }
+    val isFollow = data.type == "contacts_follow"
 
-    ConstraintLayout(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(cardBg())
+            .padding(horizontal = IosSpacing.ScreenHorizontal)
+            .clip(cardShape)
+            .background(ios.surfaceCard, cardShape)
+            .border(0.5.dp, ios.cardBorder, cardShape)
             .combinedClickable(
                 onClick = {
                     if (isFollow) {
@@ -82,105 +92,95 @@ fun NotificationCard(
                     onDeleteNotice?.let { it(data.id.orEmpty()) }
                 }
             )
+            .padding(IosSpacing.CardPadding),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-
-        val (avatar, username, expand, message, dateLine) = createRefs()
-
         CoilLoader(
             url = data.fromUserAvatar,
             modifier = Modifier
-                .padding(start = 10.dp, top = 10.dp)
-                .size(30.dp)
+                .size(38.dp)
                 .clip(CircleShape)
-                .constrainAs(avatar) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                }
+                .background(ios.artworkPlaceholder, CircleShape)
+                .border(0.5.dp, ios.artworkBorder, CircleShape)
                 .clickable {
                     onViewUser(data.fromuid.orEmpty())
                 }
         )
 
-        Text(
-            text = data.fromusername.orEmpty(),
-            modifier = Modifier
-                .padding(start = 10.dp, top = 10.dp, end = 10.dp)
-                .constrainAs(username) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(parent.top)
-                    end.linkTo(expand.start)
-                    width = Dimension.fillToConstraints
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall,
-        )
-
-        LinkText(
-            text = data.note.orEmpty(),
-            modifier = Modifier
-                .padding(start = 10.dp, top = 5.dp, end = 10.dp)
-                .constrainAs(message) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(username.bottom)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                },
-            lineSpacingMultiplier = 1.2f,
-            onOpenLink = if (isFollow) null else onOpenLink,
-        )
-
-        Text(
-            text = DateUtils.fromToday(data.dateline ?: 0),
-            modifier = Modifier
-                .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
-                .constrainAs(dateLine) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(message.bottom)
-                },
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-            color = MaterialTheme.colorScheme.outline
-        )
-
-        Box(
-            modifier = Modifier
-                .constrainAs(expand) {
-                    top.linkTo(parent.top)
-                    end.linkTo(parent.end)
-                }) {
-
-            IconButton(
-                onClick = {
-                    dropdownMenuExpanded = true
-                }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.outline
+                Text(
+                    text = data.fromusername.orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = ios.labelPrimary,
                 )
-            }
 
-            DropdownMenu(
-                expanded = dropdownMenuExpanded,
-                onDismissRequest = {
-                    dropdownMenuExpanded = false
-                },
-            ) {
-                listOf("Block", "Report").forEachIndexed { index, menu ->
-                    DropdownMenuItem(
-                        text = { Text(menu) },
+                Box {
+                    IconButton(
+                        modifier = Modifier.size(28.dp),
                         onClick = {
-                            dropdownMenuExpanded = false
-                            when (index) {
-                                1 -> onReport?.let { it(data.fromuid.orEmpty(), ReportType.USER) }
-                            }
+                            dropdownMenuExpanded = true
                         }
-                    )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = null,
+                            tint = ios.labelSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = dropdownMenuExpanded,
+                        onDismissRequest = {
+                            dropdownMenuExpanded = false
+                        },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("屏蔽") },
+                            onClick = {
+                                dropdownMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("举报") },
+                            onClick = {
+                                dropdownMenuExpanded = false
+                                onReport?.let { it(data.fromuid.orEmpty(), ReportType.USER) }
+                            }
+                        )
+                    }
                 }
             }
 
-        }
+            LinkText(
+                text = data.note.orEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                lineSpacingMultiplier = 1.25f,
+                color = ios.labelPrimary.toArgb(),
+                onOpenLink = if (isFollow) null else onOpenLink,
+            )
 
+            Text(
+                text = DateUtils.fromToday(data.dateline ?: 0),
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = ios.labelSecondary,
+            )
+        }
     }
 }

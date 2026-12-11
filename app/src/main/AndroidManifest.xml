@@ -32,6 +32,11 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.viewer.ImageViewerActivity"
+            android:exported="false"
+            android:theme="@style/AppThemeTranslucent" />
+
+        <activity
             android:name=".ui.main.MainActivity"
             android:alwaysRetainTaskState="true"
             android:exported="true"

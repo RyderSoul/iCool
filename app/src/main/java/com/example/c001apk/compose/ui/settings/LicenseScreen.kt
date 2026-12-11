@@ -1,20 +1,30 @@
 package com.example.c001apk.compose.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.settings.BasicListItem
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.openInBrowser
 
 /**
@@ -25,21 +35,37 @@ import com.example.c001apk.compose.util.openInBrowser
 fun LicenseScreen(
     onBackClick: () -> Unit
 ) {
-
+    val ios = LocalIosColors.current
     val layoutDirection = LocalLayoutDirection.current
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    BackButton(onBackClick)
-                },
-                title = {
-                    Text(text = "Open Source License")
-                },
-            )
-        }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar)
+            ) {
+                TopAppBar(
+                    navigationIcon = {
+                        BackButton(onBackClick)
+                    },
+                    title = {
+                        Text(
+                            text = "开源许可",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = ios.labelPrimary,
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+                IosHairlineDivider()
+            }
+        },
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -49,17 +75,23 @@ fun LicenseScreen(
                     start = paddingValues.calculateLeftPadding(layoutDirection),
                     end = paddingValues.calculateRightPadding(layoutDirection),
                 ),
-            contentPadding = PaddingValues(bottom = paddingValues.calculateBottomPadding())
+            contentPadding = PaddingValues(
+                horizontal = IosSpacing.ScreenHorizontal,
+                vertical = 16.dp + paddingValues.calculateBottomPadding().coerceAtLeast(0.dp),
+            ),
         ) {
-            items(
-                items = licenseList,
-                key = { it.url }
-            ) { item ->
-                LicenseRow(item = item)
+            item(key = "license_group") {
+                IosGroupedCard(modifier = Modifier.fillMaxWidth()) {
+                    licenseList.forEachIndexed { index, item ->
+                        LicenseRow(item = item)
+                        if (index < licenseList.lastIndex) {
+                            IosHairlineDivider(insetStart = 16.dp)
+                        }
+                    }
+                }
             }
         }
     }
-
 }
 
 private val licenseList = listOf(
@@ -192,7 +224,8 @@ fun LicenseRow(item: LicenseItem) {
     val context = LocalContext.current
     BasicListItem(
         headlineText = "${item.name} - ${item.author}",
-        supportingText = "${item.url}\n${getLicense(item.type)}"
+        supportingText = "${item.url}\n${getLicense(item.type)}",
+        showChevron = true,
     ) {
         context.openInBrowser(item.url)
     }

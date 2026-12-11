@@ -26,12 +26,21 @@ SOFTWARE.
 
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.text.TextPaint
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.ViewGroup
 import android.widget.ImageView
-import androidx.appcompat.content.res.AppCompatResources
-import androidx.core.view.setPadding
+import androidx.core.content.ContextCompat
 import coil.load
 import coil.request.CachePolicy
 import com.example.c001apk.compose.R
@@ -44,6 +53,8 @@ import com.example.c001apk.compose.util.ImageShowUtil.getImageLp
 import com.example.c001apk.compose.util.dp
 import com.example.c001apk.compose.util.http2https
 import jp.wasabeef.transformers.coil.ColorFilterTransformation
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 class NineGridImageView @JvmOverloads constructor(
     context: Context,
@@ -56,6 +67,12 @@ class NineGridImageView @JvmOverloads constructor(
     var isSingle = false
 
     private var urlList: List<String>? = null
+    private var lastUserAgent: String? = null
+    private var lastDarkFilter: Boolean? = null
+    private var lastNightMode: Boolean? = null
+    private var lastSingle: Boolean? = null
+    private var lastImgWidth: Int = 1
+    private var lastImgHeight: Int = 1
 
     var imgHeight = 1
     var imgWidth = 1
@@ -68,7 +85,7 @@ class NineGridImageView @JvmOverloads constructor(
     private var columns: Int = 0
     private var rows: Int = 0
 
-    private var gap: Int = 3.dp
+    private var gap: Int = 4.dp
 
     var colorPrimaryContainer: Int = Color.BLACK
     var colorOnPrimaryContainer: Int = Color.WHITE
@@ -77,53 +94,57 @@ class NineGridImageView @JvmOverloads constructor(
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val sizeWidth = MeasureSpec.getSize(widthMeasureSpec)
         totalWidth = sizeWidth - paddingLeft - paddingRight
-        var defaultWidth = (totalWidth - gap * (3 - 1)) / 3
-        if (!urlList.isNullOrEmpty()) {
-            val childrenCount = urlList?.size ?: 0
-            if (childrenCount == 1) {
-                if (isSingle) {
-                    singleWidth = totalWidth
-                    singleHeight =
-                        if (imgHeight >= imgWidth * 22f / 9f)
-                            totalWidth * 22 / 9
-                        else totalWidth * imgHeight / imgWidth
-                } else if (imgHeight < imgWidth) {
-                    singleHeight = defaultWidth * 2
-                    singleWidth = singleHeight * imgWidth / imgHeight
-                    if (singleWidth > totalWidth) {
-                        singleWidth = totalWidth
-                        singleHeight = singleWidth * imgHeight / imgWidth
-                    }
-                } else if (imgHeight > imgWidth) {
-                    if (imgHeight < imgWidth * 1.5) {
-                        singleWidth = defaultWidth * 2
-                        singleHeight = singleWidth * imgHeight / imgWidth
-                    } else if (imgHeight <= imgWidth * 22f / 9f) {
-                        singleWidth = defaultWidth
-                        singleHeight = singleWidth * imgHeight / imgWidth
-                    } else {
-                        singleWidth = defaultWidth
-                        singleHeight = singleWidth * 22 / 9
-                    }
-                } else {
-                    singleWidth = defaultWidth * 2
-                    singleHeight = defaultWidth * 2
-                }
-            } else if (childrenCount == 2) {
-                defaultWidth = (totalWidth - gap * (2 - 1)) / 2
-                singleWidth = defaultWidth
-                singleHeight = defaultWidth
-            } else {
-                singleWidth = defaultWidth
-                singleHeight = defaultWidth
-            }
-            measureChildren(
-                MeasureSpec.makeMeasureSpec(singleWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(singleHeight, MeasureSpec.EXACTLY)
-            )
-            val measureHeight: Int = singleHeight * rows + gap * (rows - 1)
-            setMeasuredDimension(sizeWidth, measureHeight)
+        if (urlList.isNullOrEmpty() || rows <= 0 || columns <= 0) {
+            setMeasuredDimension(sizeWidth, 0)
+            return
         }
+        var defaultWidth = (totalWidth - gap * (3 - 1)) / 3
+        val childrenCount = urlList?.size ?: 0
+        if (childrenCount == 1) {
+            val safeImgWidth = if (imgWidth > 0) imgWidth else 1
+            val safeImgHeight = if (imgHeight > 0) imgHeight else 1
+            if (isSingle) {
+                singleWidth = totalWidth
+                singleHeight =
+                    if (safeImgHeight >= safeImgWidth * 22f / 9f)
+                        totalWidth * 22 / 9
+                    else totalWidth * safeImgHeight / safeImgWidth
+            } else if (safeImgHeight < safeImgWidth) {
+                singleHeight = defaultWidth * 2
+                singleWidth = singleHeight * safeImgWidth / safeImgHeight
+                if (singleWidth > totalWidth) {
+                    singleWidth = totalWidth
+                    singleHeight = singleWidth * safeImgHeight / safeImgWidth
+                }
+            } else if (safeImgHeight > safeImgWidth) {
+                if (safeImgHeight < safeImgWidth * 1.5) {
+                    singleWidth = defaultWidth * 2
+                    singleHeight = singleWidth * safeImgHeight / safeImgWidth
+                } else if (safeImgHeight <= safeImgWidth * 22f / 9f) {
+                    singleWidth = defaultWidth
+                    singleHeight = singleWidth * safeImgHeight / safeImgWidth
+                } else {
+                    singleWidth = defaultWidth
+                    singleHeight = singleWidth * 22 / 9
+                }
+            } else {
+                singleWidth = defaultWidth * 2
+                singleHeight = defaultWidth * 2
+            }
+        } else if (childrenCount == 2) {
+            defaultWidth = (totalWidth - gap * (2 - 1)) / 2
+            singleWidth = defaultWidth
+            singleHeight = defaultWidth
+        } else {
+            singleWidth = defaultWidth
+            singleHeight = defaultWidth
+        }
+        measureChildren(
+            MeasureSpec.makeMeasureSpec(singleWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(singleHeight, MeasureSpec.EXACTLY)
+        )
+        val measureHeight: Int = singleHeight * rows + gap * (rows - 1) + paddingTop + paddingBottom
+        setMeasuredDimension(sizeWidth, measureHeight)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -208,46 +229,175 @@ class NineGridImageView @JvmOverloads constructor(
     fun getImageViewAt(position: Int) = getChildAt(position) as? ImageView
 
     fun setUrlList(urlList: List<String>?) {
-        if (urlList != null) {
-            this.urlList = urlList.map { it.http2https }
-            generateChildrenLayout(urlList.size)
-            removeAllViews()
+        val normalized = urlList.orEmpty().map { it.http2https }
+        val useDarkFilter = CookieUtil.isDarkMode && CookieUtil.imageFilter
+        val isNightMode = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES || CookieUtil.isDarkMode
+        if (normalized.isEmpty()) {
+            if (!this.urlList.isNullOrEmpty() || childCount > 0) {
+                this.urlList = emptyList()
+                rows = 0
+                columns = 0
+                lastUserAgent = userAgent
+                lastDarkFilter = useDarkFilter
+                lastNightMode = isNightMode
+                lastSingle = isSingle
+                removeAllViews()
+                requestLayout()
+            }
+            return
+        }
 
-            this.urlList?.forEach {
-                val imageView = BadgedImageView(context)
-                imageView.apply {
-                    colorPrimaryContainer = this@NineGridImageView.colorPrimaryContainer
-                    colorOnPrimaryContainer = this@NineGridImageView.colorOnPrimaryContainer
-                    setCornerRadius(12.dp)
-                    setBorderWidth(1.dp)
-                    setPadding(1.dp)
-                    setBorderColor(context.getColor(R.color.image_stroke))
-                    background =
-                        AppCompatResources.getDrawable(context, R.drawable.round_corners_12)
-                    foreground =
-                        AppCompatResources.getDrawable(context, R.drawable.selector_bg_12_trans)
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    val replace = it.replace(SUFFIX_THUMBNAIL, EMPTY_STRING)
-                    val imageLp = getImageLp(replace)
-                    imgWidth = imageLp.first
-                    imgHeight = imageLp.second
-                    if (replace.endsWith(SUFFIX_GIF))
-                        setBadge("GIF")
-                    else if (imgHeight > imgWidth * 22f / 9f)
-                        setBadge("长图")
-                }
-                addView(imageView, generateDefaultLayoutParams())
+        if (this.urlList == normalized &&
+            lastUserAgent == userAgent &&
+            lastDarkFilter == useDarkFilter &&
+            lastNightMode == isNightMode
+        ) {
+            if (lastSingle != isSingle || lastImgWidth != imgWidth || lastImgHeight != imgHeight) {
+                lastSingle = isSingle
+                lastImgWidth = imgWidth
+                lastImgHeight = imgHeight
+                requestLayout()
+            }
+            return
+        }
 
-                imageView.load(it) {
-                    memoryCachePolicy(CachePolicy.ENABLED)
-                    diskCachePolicy(CachePolicy.ENABLED)
-                    memoryCacheKey(it)
-                    diskCacheKey(it)
-                    crossfade(200)
-                    if (CookieUtil.isDarkMode && CookieUtil.imageFilter)
-                        transformations(ColorFilterTransformation(Color.parseColor("#2D000000")))
-                    addHeader("User-Agent", userAgent)
+        this.urlList = normalized
+        lastUserAgent = userAgent
+        lastDarkFilter = useDarkFilter
+        lastNightMode = isNightMode
+        lastSingle = isSingle
+
+        generateChildrenLayout(normalized.size)
+        removeAllViews()
+
+        val density = resources.displayMetrics.density
+        val cornerPx = 10f * density
+        val cornerPxInt = cornerPx.roundToInt()
+        val borderWidthPx = max(1, (0.5f * density).roundToInt())
+        val contourBorderColor = if (isNightMode) 0x1FFFFFFF else 0x14000000
+        val highlightColor = resolveControlHighlightColor()
+
+        normalized.forEach { imageUrl ->
+            val imageView = FrostedBadgeImageView(context).apply {
+                setCornerRadius(cornerPxInt)
+                setBorderWidth(borderWidthPx)
+                setPadding(1, 1, 1, 1)
+                setBorderColor(contourBorderColor)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = cornerPx
+                    setColor(ContextCompat.getColor(context, R.color.cover))
                 }
+                val mask = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = cornerPx
+                    setColor(Color.BLACK)
+                }
+                foreground = RippleDrawable(ColorStateList.valueOf(highlightColor), null, mask)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+
+                val replace = imageUrl.replace(SUFFIX_THUMBNAIL, EMPTY_STRING)
+                val imageLp = getImageLp(replace)
+                val lpWidth = imageLp.first.takeIf { it > 0 } ?: 1
+                val lpHeight = imageLp.second.takeIf { it > 0 } ?: 1
+                if (normalized.size == 1 && (lpWidth > 1 || lpHeight > 1)) {
+                    imgWidth = lpWidth
+                    imgHeight = lpHeight
+                } else if (normalized.size == 1 && (imgWidth <= 0 || imgHeight <= 0)) {
+                    imgWidth = 1
+                    imgHeight = 1
+                }
+                if (replace.endsWith(SUFFIX_GIF)) {
+                    setBadge("GIF")
+                } else if (lpHeight > lpWidth * 22f / 9f) {
+                    setBadge("长图")
+                }
+            }
+            addView(imageView, generateDefaultLayoutParams())
+
+            imageView.load(imageUrl) {
+                memoryCachePolicy(CachePolicy.ENABLED)
+                diskCachePolicy(CachePolicy.ENABLED)
+                memoryCacheKey(if (useDarkFilter) "${imageUrl}_dark" else imageUrl)
+                diskCacheKey(imageUrl)
+                crossfade(200)
+                if (useDarkFilter) {
+                    transformations(ColorFilterTransformation(Color.parseColor("#2D000000")))
+                }
+                addHeader("User-Agent", userAgent)
+            }
+        }
+        lastImgWidth = imgWidth
+        lastImgHeight = imgHeight
+    }
+
+    private fun resolveControlHighlightColor(): Int {
+        val typedValue = TypedValue()
+        return if (context.theme.resolveAttribute(android.R.attr.colorControlHighlight, typedValue, true)) {
+            if (typedValue.resourceId != 0) ContextCompat.getColor(context, typedValue.resourceId)
+            else typedValue.data
+        } else {
+            0x1F000000
+        }
+    }
+
+    private class FrostedBadgeImageView(context: Context) : RoundedImageView(context) {
+        private var badgeText: String? = null
+        private val density = resources.displayMetrics.density
+        private val cornerRadius = 6f * density
+        private val horizontalPadding = 6f * density
+        private val verticalPadding = 2.5f * density
+        private val margin = 6f * density
+
+        private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x99000000.toInt()
+        }
+
+        private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            color = Color.WHITE
+            textSize = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP,
+                10f,
+                resources.displayMetrics
+            )
+            typeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Typeface.create(Typeface.DEFAULT, 600, false)
+            } else {
+                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+        }
+
+        fun setBadge(text: String) {
+            badgeText = text
+            invalidate()
+        }
+
+        override fun draw(canvas: Canvas) {
+            super.draw(canvas)
+            val text = badgeText ?: return
+            val textWidth = textPaint.measureText(text)
+            val fm = textPaint.fontMetrics
+            val textHeight = fm.descent - fm.ascent
+            val pillWidth = textWidth + horizontalPadding * 2f
+            val pillHeight = textHeight + verticalPadding * 2f
+            val right = width - margin
+            val bottom = height - margin
+            val left = right - pillWidth
+            val top = bottom - pillHeight
+            if (left >= 0f && top >= 0f) {
+                canvas.drawRoundRect(
+                    left,
+                    top,
+                    right,
+                    bottom,
+                    cornerRadius,
+                    cornerRadius,
+                    pillPaint
+                )
+                val textX = left + horizontalPadding
+                val textY = top + (pillHeight - textHeight) / 2f - fm.ascent
+                canvas.drawText(text, textX, textY, textPaint)
             }
         }
     }

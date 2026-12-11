@@ -14,12 +14,11 @@ fun LazyListScope.FooterCard(
     loadMore: () -> Unit,
     isFeed: Boolean = false,
 ) {
-    item(key = "footer") {
+    item(key = "footer", contentType = "footer") {
         LoadingCard(
             modifier = modifier,
             state = footerState,
-            onClick = if (footerState is FooterState.Error) loadMore
-            else null,
+            onClick = if (footerState is FooterState.Error) loadMore else null,
             isFeed = isFeed,
         )
     }

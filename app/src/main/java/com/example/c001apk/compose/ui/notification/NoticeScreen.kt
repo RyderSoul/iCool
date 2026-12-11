@@ -1,5 +1,6 @@
 package com.example.c001apk.compose.ui.notification
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,19 +12,19 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +34,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.CommonScreen
 import com.example.c001apk.compose.ui.ffflist.FFFContentViewModel
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.makeToast
 
@@ -71,6 +76,7 @@ fun NoticeScreen(
             )
         }
 
+    val ios = LocalIosColors.current
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
     viewModel.toastText?.let {
@@ -81,28 +87,42 @@ fun NoticeScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.systemBars
-                    .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
-                navigationIcon = {
-                    BackButton { onBackClick() }
-                },
-                title = {
-                    Text(
-                        text = when (type) {
-                            NoticeType.AT.name -> "@我的动态"
-                            NoticeType.COMMENT.name -> "@我的评论"
-                            NoticeType.LIKE.name -> "我收到的赞"
-                            NoticeType.FOLLOW.name -> "好友关注"
-                            NoticeType.MESSAGE.name -> "私信"
-                            else -> throw IllegalArgumentException("invalid type: $type")
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar),
+            ) {
+                TopAppBar(
+                    windowInsets = WindowInsets.systemBars
+                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                    navigationIcon = {
+                        BackButton { onBackClick() }
+                    },
+                    title = {
+                        Text(
+                            text = when (type) {
+                                NoticeType.AT.name -> "@我的动态"
+                                NoticeType.COMMENT.name -> "@我的评论"
+                                NoticeType.LIKE.name -> "我收到的赞"
+                                NoticeType.FOLLOW.name -> "好友关注"
+                                NoticeType.MESSAGE.name -> "私信"
+                                else -> throw IllegalArgumentException("invalid type: $type")
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = ios.labelPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+                IosHairlineDivider()
+            }
         }
     ) { paddingValues ->
 
@@ -136,11 +156,9 @@ fun NoticeScreen(
     when {
         showMessageDialog -> {
             Dialog(onDismissRequest = { showMessageDialog = false }) {
-                ElevatedCard(
+                IosGroupedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.elevatedCardColors()
-                        .copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    shape = RoundedCornerShape(IosRadii.GroupedCard),
                 ) {
                     Column(
                         modifier = Modifier
@@ -149,6 +167,7 @@ fun NoticeScreen(
                     ) {
                         Text(
                             text = if (viewModel.isTop == 1) "移除置顶" else "置顶",
+                            color = ios.labelPrimary,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -158,8 +177,10 @@ fun NoticeScreen(
                                 .padding(horizontal = 24.dp, vertical = 14.dp),
                             style = MaterialTheme.typography.titleSmall
                         )
+                        IosHairlineDivider(insetStart = 24.dp, insetEnd = 24.dp)
                         Text(
                             text = "删除此对话",
+                            color = ios.accentRed,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {

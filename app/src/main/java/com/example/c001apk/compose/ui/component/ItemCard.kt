@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.base.LikeType
@@ -28,7 +26,10 @@ import com.example.c001apk.compose.ui.component.cards.MessageCard
 import com.example.c001apk.compose.ui.component.cards.NotificationCard
 import com.example.c001apk.compose.ui.component.cards.TextCard
 import com.example.c001apk.compose.ui.component.cards.TitleCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.util.ReportType
+import androidx.compose.ui.unit.dp
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/10
@@ -57,6 +58,7 @@ fun LazyListScope.ItemCard(
     onDeleteNotice: ((String) -> Unit)? = null,
     onReply: ((String, String, String, String?) -> Unit)? = null,
 ) {
+    val horizontalGutter = IosSpacing.ScreenHorizontal
 
     when (loadingState) {
         LoadingState.Loading, LoadingState.Empty, is LoadingState.Error -> {
@@ -65,7 +67,7 @@ fun LazyListScope.ItemCard(
                     LoadingCard(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = horizontalGutter),
                         state = loadingState,
                         onClick = if (loadingState is LoadingState.Loading) null
                         else loadMore
@@ -82,17 +84,16 @@ fun LazyListScope.ItemCard(
                 when (val type = item.entityType) {
                     "card" -> when (item.entityTemplate) {
                         "imageCarouselCard_1" -> CarouselCard(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = horizontalGutter),
                             entities = item.entities,
                             onOpenLink = onOpenLink
                         )
 
                         "iconLinkGridCard" -> IconLinkGridCard(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = horizontalGutter),
                             entities = item.entities,
                             onOpenLink = onOpenLink
                         )
-
 
                         "iconMiniScrollCard" -> IconMiniScrollCard(
                             data = item,
@@ -100,7 +101,7 @@ fun LazyListScope.ItemCard(
                         )
 
                         "iconMiniGridCard" -> IconMiniGridCard(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = horizontalGutter),
                             data = item,
                             onOpenLink = onOpenLink
                         )
@@ -111,14 +112,14 @@ fun LazyListScope.ItemCard(
                         )
 
                         "titleCard" -> TitleCard(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = horizontalGutter),
                             url = item.url.orEmpty(),
                             title = item.title.orEmpty(),
                             onOpenLink = onOpenLink
                         )
 
                         "iconScrollCard" -> IconScrollCard(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = horizontalGutter),
                             data = item,
                             onOpenLink = onOpenLink
                         )
@@ -129,14 +130,13 @@ fun LazyListScope.ItemCard(
                         )
 
                         "noMoreDataCard" -> TextCard(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = horizontalGutter),
                             text = item.title.orEmpty()
                         )
-
                     }
 
                     "feed" -> FeedCard(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = horizontalGutter),
                         data = item,
                         onViewUser = onViewUser,
                         onViewFeed = onViewFeed,
@@ -167,8 +167,9 @@ fun LazyListScope.ItemCard(
                             isReply2Reply = if (index == 0) isReply2Reply else false,
                             onReply = onReply,
                         )
-                        if (item.fetchType == "feed_reply")
-                            HorizontalDivider()
+                        if (item.fetchType == "feed_reply") {
+                            IosHairlineDivider(insetStart = 60.dp)
+                        }
                     }
 
                     "apk", "product", "user", "topic", "contacts", "recentHistory" -> AppCard(
@@ -198,7 +199,7 @@ fun LazyListScope.ItemCard(
                     )
 
                     "message" -> MessageCard(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = horizontalGutter),
                         data = item,
                         onOpenLink = onOpenLink,
                         onViewUser = onViewUser,
@@ -207,11 +208,10 @@ fun LazyListScope.ItemCard(
                     )
 
                     "collection" -> CollectionCard(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = horizontalGutter),
                         data = item,
                         onViewFFFList = onViewFFFList,
                     )
-
                 }
 
                 if (index == loadingState.response.lastIndex && !isEnd) {
@@ -220,5 +220,4 @@ fun LazyListScope.ItemCard(
             }
         }
     }
-
 }

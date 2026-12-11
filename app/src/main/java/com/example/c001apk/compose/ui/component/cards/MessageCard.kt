@@ -2,27 +2,39 @@ package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.CoilLoader
 import com.example.c001apk.compose.ui.component.LinkText
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosTagPill
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.DateUtils.fromToday
 
 /**
@@ -38,102 +50,123 @@ fun MessageCard(
     onHandleMessage: ((String, Int) -> Unit)? = null,
     onViewChat: ((String, String, String) -> Unit)? = null,
 ) {
+    val ios = LocalIosColors.current
+    val isPinned = data.isTop == 1
+    val unread = data.unreadNum ?: 0
 
-    ConstraintLayout(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(
-                if (data.isTop == 1) MaterialTheme.colorScheme.primaryContainer
-                else cardBg()
+    IosGroupedCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(IosRadii.Card),
+        containerColor = ios.surfaceCard,
+        borderColor = if (isPinned) ios.accentBlue.copy(alpha = 0.35f) else ios.cardBorder,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {
+                        onViewChat?.let {
+                            it(
+                                data.ukey.orEmpty(),
+                                data.messageUid.orEmpty(),
+                                data.messageUsername.orEmpty()
+                            )
+                        }
+                    },
+                    onLongClick = {
+                        onHandleMessage?.let { it(data.ukey.orEmpty(), data.isTop ?: 0) }
+                    }
+                )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoilLoader(
+                url = data.messageUserAvatar,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .border(0.5.dp, ios.artworkBorder, CircleShape)
+                    .clickable {
+                        onViewUser(data.messageUid.orEmpty())
+                    }
             )
-            .combinedClickable(
-                onClick = {
-                    onViewChat?.let {
-                        it(
-                            data.ukey.orEmpty(),
-                            data.messageUid.orEmpty(),
-                            data.messageUsername.orEmpty()
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = data.messageUsername.orEmpty(),
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                        color = ios.labelPrimary,
+                    )
+
+                    if (isPinned) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        IosTagPill(
+                            text = "置顶",
+                            containerColor = ios.accentBlue.copy(alpha = 0.14f),
+                            contentColor = ios.accentBlue,
                         )
                     }
-                },
-                onLongClick = {
-                    onHandleMessage?.let { it(data.ukey.orEmpty(), data.isTop ?: 0) }
+
+                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Text(
+                        text = fromToday(data.dateline ?: 0),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = ios.labelTertiary,
+                        maxLines = 1,
+                    )
                 }
-            )
-            .padding(10.dp)
-    ) {
 
-        val (avatar, name, message, time, badge) = createRefs()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LinkText(
+                        text = data.message.orEmpty(),
+                        onOpenLink = onOpenLink,
+                        textSize = 14f,
+                        color = ios.labelSecondary.toArgb(),
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
 
-        CoilLoader(
-            url = data.messageUserAvatar,
-            modifier = Modifier
-                .aspectRatio(1f)
-                .clip(CircleShape)
-                .constrainAs(avatar) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                    height = Dimension.fillToConstraints
-                }
-                .clickable {
-                    onViewUser(data.messageUid.orEmpty())
-                }
-        )
-
-        Text(
-            text = data.messageUsername.orEmpty(),
-            modifier = Modifier
-                .padding(horizontal = 10.dp)
-                .constrainAs(name) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(parent.top)
-                    end.linkTo(time.start)
-                    width = Dimension.fillToConstraints
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp)
-        )
-
-        Text(
-            text = fromToday(data.dateline ?: 0),
-            modifier = Modifier
-                .constrainAs(time) {
-                    top.linkTo(parent.top)
-                    end.linkTo(parent.end)
-                },
-            color = MaterialTheme.colorScheme.outline,
-            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp)
-        )
-
-        LinkText(
-            text = data.message.orEmpty(),
-            onOpenLink = onOpenLink,
-            maxLines = 1,
-            modifier = Modifier
-                .padding(start = 10.dp, end = if (data.unreadNum != 0) 10.dp else 0.dp)
-                .constrainAs(message) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(name.bottom)
-                    end.linkTo(if (data.unreadNum != 0) badge.start else parent.end)
-                    width = Dimension.fillToConstraints
-                }
-        )
-
-        if (data.unreadNum != 0) {
-            Badge(
-                modifier = Modifier
-                    .constrainAs(badge) {
-                        top.linkTo(name.bottom)
-                        end.linkTo(parent.end)
+                    if (unread != 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
+                                .clip(CircleShape)
+                                .background(ios.accentRed)
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = unread.toString(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                        }
                     }
-            ) {
-                Text(text = data.unreadNum.toString())
+                }
             }
         }
-
     }
-
 }

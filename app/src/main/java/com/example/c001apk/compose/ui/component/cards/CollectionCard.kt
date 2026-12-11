@@ -1,24 +1,32 @@
 package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
+import androidx.compose.ui.unit.sp
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.CoilLoader
 import com.example.c001apk.compose.ui.ffflist.FFFListType
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/15
@@ -29,11 +37,16 @@ fun CollectionCard(
     data: HomeFeedResponse.Data,
     onViewFFFList: ((String?, String, String?, String?) -> Unit)? = null,
 ) {
-    ConstraintLayout(
+    val ios = LocalIosColors.current
+    val cardShape = RoundedCornerShape(IosRadii.Card)
+    val coverShape = RoundedCornerShape(10.dp)
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(cardBg())
+            .clip(cardShape)
+            .background(ios.surfaceCard, cardShape)
+            .border(0.5.dp, ios.cardBorder, cardShape)
             .clickable {
                 onViewFFFList?.let {
                     it(
@@ -44,77 +57,63 @@ fun CollectionCard(
                     )
                 }
             }
-            .padding(10.dp)
+            .padding(IosSpacing.CardPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val (cover, name, type, follow, size) = createRefs()
-
         CoilLoader(
             url = data.coverPic,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .width(68.dp)
                 .aspectRatio(4f / 3f)
-                .constrainAs(cover) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                    height = Dimension.fillToConstraints
-                })
-
-        Text(
-            text = data.title.orEmpty(),
-            modifier = Modifier
-                .padding(start = 10.dp)
-                .constrainAs(name) {
-                    start.linkTo(cover.end)
-                    top.linkTo(parent.top)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall
+                .clip(coverShape)
+                .background(ios.artworkPlaceholder, coverShape)
+                .border(0.5.dp, ios.artworkBorder, coverShape)
         )
 
-        Text(
-            text = data.isOpenTitle.orEmpty(),
-            modifier = Modifier
-                .padding(start = 10.dp)
-                .constrainAs(type) {
-                    start.linkTo(cover.end)
-                    top.linkTo(name.bottom)
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = data.title.orEmpty(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = ios.labelPrimary,
+            )
 
-        Text(
-            text = "${data.followNum}人关注",
-            modifier = Modifier
-                .padding(start = 10.dp)
-                .constrainAs(follow) {
-                    start.linkTo(type.end)
-                    top.linkTo(name.bottom)
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Text(
-            text = "${data.itemNum}个内容",
-            modifier = Modifier
-                .padding(start = 10.dp)
-                .constrainAs(size) {
-                    start.linkTo(follow.end)
-                    top.linkTo(name.bottom)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!data.isOpenTitle.isNullOrEmpty()) {
+                    Text(
+                        text = data.isOpenTitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ios.labelSecondary,
+                    )
+                }
+                Text(
+                    text = "${data.followNum}人关注",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelSecondary,
+                )
+                Text(
+                    text = "${data.itemNum}个内容",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelSecondary,
+                )
+            }
+        }
     }
 }

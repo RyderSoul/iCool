@@ -2,17 +2,31 @@ package com.example.c001apk.compose.ui.component.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 @Composable
 fun BasicListItem(
@@ -22,42 +36,99 @@ fun BasicListItem(
     leadingImageVector: ImageVector? = null,
     leadingPainter: Painter? = null,
     leadingText: String? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingText: String? = null,
+    showChevron: Boolean = false,
     trailingContent: @Composable () -> Unit = {},
     onClick: (() -> Unit)? = null,
 ) {
-    ListItem(
-        modifier = onClick?.let {
-            modifier.clickable(
-                onClick = onClick
+    val ios = LocalIosColors.current
+    val rowModifier = (onClick?.let { modifier.clickable(onClick = it) } ?: modifier)
+        .fillMaxWidth()
+        .defaultMinSize(minHeight = 54.dp)
+        .padding(horizontal = 16.dp, vertical = 12.dp)
+
+    Row(
+        modifier = rowModifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(modifier = Modifier.width(14.dp))
+        } else if (leadingText != null) {
+            Text(
+                text = leadingText,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall,
             )
-        } ?: modifier,
-        headlineContent = {
+            if (headlineText != null || supportingText != null) {
+                Spacer(modifier = Modifier.width(14.dp))
+            }
+        } else if (leadingImageVector != null) {
+            Icon(
+                imageVector = leadingImageVector,
+                contentDescription = null,
+                tint = ios.labelSecondary,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+        } else if (leadingPainter != null) {
+            Image(
+                painter = leadingPainter,
+                contentDescription = null,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.medium)
+                    .size(24.dp),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+        ) {
             if (headlineText != null) {
-                Text(headlineText)
-            }
-        },
-        supportingContent = {
-            if (supportingText != null) {
-                Text(supportingText)
-            }
-        },
-        leadingContent = {
-            if (leadingText != null) {
                 Text(
-                    text = leadingText,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleSmall
-                )
-            } else if (leadingImageVector != null) {
-                Icon(imageVector = leadingImageVector, contentDescription = null)
-            } else if (leadingPainter != null) {
-                Image(
-                    painter = leadingPainter, contentDescription = null, modifier = Modifier
-                        .clip(MaterialTheme.shapes.medium)
-                        .size(24.dp)
+                    text = headlineText,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = ios.labelPrimary,
                 )
             }
-        },
-        trailingContent = trailingContent
-    )
+            if (supportingText != null) {
+                if (headlineText != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
+                Text(
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ios.labelSecondary,
+                )
+            }
+        }
+
+        if (trailingText != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = trailingText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ios.labelSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        trailingContent()
+
+        if (showChevron) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = ios.labelTertiary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
 }

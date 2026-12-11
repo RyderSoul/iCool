@@ -1,29 +1,39 @@
 package com.example.c001apk.compose.ui.settings
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.outlined.AllInclusive
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Source
+import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.example.c001apk.compose.BuildConfig
@@ -31,6 +41,11 @@ import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.URL_SOURCE_CODE
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.settings.BasicListItem
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.IosSquircleIcon
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.openInBrowser
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 
@@ -43,70 +58,138 @@ fun AboutScreen(
     onBackClick: () -> Unit,
     onLicenseClick: () -> Unit,
 ) {
-
+    val ios = LocalIosColors.current
     val context = LocalContext.current
+    val layoutDirection = LocalLayoutDirection.current
     val rememberScrollState = rememberScrollState()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    BackButton { onBackClick() }
-                },
-                title = { Text(text = "About") },
-            )
-        }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar)
+            ) {
+                TopAppBar(
+                    navigationIcon = {
+                        BackButton { onBackClick() }
+                    },
+                    title = {
+                        Text(
+                            text = "关于",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = ios.labelPrimary,
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+                IosHairlineDivider()
+            }
+        },
     ) { paddingValues ->
         Column(
-            Modifier
+            modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
                 .verticalScroll(rememberScrollState)
+                .padding(
+                    top = paddingValues.calculateTopPadding() + 20.dp,
+                    start = paddingValues.calculateLeftPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
+                    end = paddingValues.calculateRightPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
+                    bottom = paddingValues.calculateBottomPadding() + 24.dp,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val drawable = ResourcesCompat.getDrawable(
+                context.resources,
+                R.mipmap.ic_launcher,
+                context.theme,
+            )
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(125.dp)
-                    .align(Alignment.CenterHorizontally)
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(ios.surfaceCard)
+                    .border(0.5.dp, ios.cardBorder, RoundedCornerShape(22.dp)),
+                contentAlignment = Alignment.Center,
             ) {
-                val drawable = ResourcesCompat.getDrawable(
-                    context.resources,
-                    R.mipmap.ic_launcher,
-                    context.theme
-                )
                 Image(
                     painter = rememberDrawablePainter(drawable),
                     contentDescription = null,
-                    modifier = Modifier.align(Alignment.Center)
+                    modifier = Modifier.size(64.dp),
                 )
             }
-            HorizontalDivider()
-            BasicListItem(
-                leadingImageVector = Icons.Outlined.AllInclusive,
-                headlineText = stringResource(id = R.string.app_name),
-                supportingText = "test only"
-            ) { }
-            BasicListItem(
-                leadingImageVector = Icons.Default.ErrorOutline,
-                headlineText = "Version",
-                supportingText = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})"
-            ) { }
-            BasicListItem(
-                leadingImageVector = Icons.Outlined.Code,
-                headlineText = "Source Code",
-                supportingText = URL_SOURCE_CODE
-            ) {
-                context.openInBrowser(URL_SOURCE_CODE)
-            }
-            BasicListItem(
-                leadingImageVector = Icons.Outlined.Source,
-                headlineText = "Open Source License"
-            ) {
-                onLicenseClick()
-            }
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = stringResource(id = R.string.app_name),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = ios.labelPrimary,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.bodySmall,
+                color = ios.labelSecondary,
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            IosGroupedCard(modifier = Modifier.fillMaxWidth()) {
+                BasicListItem(
+                    headlineText = stringResource(id = R.string.app_name),
+                    trailingText = "仅供学习测试",
+                    leadingIcon = {
+                        IosSquircleIcon(
+                            imageVector = Icons.Rounded.AllInclusive,
+                            backgroundColor = ios.accentGreen,
+                        )
+                    },
+                )
+                IosHairlineDivider(insetStart = 58.dp)
+                BasicListItem(
+                    headlineText = "版本号",
+                    trailingText = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})",
+                    leadingIcon = {
+                        IosSquircleIcon(
+                            imageVector = Icons.Rounded.Info,
+                            backgroundColor = ios.accentBlue,
+                        )
+                    },
+                )
+                IosHairlineDivider(insetStart = 58.dp)
+                BasicListItem(
+                    headlineText = "源代码",
+                    supportingText = URL_SOURCE_CODE,
+                    showChevron = true,
+                    leadingIcon = {
+                        IosSquircleIcon(
+                            imageVector = Icons.Rounded.Code,
+                            backgroundColor = ios.accentPurple,
+                        )
+                    },
+                ) {
+                    context.openInBrowser(URL_SOURCE_CODE)
+                }
+                IosHairlineDivider(insetStart = 58.dp)
+                BasicListItem(
+                    headlineText = "开源许可",
+                    showChevron = true,
+                    leadingIcon = {
+                        IosSquircleIcon(
+                            imageVector = Icons.Rounded.Description,
+                            backgroundColor = ios.accentOrange,
+                        )
+                    },
+                ) {
+                    onLicenseClick()
+                }
+            }
         }
     }
-
 }

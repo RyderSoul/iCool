@@ -1,13 +1,16 @@
 package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,15 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.CoilLoader
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/6
@@ -34,19 +37,24 @@ fun IconMiniScrollCard(
     data: HomeFeedResponse.Data,
     onOpenLink: (String, String?) -> Unit
 ) {
+    val ios = LocalIosColors.current
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = IosSpacing.ScreenHorizontal),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         if (!data.title.isNullOrEmpty()) {
             item(key = "title") {
                 Text(
                     text = data.title,
-                    fontSize = 15.sp
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = ios.labelPrimary,
+                    modifier = Modifier.padding(end = 4.dp),
                 )
             }
         }
@@ -62,9 +70,7 @@ fun IconMiniScrollCard(
                 )
             }
         }
-
     }
-
 }
 
 @Composable
@@ -77,53 +83,44 @@ fun IconMiniScrollCardItem(
     onOpenLink: (String, String?) -> Unit,
     isGridCard: Boolean = false,
 ) {
+    val ios = LocalIosColors.current
+    val itemShape = if (isGridCard) RoundedCornerShape(10.dp) else CircleShape
+    val containerColor = if (isFeedContent || !isGridCard) ios.surfaceElevated else ios.surfaceCard
+    val logoShape = if (isGridCard) RoundedCornerShape(6.dp) else CircleShape
 
-    ConstraintLayout(
+    Row(
         modifier = modifier
-            .clip(if (isGridCard) RectangleShape else RoundedCornerShape(8.dp))
-            .background(
-                if (isFeedContent) cardBg()
-                else MaterialTheme.colorScheme.surface
-            )
+            .clip(itemShape)
+            .background(containerColor, itemShape)
+            .border(0.5.dp, ios.cardBorder, itemShape)
             .clickable {
                 onOpenLink(linkUrl, titleText)
             }
-            .padding(start = if (isGridCard) 10.dp else 5.dp, end = 5.dp)
-            .padding(vertical = 5.dp)
+            .padding(
+                horizontal = if (isGridCard) 10.dp else 9.dp,
+                vertical = if (isGridCard) 8.dp else 5.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val (logo, title) = createRefs()
-
         CoilLoader(
             url = logoUrl,
             modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .aspectRatio(1f)
-                .constrainAs(logo) {
-                    start.linkTo(parent.start)
-                    top.linkTo(title.top)
-                    bottom.linkTo(title.bottom)
-                    height = Dimension.fillToConstraints
-                }
+                .size(if (isGridCard) 20.dp else 18.dp)
+                .clip(logoShape)
+                .background(ios.artworkPlaceholder, logoShape)
+                .border(0.5.dp, ios.artworkBorder, logoShape),
         )
 
         Text(
             text = titleText,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 5.dp)
-                .constrainAs(title) {
-                    start.linkTo(logo.end)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                    if (isGridCard) {
-                        end.linkTo(parent.end)
-                        width = Dimension.fillToConstraints
-                    }
-                },
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = if (isGridCard) 13.sp else 12.sp,
+            ),
+            color = ios.labelPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = if (isGridCard) Modifier.weight(1f) else Modifier,
         )
     }
-
 }

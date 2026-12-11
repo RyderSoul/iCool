@@ -1,35 +1,43 @@
 package com.example.c001apk.compose.ui.component.cards
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.ImageView
 import com.example.c001apk.compose.ui.ffflist.FFFListType
+import com.example.c001apk.compose.ui.theme.IosTagPill
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.DateUtils.fromToday
 import com.example.c001apk.compose.util.copyText
@@ -38,7 +46,6 @@ import com.example.c001apk.compose.util.noRippleClickable
 /**
  * Created by bggRGjQaUbCoE on 2024/6/4
  */
-
 @Composable
 fun UserInfoCard(
     data: HomeFeedResponse.Data,
@@ -46,264 +53,253 @@ fun UserInfoCard(
     onPMUser: (String, String) -> Unit,
     onViewFFFList: (String, String) -> Unit,
 ) {
-
+    val ios = LocalIosColors.current
     val context = LocalContext.current
-    //  val userPreferences = LocalUserPreferences.current
+    val cardShape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+    val isFollowing = data.isFollow == 1
 
-    ConstraintLayout {
-
-        val (cover, avatar, username, uidLevel, bio, lff, active, pm, followBtn) = createRefs()
-
-        ImageView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .constrainAs(cover) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                    end.linkTo(parent.end)
-                },
-            url = data.cover.orEmpty(),
-            isCover = true,
-        )
-
-        /*AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(data.cover)
-                .transformations(
-                    ColorFilterTransformation(
-                        Color.parseColor(
-                            if (userPreferences.isDarkMode())
-                                "#8D000000"
-                            else
-                                "#5DFFFFFF"
-                        )
-                    )
-                )
-                .crossfade(true)
-                .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .constrainAs(cover) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                    end.linkTo(parent.end)
-                }
-        )*/
-
-        /*AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(data.userAvatar)
-                .crossfade(true)
-                .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .padding(start = 20.dp, top = 110.dp)
-                .height(80.dp)
-                .width(80.dp)
-                .constrainAs(avatar) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                }
-                .clip(CircleShape)
-                .border(4.dp, MaterialTheme.colorScheme.surface, CircleShape)
-        )*/
-
-        ImageView(
-            modifier = Modifier
-                .padding(start = 20.dp, top = 110.dp)
-                .height(80.dp)
-                .width(80.dp)
-                .constrainAs(avatar) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                },
-            url = data.userAvatar.orEmpty(),
-            isRound = true,
-            borderWidth = 4f,
-            borderColor = MaterialTheme.colorScheme.surface.toArgb()
-        )
-
-        Text(
-            text = data.username.orEmpty(),
-            textAlign = TextAlign.Start,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(top = 5.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .constrainAs(username) {
-                    start.linkTo(parent.start)
-                    top.linkTo(avatar.bottom)
-                }
-                .noRippleClickable {
-                    context.copyText(data.username.orEmpty())
-                }
-        )
-
-        Row(
-            modifier = Modifier
-                .padding(start = 20.dp, top = 5.dp)
-                .constrainAs(uidLevel) {
-                    start.linkTo(parent.start)
-                    top.linkTo(username.bottom)
-                }
-        ) {
-            Text(
-                text = "uid: ${data.uid}",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(ios.surfaceCard, cardShape)
+            .border(0.5.dp, ios.cardBorder, cardShape)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
                 modifier = Modifier
-                    .align(Alignment.CenterVertically)
+                    .fillMaxWidth()
+                    .height(180.dp)
+            ) {
+                ImageView(
+                    modifier = Modifier.fillMaxSize(),
+                    url = data.cover.orEmpty(),
+                    isCover = true,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Transparent,
+                                1.0f to ios.surfaceCard,
+                            )
+                        )
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 138.dp, start = 16.dp, end = 16.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                ImageView(
+                    modifier = Modifier.size(84.dp),
+                    url = data.userAvatar.orEmpty(),
+                    isRound = true,
+                    borderWidth = 4f,
+                    borderColor = ios.surfaceCard.toArgb()
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(ios.surfaceElevated)
+                            .border(0.5.dp, ios.cardBorder, CircleShape)
+                            .clickable(role = Role.Button) {
+                                if (CookieUtil.isLogin) {
+                                    onPMUser(data.uid.orEmpty(), data.username.orEmpty())
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Mail,
+                            contentDescription = "私信",
+                            tint = ios.labelPrimary,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isFollowing) ios.surfaceElevated
+                                else MaterialTheme.colorScheme.primary
+                            )
+                            .then(
+                                if (isFollowing) Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
+                                else Modifier
+                            )
+                            .clickable(role = Role.Button) {
+                                onFollow(data.uid.orEmpty(), data.isFollow ?: 0)
+                            }
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (isFollowing) "取消关注" else "关注",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isFollowing) ios.labelPrimary else MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = data.username.orEmpty(),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = ios.labelPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
                     .noRippleClickable {
+                        context.copyText(data.username.orEmpty())
+                    }
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "UID ${data.uid}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelSecondary,
+                    modifier = Modifier.noRippleClickable {
                         context.copyText(data.uid.orEmpty())
                     }
-            )
+                )
 
-            Text(
-                modifier = Modifier
-                    .padding(start = 10.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .align(Alignment.CenterVertically)
-                    .padding(horizontal = 6.dp),
-                text = "Lv.${data.level}",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
+                IosTagPill(
+                    text = "Lv.${data.level ?: "0"}",
+                    containerColor = ios.accentBlue.copy(alpha = 0.14f),
+                    contentColor = ios.accentBlue,
+                )
 
-        if (!data.bio.isNullOrEmpty()) {
-            Text(
-                text = data.bio,
-                textAlign = TextAlign.Start,
-                style = MaterialTheme.typography.bodyMedium,
+                Text(
+                    text = "${fromToday(data.logintime ?: 0)}活跃",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (!data.bio.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = data.bio,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ios.labelSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .noRippleClickable {
+                            context.copyText(data.bio)
+                        }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
                 modifier = Modifier
-                    .padding(top = 5.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .constrainAs(bio) {
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                        top.linkTo(uidLevel.bottom)
-                    }
-                    .noRippleClickable {
-                        context.copyText(data.bio)
-                    },
-            )
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ios.surfaceElevated)
+                    .border(0.5.dp, ios.cardBorder, RoundedCornerShape(16.dp))
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                UserStatColumn(
+                    value = "${data.feed?.id ?: 0}",
+                    label = "动态",
+                    modifier = Modifier.weight(1f),
+                )
+                UserStatColumn(
+                    value = data.beLikeNum ?: "0",
+                    label = "获赞",
+                    modifier = Modifier.weight(1f),
+                )
+                UserStatColumn(
+                    value = data.follow ?: "0",
+                    label = "关注",
+                    modifier = Modifier
+                        .weight(1f)
+                        .noRippleClickable {
+                            onViewFFFList(data.uid.orEmpty(), FFFListType.USER_FOLLOW.name)
+                        },
+                )
+                UserStatColumn(
+                    value = data.fans ?: "0",
+                    label = "粉丝",
+                    modifier = Modifier
+                        .weight(1f)
+                        .noRippleClickable {
+                            onViewFFFList(data.uid.orEmpty(), FFFListType.FAN.name)
+                        },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+}
 
-        Row(
-            modifier = Modifier
-                .padding(start = 20.dp, top = 5.dp)
-                .constrainAs(lff) {
-                    start.linkTo(parent.start)
-                    top.linkTo(if (data.bio.isNullOrEmpty()) uidLevel.bottom else bio.bottom)
-                }
-        ) {
-            Text(
-                text = "${data.feed?.id ?: 0}动态",
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Text(
-                modifier = Modifier.padding(start = 10.dp),
-                text = "${data.beLikeNum}赞",
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Text(
-                modifier = Modifier
-                    .padding(start = 10.dp)
-                    .noRippleClickable {
-                        onViewFFFList(data.uid.orEmpty(), FFFListType.USER_FOLLOW.name)
-                    },
-                text = "${data.follow}关注",
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Text(
-                modifier = Modifier
-                    .padding(start = 10.dp)
-                    .noRippleClickable {
-                        onViewFFFList(data.uid.orEmpty(), FFFListType.FAN.name)
-                    },
-                text = "${data.fans}粉丝",
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
+@Composable
+private fun UserStatColumn(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val ios = LocalIosColors.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Text(
-            text = "${fromToday(data.logintime ?: 0)}活跃",
-            textAlign = TextAlign.Start,
-            style = MaterialTheme.typography.bodyMedium,
+            text = value,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = ios.labelPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(top = 5.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .constrainAs(active) {
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    top.linkTo(lff.bottom)
-                },
         )
-
-        FilledTonalButton(
-            onClick = {
-                onFollow(data.uid.orEmpty(), data.isFollow ?: 0)
-            },
-            modifier = Modifier
-                .padding(top = 10.dp, end = 20.dp)
-                .constrainAs(followBtn) {
-                    end.linkTo(parent.end)
-                    top.linkTo(cover.bottom)
-                }
-        ) {
-            Text(text = if (data.isFollow == 1) "取消关注" else "关注")
-        }
-
-        OutlinedIconButton(
-            onClick = {
-                if (CookieUtil.isLogin) {
-                    onPMUser(data.uid.orEmpty(), data.username.orEmpty())
-                }
-            },
-            modifier = Modifier
-                .padding(top = 10.dp, end = 10.dp)
-                .constrainAs(pm) {
-                    top.linkTo(followBtn.top)
-                    bottom.linkTo(followBtn.bottom)
-                    end.linkTo(followBtn.start)
-                },
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Mail,
-                contentDescription = null
-            )
-        }
-
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = ios.labelSecondary,
+            maxLines = 1,
+        )
     }
-
 }

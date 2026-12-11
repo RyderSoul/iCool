@@ -2,7 +2,10 @@ package com.example.c001apk.compose.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,6 +23,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.isVisible
 import com.example.c001apk.compose.ui.base.BaseViewModel
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.isScrollingUp
 
@@ -52,6 +57,12 @@ fun CommonScreen(
     val layoutDirection = LocalLayoutDirection.current
     val state = rememberPullToRefreshState()
     val lazyListState = rememberLazyListState()
+    val bottomBarHeight = LocalBottomBarHeight.current
+    val navBottomPadding = if (bottomBarHeight > 0.dp && paddingValues.calculateBottomPadding() == 0.dp) {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
+    }
 
     LaunchedEffect(refreshState) {
         if (refreshState == true) {
@@ -63,8 +74,9 @@ fun CommonScreen(
         }
     }
 
-    isScrollingUp?.let {
-        it(lazyListState.isScrollingUp())
+    val scrollingUp = lazyListState.isScrollingUp()
+    LaunchedEffect(scrollingUp) {
+        isScrollingUp?.invoke(scrollingUp)
     }
 
     PullToRefreshBox(
@@ -89,10 +101,10 @@ fun CommonScreen(
             modifier = Modifier
                 .fillMaxSize(),
             contentPadding = PaddingValues(
-                top = 10.dp,
-                bottom = 10.dp + paddingValues.calculateBottomPadding()
+                top = 12.dp,
+                bottom = 16.dp + paddingValues.calculateBottomPadding() + bottomBarHeight + navBottomPadding
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap),
             state = lazyListState
         ) {
 

@@ -102,13 +102,13 @@ class FeedViewModel @AssistedInject constructor(
                         feedTypeName = response.feedTypeName.orEmpty()
                         feedType = response.feedType.orEmpty()
 
-                        if (response.messageRawOutput != "null") {
+                        if (!response.messageRawOutput.isNullOrBlank() && response.messageRawOutput != "null") {
                             val listType =
                                 object : TypeToken<List<FeedArticleContentBean?>?>() {}.type
-                            val message: List<FeedArticleContentBean> =
-                                Gson().fromJson(response.messageRawOutput, listType)
+                            val message: List<FeedArticleContentBean?> =
+                                Gson().fromJson(response.messageRawOutput, listType) ?: emptyList()
 
-                            articleList = message.filter {
+                            articleList = message.filterNotNull().filter {
                                 it.type in listOf("text", "image", "shareUrl")
                             }
 
@@ -705,13 +705,13 @@ class FeedViewModel @AssistedInject constructor(
     }
 
     fun refresh(id: String, isViewReply: Boolean) {
-        this.id = id
-        this.isViewReply = isViewReply
         resetParams()
         isRefreshing = false
         articleList = null
         itemSize = 2
         resetState()
+        this.id = id
+        this.isViewReply = isViewReply
         refresh()
     }
 
@@ -724,6 +724,7 @@ class FeedViewModel @AssistedInject constructor(
     }
 
     fun resetState() {
+        id = EMPTY_STRING
         feedTypeName = EMPTY_STRING
         feedState = LoadingState.Loading
         loadingState = LoadingState.Loading

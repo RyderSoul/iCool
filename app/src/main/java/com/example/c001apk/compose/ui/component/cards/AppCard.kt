@@ -2,25 +2,33 @@ package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.CoilLoader
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.DateUtils.fromToday
 
 /**
@@ -43,23 +51,69 @@ fun AppCard(
     onFollowUser: ((String, Int) -> Unit)? = null,
     onHandleRecent: ((String, String, String, Int) -> Unit)? = null,
 ) {
+    val ios = LocalIosColors.current
+    val cardShape = RoundedCornerShape(IosRadii.Card)
+    val isPinned = !isHomeFeed && data.isTop == 1
+    val containerColor = if (isPinned) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+    } else {
+        ios.surfaceCard
+    }
+    val borderColor = if (isPinned) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
+    } else {
+        ios.cardBorder
+    }
 
-    ConstraintLayout(
+    val logoUrl = when (appCardType) {
+        AppCardType.APP, AppCardType.PRODUCT, AppCardType.TOPIC, AppCardType.RECENT -> data.logo
+        AppCardType.USER -> data.userAvatar
+        AppCardType.CONTACTS -> data.userInfo?.userAvatar ?: data.fUserInfo?.userAvatar
+    }
+    val titleText = when (appCardType) {
+        AppCardType.APP, AppCardType.PRODUCT, AppCardType.TOPIC -> data.title.orEmpty()
+        AppCardType.USER -> data.username.orEmpty()
+        AppCardType.CONTACTS -> data.userInfo?.username ?: data.fUserInfo?.username.orEmpty()
+        AppCardType.RECENT -> "${data.targetTypeTitle}: ${data.title}"
+    }
+    val firstStat = when (appCardType) {
+        AppCardType.APP -> "${data.commentnum}讨论"
+        AppCardType.PRODUCT, AppCardType.TOPIC -> "${data.hotNumTxt}热度"
+        AppCardType.USER -> "${data.follow}关注"
+        AppCardType.CONTACTS -> "${data.userInfo?.follow ?: data.fUserInfo?.follow}关注"
+        AppCardType.RECENT -> "${data.followNum}关注"
+    }
+    val secondStat = when (appCardType) {
+        AppCardType.APP -> "${data.downCount}下载"
+        AppCardType.PRODUCT -> "${data.feedCommentNumTxt}讨论"
+        AppCardType.TOPIC -> "${data.commentnumTxt}讨论"
+        AppCardType.USER -> "${data.fans}粉丝"
+        AppCardType.CONTACTS -> "${data.userInfo?.fans ?: data.fUserInfo?.fans}粉丝"
+        AppCardType.RECENT -> when (data.targetType) {
+            "user" -> "${data.fansNum}粉丝"
+            else -> "${data.commentNum}讨论"
+        }
+    }
+    val logoShape = if (appCardType == AppCardType.USER || appCardType == AppCardType.CONTACTS) {
+        CircleShape
+    } else {
+        RoundedCornerShape(IosRadii.Media)
+    }
+
+    Row(
         modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 10.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(
-                if (isHomeFeed) MaterialTheme.colorScheme.surface
-                else if (data.isTop == 1) MaterialTheme.colorScheme.primaryContainer
-                else cardBg()
-            )
+            .fillMaxWidth()
+            .padding(horizontal = IosSpacing.ScreenHorizontal)
+            .clip(cardShape)
+            .background(containerColor, cardShape)
+            .border(0.5.dp, borderColor, cardShape)
             .combinedClickable(
                 onClick = {
-                    if (appCardType == AppCardType.CONTACTS)
+                    if (appCardType == AppCardType.CONTACTS) {
                         onViewUser(data.userInfo?.uid ?: data.fUserInfo?.uid.orEmpty())
-                    else
+                    } else {
                         onOpenLink(data.url.orEmpty(), data.title)
+                    }
                 },
                 onLongClick = if (appCardType == AppCardType.RECENT) {
                     {
@@ -74,141 +128,94 @@ fun AppCard(
                     }
                 } else null
             )
-            .padding(10.dp)
+            .padding(IosSpacing.CardPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-
-        val (logo, appName, commentNum, downCount, active, follow) = createRefs()
-
         CoilLoader(
-            url = when (appCardType) {
-                AppCardType.APP, AppCardType.PRODUCT, AppCardType.TOPIC, AppCardType.RECENT -> data.logo
-                AppCardType.USER -> data.userAvatar
-                AppCardType.CONTACTS -> data.userInfo?.userAvatar ?: data.fUserInfo?.userAvatar
-            },
+            url = logoUrl,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .aspectRatio(1f)
-                .constrainAs(logo) {
-                    start.linkTo(parent.start)
-                    top.linkTo(appName.top)
-                    bottom.linkTo(commentNum.bottom)
-                    height = Dimension.fillToConstraints
-                },
+                .size(48.dp)
+                .clip(logoShape)
+                .background(ios.artworkPlaceholder, logoShape)
+                .border(0.5.dp, ios.artworkBorder, logoShape),
         )
 
-        Text(
-            text = when (appCardType) {
-                AppCardType.APP, AppCardType.PRODUCT, AppCardType.TOPIC -> data.title.orEmpty()
-                AppCardType.USER -> data.username.orEmpty()
-                AppCardType.CONTACTS ->
-                    data.userInfo?.username ?: data.fUserInfo?.username.orEmpty()
-
-                AppCardType.RECENT -> "${data.targetTypeTitle}: ${data.title}"
-            },
-            modifier = Modifier
-                .padding(start = 10.dp, end = if (appCardType == AppCardType.USER) 10.dp else 0.dp)
-                .constrainAs(appName) {
-                    start.linkTo(logo.end)
-                    top.linkTo(parent.top)
-                    end.linkTo(if (appCardType == AppCardType.USER) follow.start else parent.end)
-                    width = Dimension.fillToConstraints
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp)
-        )
-
-        Text(
-            text = when (appCardType) {
-                AppCardType.APP -> "${data.commentnum}讨论"
-                AppCardType.PRODUCT, AppCardType.TOPIC -> "${data.hotNumTxt}热度"
-                AppCardType.USER -> "${data.follow}关注"
-                AppCardType.CONTACTS -> "${data.userInfo?.follow ?: data.fUserInfo?.follow}关注"
-                AppCardType.RECENT -> "${data.followNum}关注"
-            },
-            modifier = Modifier
-                .padding(start = 10.dp, top = 5.dp)
-                .constrainAs(commentNum) {
-                    start.linkTo(logo.end)
-                    top.linkTo(appName.bottom)
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
-            color = MaterialTheme.colorScheme.outline,
-        )
-
-        Text(
-            text = when (appCardType) {
-                AppCardType.APP -> "${data.downCount}下载"
-                AppCardType.PRODUCT -> "${data.feedCommentNumTxt}讨论"
-                AppCardType.TOPIC -> "${data.commentnumTxt}讨论"
-                AppCardType.USER -> "${data.fans}粉丝"
-                AppCardType.CONTACTS -> "${data.userInfo?.fans ?: data.fUserInfo?.fans}粉丝"
-                AppCardType.RECENT -> when (data.targetType) {
-                    "user" -> "${data.fansNum}粉丝"
-                    else -> "${data.commentNum}讨论" /*"apk","topic"*/
-                }
-            },
-            modifier = Modifier
-                .padding(start = 10.dp, top = 5.dp)
-                .constrainAs(downCount) {
-                    start.linkTo(commentNum.end)
-                    top.linkTo(appName.bottom)
-                },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
-            color = MaterialTheme.colorScheme.outline,
-        )
-
-        if (appCardType in listOf(AppCardType.USER, AppCardType.CONTACTS)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
-                text = if (appCardType == AppCardType.USER)
-                    "${fromToday(data.logintime ?: 0)}活跃"
-                else
-                    "${fromToday(data.userInfo?.logintime ?: data.fUserInfo?.logintime ?: 0)}活跃",
-                modifier = Modifier
-                    .padding(start = 10.dp, top = 5.dp)
-                    .constrainAs(active) {
-                        start.linkTo(downCount.end)
-                        top.linkTo(appName.bottom)
-                    },
+                text = titleText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                 ),
-                color = MaterialTheme.colorScheme.outline,
+                color = ios.labelPrimary,
             )
 
-            if (appCardType == AppCardType.USER) {
-                TextButton(
-                    onClick = {
-                        onFollowUser?.let {
-                            it(data.uid.orEmpty(), data.isFollow ?: 0)
-                        }
-                    },
-                    modifier = Modifier
-                        .constrainAs(follow) {
-                            top.linkTo(appName.top)
-                            end.linkTo(parent.end)
-                            bottom.linkTo(commentNum.bottom)
-                            height = Dimension.fillToConstraints
-                        }
-                ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = firstStat,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelSecondary,
+                )
+                Text(
+                    text = secondStat,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelSecondary,
+                )
+                if (appCardType == AppCardType.USER || appCardType == AppCardType.CONTACTS) {
+                    val loginTime = if (appCardType == AppCardType.USER) {
+                        data.logintime ?: 0
+                    } else {
+                        data.userInfo?.logintime ?: data.fUserInfo?.logintime ?: 0
+                    }
                     Text(
-                        text = if (data.isFollow == 1) "取消关注" else "关注",
-                        color = if (data.isFollow == 1)
-                            MaterialTheme.colorScheme.outline
-                        else
-                            MaterialTheme.colorScheme.primary
+                        text = "${fromToday(loginTime)}活跃",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ios.labelSecondary,
                     )
                 }
             }
         }
 
+        if (appCardType == AppCardType.USER) {
+            val isFollowed = data.isFollow == 1
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (isFollowed) ios.surfaceElevated else MaterialTheme.colorScheme.primary
+                    )
+                    .clickable {
+                        onFollowUser?.let {
+                            it(data.uid.orEmpty(), data.isFollow ?: 0)
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (isFollowed) "取消关注" else "关注",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = if (isFollowed) ios.labelSecondary else MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
     }
-
 }

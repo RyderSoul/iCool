@@ -5,7 +5,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -33,28 +35,26 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Backspace
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,7 +89,10 @@ import com.example.c001apk.compose.ui.component.cards.ChatLeftCard
 import com.example.c001apk.compose.ui.component.cards.ChatRightCard
 import com.example.c001apk.compose.ui.component.cards.ChatTimeCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.EmojiUtils
 import com.example.c001apk.compose.util.EmojiUtils.coolBList
@@ -125,6 +128,7 @@ fun ChatScreen(
             factory.create(ukey = ukey)
         }
 
+    val ios = LocalIosColors.current
     val context = LocalContext.current
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
@@ -182,49 +186,81 @@ fun ChatScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.systemBars
-                    .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
-                navigationIcon = {
-                    BackButton {
-                        clearFocus = true
-                        onBackClick()
-                    }
-                },
-                title = { Text(text = username) },
-                actions = {
-                    Box {
-                        IconButton(onClick = { dropdownMenuExpanded = true }) {
-                            Icon(imageVector = Icons.Default.MoreVert, contentDescription = null)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar),
+            ) {
+                TopAppBar(
+                    windowInsets = WindowInsets.systemBars
+                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                    navigationIcon = {
+                        BackButton {
+                            clearFocus = true
+                            onBackClick()
                         }
-                        DropdownMenu(
-                            expanded = dropdownMenuExpanded,
-                            onDismissRequest = { dropdownMenuExpanded = false }) {
-                            listOf("Check", "Block", "Report").forEachIndexed { index, menu ->
-                                DropdownMenuItem(
-                                    text = { Text(text = menu) },
-                                    onClick = {
-                                        dropdownMenuExpanded = false
-                                        when (index) {
-                                            0 -> {
-                                                onClearFocus()
-                                                onViewUser(uid)
-                                            }
-
-                                            1 -> viewModel.onBlockUser(uid)
-                                            2 -> {
-                                                onClearFocus()
-                                                onReport(uid, ReportType.USER)
-                                            }
-                                        }
-                                    }
+                    },
+                    title = {
+                        Text(
+                            text = username,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = ios.labelPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { dropdownMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    contentDescription = "更多",
+                                    tint = ios.labelPrimary,
                                 )
                             }
+                            DropdownMenu(
+                                expanded = dropdownMenuExpanded,
+                                onDismissRequest = { dropdownMenuExpanded = false },
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = ios.surfaceCard,
+                            ) {
+                                listOf("查看主页", "屏蔽", "举报").forEachIndexed { index, menu ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = menu,
+                                                color = if (index == 2) ios.accentRed else ios.labelPrimary,
+                                            )
+                                        },
+                                        onClick = {
+                                            dropdownMenuExpanded = false
+                                            when (index) {
+                                                0 -> {
+                                                    onClearFocus()
+                                                    onViewUser(uid)
+                                                }
+
+                                                1 -> viewModel.onBlockUser(uid)
+                                                2 -> {
+                                                    onClearFocus()
+                                                    onReport(uid, ReportType.USER)
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
-            )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+                IosHairlineDivider()
+            }
         },
         contentWindowInsets = ScaffoldDefaults
             .contentWindowInsets
@@ -240,7 +276,6 @@ fun ChatScreen(
                 )
                 .windowInsetsPadding(windowInsets.only(WindowInsetsSides.Start))
         ) {
-            HorizontalDivider()
 
             LazyColumn(
                 modifier = Modifier
@@ -323,7 +358,7 @@ fun ChatScreen(
             ChatBottom(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(cardBg())
+                    .background(ios.glassTintBar)
                     .imePadding()
                     .windowInsetsPadding(windowInsets.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom)),
                 onPickImage = {
@@ -363,11 +398,9 @@ fun ChatScreen(
 
         showDialog -> {
             Dialog(onDismissRequest = { showDialog = false }) {
-                ElevatedCard(
+                IosGroupedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.elevatedCardColors()
-                        .copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    shape = RoundedCornerShape(IosRadii.GroupedCard),
                 ) {
                     Column(
                         modifier = Modifier
@@ -376,6 +409,7 @@ fun ChatScreen(
                     ) {
                         Text(
                             text = "删除",
+                            color = ios.accentRed,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -386,8 +420,10 @@ fun ChatScreen(
                             style = MaterialTheme.typography.titleSmall
                         )
                         if (viewModel.pic.isEmpty()) {
+                            IosHairlineDivider(insetStart = 24.dp, insetEnd = 24.dp)
                             Text(
                                 text = "复制",
+                                color = ios.labelPrimary,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -450,6 +486,7 @@ fun ChatBottom(
     resetFocus: () -> Unit,
     onClearFocus: () -> Unit,
 ) {
+    val ios = LocalIosColors.current
     val recentList by
     viewModel.recentEmojiData.collectAsStateWithLifecycle(initialValue = emptyList())
     var shouldShowSendBtn by remember { mutableStateOf(false) }
@@ -460,29 +497,37 @@ fun ChatBottom(
     val context = LocalContext.current
 
     Column(modifier = modifier) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IosHairlineDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(38.dp)
+                    .clip(CircleShape)
                     .clickable {
                         onClearFocus()
                         showEmojiPanel = !showEmojiPanel
                     },
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Image(
                     imageVector = Icons.Outlined.EmojiEmotions,
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant)
+                    contentDescription = "表情",
+                    colorFilter = ColorFilter.tint(ios.labelSecondary),
                 )
             }
             ChatEditText(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 6.dp),
+                    .clip(CircleShape)
+                    .background(ios.surfaceCard, CircleShape)
+                    .border(0.5.dp, ios.cardBorder, CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
                 showSendBtn = { shouldShowSendBtn = it },
                 updateInputText = {
                     textInput = it
@@ -501,23 +546,38 @@ fun ChatBottom(
             )
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (shouldShowSendBtn) MaterialTheme.colorScheme.primary else ios.surfaceCard,
+                        CircleShape,
+                    )
+                    .then(
+                        if (shouldShowSendBtn) {
+                            Modifier
+                        } else {
+                            Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
+                        }
+                    )
                     .clickable {
                         if (!shouldShowSendBtn)
                             onPickImage()
                         else
                             onSendMessage(textInput)
                     },
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Image(
                     imageVector =
                     if (!shouldShowSendBtn)
                         Icons.Outlined.AddPhotoAlternate
                     else
-                        Icons.AutoMirrored.Default.Send,
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icons.AutoMirrored.Rounded.Send,
+                    contentDescription = if (!shouldShowSendBtn) "选择图片" else "发送",
+                    colorFilter = ColorFilter.tint(
+                        if (shouldShowSendBtn) MaterialTheme.colorScheme.onPrimary else ios.labelSecondary
+                    ),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -617,7 +677,7 @@ fun ChatBottom(
                     )
                 }
             }
-            HorizontalDivider()
+            IosHairlineDivider()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -686,10 +746,12 @@ private fun LoadingDialog() {
         onDismissRequest = {},
         properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false)
     ) {
-        Surface(
-            modifier = Modifier.size(100.dp), shape = RoundedCornerShape(20.dp)
+        IosGroupedCard(
+            modifier = Modifier.size(100.dp),
+            shape = RoundedCornerShape(20.dp),
         ) {
             Box(
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator()

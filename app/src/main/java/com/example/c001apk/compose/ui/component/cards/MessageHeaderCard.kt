@@ -1,33 +1,44 @@
 package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.ui.component.CoilLoader
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosTagPill
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.decode
 
@@ -47,131 +58,176 @@ fun MessageHeaderCard(
     onLogout: () -> Unit,
     onViewUser: (String) -> Unit
 ) {
-
+    val ios = LocalIosColors.current
+    val expVal = experience.toFloatOrNull() ?: 0f
+    val nextVal = (nextLevelExperience.toFloatOrNull() ?: 1f).coerceAtLeast(1f)
     val animatedProgress by animateFloatAsState(
-        targetValue = (experience.toFloatOrNull() ?: 0f) / (nextLevelExperience.toFloatOrNull()
-            ?: 1f),
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec, label = EMPTY_STRING
+        targetValue = (expVal / nextVal).coerceIn(0f, 1f),
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = EMPTY_STRING
     )
 
-    ConstraintLayout(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(10.dp)
+    IosGroupedCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(IosRadii.GroupedCard),
     ) {
-        val startGuide = createGuidelineFromStart(0.75f)
-
-        val (login, avatar, username, levelView, experienceView, indicator, logout) = createRefs()
-
-        if (!isLogin) {
-            FilledTonalButton(
-                onClick = { onLogin() },
-                modifier = Modifier
-                    .constrainAs(login) {
-                        start.linkTo(parent.start)
-                        top.linkTo(parent.top)
-                        end.linkTo(parent.end)
-                        bottom.linkTo(parent.bottom)
-                    }
-            ) {
-                Text(text = "点击登录")
-            }
-        }
-
         if (isLogin) {
-            CoilLoader(
-                url = userAvatar,
+            Row(
                 modifier = Modifier
-                    .padding(start = 10.dp)
-                    .clip(CircleShape)
-                    .aspectRatio(1f)
-                    .constrainAs(avatar) {
-                        start.linkTo(parent.start)
-                        top.linkTo(username.top)
-                        bottom.linkTo(indicator.bottom)
-                        height = Dimension.fillToConstraints
-                    }
-                    .clickable { onViewUser(CookieUtil.uid) }
-            )
-        }
-
-        Text(
-            text = userName.decode,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            modifier = Modifier
-                .padding(horizontal = 10.dp)
-                .constrainAs(username) {
-                    start.linkTo(avatar.end)
-                    end.linkTo(if (isLogin) logout.start else parent.end)
-                    top.linkTo(parent.top)
-                    width = Dimension.fillToConstraints
-                }
-        )
-
-        Text(
-            text = "Lv.${level}",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 12.sp,
-            ),
-            modifier = Modifier
-                .padding(start = 10.dp)
-                .constrainAs(levelView) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(username.bottom)
-                }
-                .alpha(if (isLogin) 1f else 0f)
-        )
-
-        Text(
-            text = "${experience}/${nextLevelExperience}",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 12.sp,
-            ),
-            modifier = Modifier
-                .constrainAs(experienceView) {
-                    top.linkTo(username.bottom)
-                    end.linkTo(startGuide)
-                }
-                .alpha(if (isLogin) 1f else 0f)
-        )
-
-        LinearProgressIndicator(
-            progress = { animatedProgress },
-            modifier = Modifier
-                .padding(start = 10.dp)
-                .constrainAs(indicator) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(levelView.bottom)
-                    end.linkTo(startGuide)
-                    width = Dimension.fillToConstraints
-                }
-                .alpha(if (isLogin) 1f else 0f)
-        )
-
-        if (isLogin) {
-            IconButton(
-                onClick = {
-                    onLogout()
-                },
-                modifier = Modifier
-                    .constrainAs(logout) {
-                        top.linkTo(parent.top)
-                        end.linkTo(parent.end)
-                        bottom.linkTo(parent.bottom)
-                    }
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Default.Logout,
-                    contentDescription = null
+                CoilLoader(
+                    url = userAvatar,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .border(0.5.dp, ios.artworkBorder, CircleShape)
+                        .clickable { onViewUser(CookieUtil.uid) }
                 )
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = userName.decode,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = ios.labelPrimary,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        IosTagPill(
+                            text = "Lv.$level",
+                            containerColor = ios.accentBlue.copy(alpha = 0.14f),
+                            contentColor = ios.accentBlue,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(ios.surfaceSecondaryFill)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(animatedProgress)
+                                .clip(CircleShape)
+                                .background(ios.accentBlue)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "EXP $experience / $nextLevelExperience",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = ios.labelSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ios.surfaceElevated)
+                        .border(0.5.dp, ios.cardBorder, CircleShape)
+                        .clickable(role = Role.Button, onClick = onLogout)
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "退出",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ios.accentRed,
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(ios.accentBlue.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = null,
+                        tint = ios.accentBlue,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "登录酷安账号",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = ios.labelPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "同步收藏、动态与消息通知",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ios.labelSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ios.accentBlue)
+                        .clickable(role = Role.Button, onClick = onLogin)
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "立即登录",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
+                }
             }
         }
-
     }
 
 }

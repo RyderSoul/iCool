@@ -193,8 +193,4 @@ dependencies {
     implementation(libs.oss.android.sdk)
     implementation(libs.material.kolor)
 
-    implementation(project(":mojito"))
-    implementation(project(":SketchImageViewLoader"))
-    implementation(project(":coilimageLoader"))
-
 }

@@ -1,12 +1,16 @@
 package com.example.c001apk.compose.ui.component.cards
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,9 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Message
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ThumbUpAlt
-import androidx.compose.material.icons.filled.ThumbUpOffAlt
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -29,24 +33,25 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.base.LikeType
 import com.example.c001apk.compose.ui.component.CoilLoader
-import com.example.c001apk.compose.ui.component.IconText
 import com.example.c001apk.compose.ui.component.LinkText
 import com.example.c001apk.compose.ui.component.NineImageView
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.IosTagPill
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.DateUtils.fromToday
@@ -73,25 +78,43 @@ fun FeedReplyCard(
     onBlockUser: (String, String?) -> Unit,
     onReply: ((String, String, String, String?) -> Unit)? = null, // rid, uid/fuid, uname, frid?
 ) {
-
+    val ios = LocalIosColors.current
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
 
-    val isFeedReply by lazy { data.fetchType == "feed_reply" }
-    val isLikeReply by lazy { data.likeUserInfo != null }
-    val horizontal by lazy { if (isFeedReply) 16.dp else 10.dp }
-    val vertical by lazy { if (isFeedReply) 12.dp else 10.dp }
+    val isFeedReply = data.fetchType == "feed_reply"
+    val isLikeReply = data.likeUserInfo != null
+    val cardShape = if (isFeedReply) RectangleShape else RoundedCornerShape(IosRadii.Card)
+    val horizontal = if (isFeedReply) IosSpacing.ScreenHorizontal else 14.dp
+    val vertical = 12.dp
+    val labelPrimaryArgb = ios.labelPrimary.toArgb()
+    val labelSecondaryArgb = ios.labelSecondary.toArgb()
 
-    ConstraintLayout(
+    val isLiked = data.userAction?.like == 1
+    val likeContainerColor by animateColorAsState(
+        targetValue = if (isLiked) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        else ios.surfaceElevated,
+        animationSpec = tween(durationMillis = 200),
+        label = "replyLikeContainer",
+    )
+    val likeContentColor by animateColorAsState(
+        targetValue = if (isLiked) MaterialTheme.colorScheme.primary else ios.labelSecondary,
+        animationSpec = tween(durationMillis = 200),
+        label = "replyLikeContent",
+    )
+
+    Column(
         modifier = modifier
-            .padding(horizontal = if (isFeedReply) 0.dp else 10.dp)
-            .fillMaxWidth()
-            .clip(if (isFeedReply) RectangleShape else MaterialTheme.shapes.medium)
-            .background(
-                if ((isTotalReply && !isTopReply) || !isFeedReply)
-                    cardBg()
-                else
-                    Color.Transparent
+            .then(
+                if (isFeedReply) Modifier
+                else Modifier.padding(horizontal = IosSpacing.ScreenHorizontal)
             )
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(ios.surfaceCard, cardShape)
+            .let {
+                if (isFeedReply) it
+                else it.border(0.5.dp, ios.cardBorder, cardShape)
+            }
             .combinedClickable(
                 onClick = {
                     if (isLikeReply) {
@@ -115,385 +138,385 @@ fun FeedReplyCard(
                     onCopyText(data.message)
                 }
             )
-            .padding(start = horizontal, bottom = vertical)
+            .padding(horizontal = horizontal, vertical = vertical)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CoilLoader(
+                url = data.likeUserInfo?.userAvatar ?: data.userAvatar,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(ios.artworkPlaceholder, CircleShape)
+                    .border(0.5.dp, ios.artworkBorder, CircleShape)
+                    .clickable {
+                        onViewUser(data.likeUserInfo?.uid ?: data.uid.orEmpty())
+                    }
+            )
 
-        val (avatar, username, expand, message, image, dateLine, reply, like, replyRows, likeReply, feed) = createRefs()
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        LinkText(
+                            text = data.likeUserInfo?.username ?: data.username.orEmpty(),
+                            modifier = Modifier.weight(1f, fill = false),
+                            textSize = 14.5f,
+                            isBold = true,
+                            color = labelPrimaryArgb,
+                            maxLines = if (!isFeedReply || data.replyRows != null) 1 else null,
+                            onOpenLink = onOpenLink,
+                        )
 
-        CoilLoader(
-            url = data.likeUserInfo?.userAvatar ?: data.userAvatar,
-            modifier = Modifier
-                .padding(top = vertical)
-                .size(30.dp)
-                .clip(CircleShape)
-                .constrainAs(avatar) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                }
-                .clickable {
-                    onViewUser(data.likeUserInfo?.uid ?: data.uid.orEmpty())
-                }
-        )
-
-        LinkText(
-            text = data.likeUserInfo?.username ?: data.username.orEmpty(),
-            modifier = Modifier
-                .padding(start = 10.dp, top = vertical)
-                .constrainAs(username) {
-                    start.linkTo(avatar.end)
-                    top.linkTo(avatar.top)
-                    end.linkTo(if (!isLikeReply) expand.start else dateLine.start)
-                    width = Dimension.fillToConstraints
-                    if (isLikeReply || data.feed != null)
-                        bottom.linkTo(avatar.bottom)
-                },
-            maxLines = if (!isFeedReply) 1 else if (data.replyRows == null) null else 1,
-            onOpenLink = onOpenLink,
-        )
-
-        LinkText(
-            text = if (isReply2Reply)
-                data.message?.substring(data.message.indexOfFirst { it == ':' } + 1)
-            else if (isLikeReply) "赞了你的${data.infoHtml}"
-            else if (!isFeedReply) {
-                if (data.ruid == "0") data.message.orEmpty()
-                else """回复<a class="feed-link-uname" href="/u/${data.ruid}">${data.rusername}</a>: ${data.message}"""
-            } else data.message.orEmpty(),
-            modifier = Modifier
-                .padding(
-                    start = if (!isLikeReply && data.feed == null) 10.dp else 0.dp,
-                    top = if (!isLikeReply && data.feed == null) 5.dp else 10.dp,
-                    end = horizontal
-                )
-                .constrainAs(message) {
-                    start.linkTo(if (!isLikeReply && data.feed == null) avatar.end else parent.start)
-                    top.linkTo(if (!isLikeReply && data.feed == null) username.bottom else avatar.bottom)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                },
-            lineSpacingMultiplier = 1.2f,
-            onOpenLink = onOpenLink,
-        )
-
-        Text(
-            text = fromToday(if (isLikeReply) (data.likeTime ?: 0) else (data.dateline ?: 0)),
-            modifier = Modifier
-                .padding(
-                    start = if (isLikeReply || data.feed != null) 0.dp else 10.dp,
-                    top = 10.dp,
-                    end = if (isLikeReply) 10.dp else 0.dp
-                )
-                .constrainAs(dateLine) {
-                    if (!isLikeReply && data.feed != null)
-                        start.linkTo(parent.start)
-                    else if (isFeedReply)
-                        start.linkTo(avatar.end)
-                    top.linkTo(
-                        if (isLikeReply) parent.top
-                        else {
-                            if (data.feed != null)
-                                feed.bottom
-                            else if (!data.picArr.isNullOrEmpty())
-                                image.bottom
-                            else
-                                message.bottom
+                        if (data.isStickTop == 1) {
+                            IosTagPill(
+                                text = "置顶",
+                                containerColor = ios.accentOrange.copy(alpha = 0.14f),
+                                contentColor = ios.accentOrange,
+                            )
                         }
+                        if (data.isFeedAuthor == 1) {
+                            IosTagPill(
+                                text = "楼主",
+                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                contentColor = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+
+                    if (isLikeReply) {
+                        Text(
+                            text = fromToday(data.likeTime ?: 0),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ios.labelSecondary,
+                            maxLines = 1,
+                        )
+                    } else {
+                        Box {
+                            IconButton(
+                                modifier = Modifier.size(28.dp),
+                                onClick = {
+                                    dropdownMenuExpanded = true
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    contentDescription = null,
+                                    tint = ios.labelSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = dropdownMenuExpanded,
+                                onDismissRequest = {
+                                    dropdownMenuExpanded = false
+                                },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("复制") },
+                                    onClick = {
+                                        dropdownMenuExpanded = false
+                                        onCopyText(data.message)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("屏蔽") },
+                                    onClick = {
+                                        dropdownMenuExpanded = false
+                                        onBlockUser(data.uid.orEmpty(), null)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("查看对话") },
+                                    onClick = {
+                                        dropdownMenuExpanded = false
+                                        onShowTotalReply?.let {
+                                            it(
+                                                data.id.orEmpty(),
+                                                data.uid.orEmpty(),
+                                                null,
+                                            )
+                                        }
+                                    }
+                                )
+                                if (isLogin) {
+                                    DropdownMenuItem(
+                                        text = { Text("举报") },
+                                        onClick = {
+                                            dropdownMenuExpanded = false
+                                            onReport?.let { it(data.id.orEmpty(), ReportType.REPLY) }
+                                        }
+                                    )
+                                }
+                                if (data.uid == CookieUtil.uid) {
+                                    DropdownMenuItem(
+                                        text = { Text("删除") },
+                                        onClick = {
+                                            dropdownMenuExpanded = false
+                                            onDelete?.let {
+                                                it(data.id.orEmpty(), LikeType.REPLY, null)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!isLikeReply && data.feed == null) {
+                    val bodyText = when {
+                        isReply2Reply -> data.message?.substring(
+                            data.message.indexOfFirst { it == ':' } + 1
+                        )
+                        !isFeedReply -> {
+                            if (data.ruid == "0") data.message.orEmpty()
+                            else """回复<a class="feed-link-uname" href="/u/${data.ruid}">${data.rusername}</a>: ${data.message}"""
+                        }
+                        else -> data.message.orEmpty()
+                    }
+                    LinkText(
+                        text = bodyText,
+                        modifier = Modifier.fillMaxWidth(),
+                        textSize = 15f,
+                        lineSpacingMultiplier = 1.3f,
+                        color = labelPrimaryArgb,
+                        onOpenLink = onOpenLink,
                     )
-                    if (isLikeReply)
-                        end.linkTo(parent.end)
-                },
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-            color = MaterialTheme.colorScheme.outline
-        )
+                }
+            }
+        }
+
+        if (isLikeReply || data.feed != null) {
+            LinkText(
+                text = if (isLikeReply) "赞了你的${data.infoHtml}" else data.message.orEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                textSize = 15f,
+                lineSpacingMultiplier = 1.3f,
+                color = labelPrimaryArgb,
+                onOpenLink = onOpenLink,
+            )
+        }
+
+        val contentStartPadding = if (!isLikeReply && data.feed == null) 46.dp else 0.dp
+
+        if (!isLikeReply && !data.picArr.isNullOrEmpty()) {
+            val imageShape = RoundedCornerShape(IosRadii.Media)
+            NineImageView(
+                pic = data.pic,
+                picArr = data.picArr,
+                feedType = data.feedType,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = contentStartPadding, top = 8.dp)
+                    .clip(imageShape)
+            )
+        }
 
         if (isLikeReply) {
-            ConstraintLayout(
+            val quotedShape = RoundedCornerShape(IosRadii.Media)
+            val thumbShape = RoundedCornerShape(IosRadii.Thumb)
+            Row(
                 modifier = Modifier
-                    .padding(top = 10.dp, end = 10.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .constrainAs(likeReply) {
-                        start.linkTo(parent.start)
-                        top.linkTo(message.bottom)
-                        end.linkTo(parent.end)
-                        width = Dimension.fillToConstraints
-                    }
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(quotedShape)
+                    .background(ios.surfaceElevated, quotedShape)
+                    .border(0.5.dp, ios.cardBorder, quotedShape)
                     .clickable {
                         onOpenLink(data.url.orEmpty(), null)
                     }
-                    .padding(10.dp)
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                val (pic, name, msg) = createRefs()
                 if (!data.pic.isNullOrEmpty()) {
                     CoilLoader(
                         url = data.pic,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .aspectRatio(1f)
-                            .constrainAs(pic) {
-                                start.linkTo(parent.start)
-                                top.linkTo(parent.top)
-                                bottom.linkTo(parent.bottom)
-                                height = Dimension.fillToConstraints
-                            }
+                            .size(40.dp)
+                            .clip(thumbShape)
+                            .background(ios.artworkPlaceholder, thumbShape)
+                            .border(0.5.dp, ios.artworkBorder, thumbShape)
                     )
                 }
-
-                Text(
-                    text = "@${data.username}",
-                    modifier = Modifier
-                        .padding(start = if (data.pic.isNullOrEmpty()) 0.dp else 10.dp)
-                        .constrainAs(name) {
-                            top.linkTo(parent.top)
-                            start.linkTo(if (data.pic.isNullOrEmpty()) parent.start else pic.end)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
-                )
-
-                LinkText(
-                    text = data.message.orEmpty(),
-                    onOpenLink = onOpenLink,
-                    textSize = 12f,
-                    color = MaterialTheme.colorScheme.outline.toArgb(),
-                    maxLines = 1,
-                    modifier = Modifier
-                        .padding(start = if (data.pic.isNullOrEmpty()) 0.dp else 10.dp)
-                        .constrainAs(msg) {
-                            top.linkTo(name.bottom)
-                            start.linkTo(if (data.pic.isNullOrEmpty()) parent.start else pic.end)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                )
-
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "@${data.username}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                        color = ios.labelPrimary,
+                    )
+                    LinkText(
+                        text = data.message.orEmpty(),
+                        onOpenLink = onOpenLink,
+                        textSize = 12f,
+                        color = labelSecondaryArgb,
+                        maxLines = 1,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
-        }
-
-        if (!isLikeReply) {
-            if (!data.picArr.isNullOrEmpty()) {
-                NineImageView(
-                    pic = data.pic,
-                    picArr = data.picArr,
-                    feedType = data.feedType,
-                    modifier = Modifier
-                        .padding(
-                            start = if (data.feed != null) 0.dp else 10.dp,
-                            top = 10.dp,
-                            end = horizontal
-                        )
-                        .clip(MaterialTheme.shapes.medium)
-                        .constrainAs(image) {
-                            start.linkTo(if (data.feed != null) parent.start else avatar.end)
-                            top.linkTo(message.bottom)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                )
-            }
-
+        } else {
             if (data.feed != null) {
-                ConstraintLayout(
+                val quotedShape = RoundedCornerShape(IosRadii.Media)
+                val thumbShape = RoundedCornerShape(IosRadii.Thumb)
+                Row(
                     modifier = Modifier
-                        .padding(top = 10.dp, end = 10.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .constrainAs(feed) {
-                            start.linkTo(parent.start)
-                            top.linkTo(
-                                if (data.picArr.isNullOrEmpty())
-                                    message.bottom
-                                else
-                                    image.bottom
-                            )
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .clip(quotedShape)
+                        .background(ios.surfaceElevated, quotedShape)
+                        .border(0.5.dp, ios.cardBorder, quotedShape)
                         .clickable {
                             onOpenLink(data.feed.url.orEmpty(), null)
                         }
-                        .padding(10.dp)
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val (pic, name, msg) = createRefs()
                     if (!data.feed.pic.isNullOrEmpty()) {
                         CoilLoader(
                             url = data.feed.pic,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .aspectRatio(1f)
-                                .constrainAs(pic) {
-                                    start.linkTo(parent.start)
-                                    top.linkTo(parent.top)
-                                    bottom.linkTo(parent.bottom)
-                                    height = Dimension.fillToConstraints
-                                }
+                                .size(40.dp)
+                                .clip(thumbShape)
+                                .background(ios.artworkPlaceholder, thumbShape)
+                                .border(0.5.dp, ios.artworkBorder, thumbShape)
                         )
                     }
-
-                    Text(
-                        text = "@${data.feed.username}",
-                        modifier = Modifier
-                            .padding(start = if (data.feed.pic.isNullOrEmpty()) 0.dp else 10.dp)
-                            .constrainAs(name) {
-                                top.linkTo(parent.top)
-                                start.linkTo(if (data.feed.pic.isNullOrEmpty()) parent.start else pic.end)
-                                end.linkTo(parent.end)
-                                width = Dimension.fillToConstraints
-                            },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
-                    )
-
-                    LinkText(
-                        text = data.feed.message.orEmpty(),
-                        onOpenLink = onOpenLink,
-                        textSize = 12f,
-                        color = MaterialTheme.colorScheme.outline.toArgb(),
-                        maxLines = 1,
-                        modifier = Modifier
-                            .padding(start = if (data.feed.pic.isNullOrEmpty()) 0.dp else 10.dp)
-                            .constrainAs(msg) {
-                                top.linkTo(name.bottom)
-                                start.linkTo(if (data.feed.pic.isNullOrEmpty()) parent.start else pic.end)
-                                end.linkTo(parent.end)
-                                width = Dimension.fillToConstraints
-                            }
-                    )
-
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "@${data.feed.username}",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                            color = ios.labelPrimary,
+                        )
+                        LinkText(
+                            text = data.feed.message.orEmpty(),
+                            onOpenLink = onOpenLink,
+                            textSize = 12f,
+                            color = labelSecondaryArgb,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
 
-            IconText(
+            Row(
                 modifier = Modifier
-                    .padding(end = 10.dp, top = 10.dp)
-                    .constrainAs(reply) {
-                        top.linkTo(
-                            if (data.feed != null)
-                                feed.bottom
-                            else if (!data.picArr.isNullOrEmpty())
-                                image.bottom
-                            else
-                                message.bottom
-                        )
-                        end.linkTo(like.start)
-                    },
-                imageVector = Icons.AutoMirrored.Outlined.Message,
-                title = data.replynum.orEmpty(),
-            )
+                    .fillMaxWidth()
+                    .padding(start = contentStartPadding, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = if (isFeedReply || data.feed != null) fromToday(data.dateline ?: 0) else EMPTY_STRING,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
 
-            IconText(
-                modifier = Modifier
-                    .padding(top = 10.dp, end = horizontal)
-                    .constrainAs(like) {
-                        top.linkTo(
-                            if (data.feed != null)
-                                feed.bottom
-                            else if (!data.picArr.isNullOrEmpty())
-                                image.bottom
-                            else
-                                message.bottom
-                        )
-                        end.linkTo(parent.end)
-                    },
-                imageVector = if (data.userAction?.like == 1) Icons.Filled.ThumbUpAlt
-                else Icons.Default.ThumbUpOffAlt,
-                title = data.likenum.orEmpty(),
-                onClick = {
-                    if (isLogin) {
-                        onLike?.let {
-                            it(data.id.orEmpty(), data.userAction?.like ?: 0, LikeType.REPLY)
-                        }
-                    }
-                },
-                isLike = data.userAction?.like == 1,
-            )
-
-            Box(
-                modifier = Modifier
-                    .constrainAs(expand) {
-                        top.linkTo(parent.top)
-                        end.linkTo(parent.end)
-                    }) {
-
-                IconButton(
-                    onClick = {
-                        dropdownMenuExpanded = true
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = dropdownMenuExpanded,
-                    onDismissRequest = {
-                        dropdownMenuExpanded = false
-                    },
-                ) {
-                    listOf("Block", "Show Reply").forEachIndexed { index, menu ->
-                        DropdownMenuItem(
-                            text = { Text(menu) },
-                            onClick = {
-                                dropdownMenuExpanded = false
-                                when (index) {
-                                    0 -> onBlockUser(data.uid.orEmpty(), null)
-
-                                    1 -> onShowTotalReply?.let {
-                                        it(
-                                            data.id.orEmpty(),
-                                            data.uid.orEmpty(),
-                                            null,
-                                        )
+                if (!data.replynum.isNullOrEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(ios.surfaceElevated)
+                            .clickable(enabled = !isTotalReply) {
+                                if (!isTotalReply) {
+                                    onShowTotalReply?.let {
+                                        it(data.id.orEmpty(), data.uid.orEmpty(), null)
                                     }
                                 }
                             }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Message,
+                            contentDescription = null,
+                            tint = ios.labelSecondary,
+                            modifier = Modifier.size(13.dp),
                         )
-                    }
-                    if (isLogin) {
-                        DropdownMenuItem(
-                            text = { Text("Report") },
-                            onClick = {
-                                dropdownMenuExpanded = false
-                                onReport?.let { it(data.id.orEmpty(), ReportType.REPLY) }
-                            }
-                        )
-                    }
-                    if (data.uid == CookieUtil.uid) {
-                        DropdownMenuItem(
-                            text = { Text("Delete") },
-                            onClick = {
-                                dropdownMenuExpanded = false
-                                onDelete?.let {
-                                    it(data.id.orEmpty(), LikeType.REPLY, null)
-                                }
-                            }
+                        Text(
+                            text = data.replynum,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ios.labelSecondary,
+                            maxLines = 1,
                         )
                     }
                 }
 
+                if (!data.likenum.isNullOrEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(likeContainerColor)
+                            .clickable {
+                                if (isLogin) {
+                                    onLike?.let {
+                                        it(data.id.orEmpty(), data.userAction?.like ?: 0, LikeType.REPLY)
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Filled.ThumbUpAlt else Icons.Outlined.ThumbUp,
+                            contentDescription = null,
+                            tint = likeContentColor,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = data.likenum.orEmpty(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = likeContentColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
 
-            if (!isTotalReply
-                && (!data.replyRows.isNullOrEmpty() || (data.replyRowsMore ?: 0) > 0)
-            ) {
+            if (!isTotalReply && (!data.replyRows.isNullOrEmpty() || (data.replyRowsMore ?: 0) > 0)) {
+                val nestedShape = RoundedCornerShape(IosRadii.Media)
                 ReplyRows(
                     modifier = Modifier
-                        .padding(start = 10.dp, top = 10.dp, end = 16.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(cardBg())
-                        .constrainAs(replyRows) {
-                            top.linkTo(dateLine.bottom)
-                            start.linkTo(avatar.end)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        },
+                        .fillMaxWidth()
+                        .padding(start = contentStartPadding, top = 8.dp)
+                        .clip(nestedShape)
+                        .background(ios.surfaceElevated, nestedShape)
+                        .border(0.5.dp, ios.cardBorder, nestedShape)
+                        .padding(vertical = 6.dp),
                     data = data.replyRows,
                     replyRowsMore = data.replyRowsMore ?: 0,
                     replyNum = data.replynum ?: EMPTY_STRING,
@@ -525,10 +548,8 @@ fun FeedReplyCard(
                 )
             }
         }
-
     }
 }
-
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -545,7 +566,8 @@ fun ReplyRows(
     onDelete: ((String, LikeType) -> Unit)? = null,
     onReply: (String, String) -> Unit
 ) {
-
+    val ios = LocalIosColors.current
+    val labelPrimaryArgb = ios.labelPrimary.toArgb()
     var dropdownMenuExpanded by remember { mutableIntStateOf(-1) }
 
     Column(
@@ -555,8 +577,9 @@ fun ReplyRows(
             Box {
                 LinkText(
                     text = reply.message.orEmpty(),
-                    lineSpacingMultiplier = 1.2f,
+                    lineSpacingMultiplier = 1.25f,
                     textSize = 14f,
+                    color = labelPrimaryArgb,
                     onOpenLink = onOpenLink,
                     isReply = true,
                     onShowTotalReply = {
@@ -578,34 +601,36 @@ fun ReplyRows(
                                 dropdownMenuExpanded = index
                             }
                         )
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
                 )
                 DropdownMenu(
                     expanded = dropdownMenuExpanded == index,
                     onDismissRequest = { dropdownMenuExpanded = -1 }
                 ) {
-                    listOf(
-                        "Copy",
-                        "Block",
-                        "Show Reply"
-                    ).forEachIndexed { index, menu ->
-                        DropdownMenuItem(
-                            text = { Text(menu) },
-                            onClick = {
-                                dropdownMenuExpanded = -1
-                                when (index) {
-                                    0 -> onCopyText(reply.message)
-
-                                    1 -> onBlockUser(reply.uid.orEmpty())
-
-                                    2 -> onShowTotalReply(reply.id.orEmpty())
-                                }
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("复制") },
+                        onClick = {
+                            dropdownMenuExpanded = -1
+                            onCopyText(reply.message)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("屏蔽") },
+                        onClick = {
+                            dropdownMenuExpanded = -1
+                            onBlockUser(reply.uid.orEmpty())
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("查看对话") },
+                        onClick = {
+                            dropdownMenuExpanded = -1
+                            onShowTotalReply(reply.id.orEmpty())
+                        }
+                    )
                     if (isLogin) {
                         DropdownMenuItem(
-                            text = { Text("Report") },
+                            text = { Text("举报") },
                             onClick = {
                                 dropdownMenuExpanded = -1
                                 onReport?.let { it(reply.id.orEmpty(), ReportType.REPLY) }
@@ -614,7 +639,7 @@ fun ReplyRows(
                     }
                     if (reply.uid == CookieUtil.uid) {
                         DropdownMenuItem(
-                            text = { Text("Delete") },
+                            text = { Text("删除") },
                             onClick = {
                                 dropdownMenuExpanded = -1
                                 onDelete?.let { it(reply.id.orEmpty(), LikeType.REPLY) }
@@ -623,22 +648,29 @@ fun ReplyRows(
                     }
                 }
             }
-
         }
         if (replyRowsMore != 0) {
-            LinkText(
-                text = "查看更多回复($replyNum)",
+            val viewMoreLabel = if (replyNum.isNotEmpty()) {
+                "查看全部 $replyNum 条回复 ›"
+            } else {
+                "查看更多回复 ›"
+            }
+            Text(
+                text = viewMoreLabel,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
                         onShowTotalReply(null)
                     }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.primary.toArgb(),
-                textSize = 14f,
-                onOpenLink = onOpenLink,
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
-
 }

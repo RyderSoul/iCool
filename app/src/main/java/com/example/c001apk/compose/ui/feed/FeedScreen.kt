@@ -7,32 +7,45 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring.StiffnessLow
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +53,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -56,8 +70,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -76,6 +92,8 @@ import com.example.c001apk.compose.ui.component.cards.FeedReplyCard
 import com.example.c001apk.compose.ui.component.cards.FeedReplySortCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
@@ -83,7 +101,6 @@ import com.example.c001apk.compose.util.Utils.richToString
 import com.example.c001apk.compose.util.copyText
 import com.example.c001apk.compose.util.getAllLinkAndText
 import com.example.c001apk.compose.util.getShareText
-import com.example.c001apk.compose.util.isScrollingUp
 import com.example.c001apk.compose.util.makeToast
 import com.example.c001apk.compose.util.noRippleClickable
 import com.example.c001apk.compose.util.shareText
@@ -112,7 +129,7 @@ fun FeedScreen(
             factory.create(id, isViewReply)
         }
 
-
+    val ios = LocalIosColors.current
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
     val state = rememberPullToRefreshState()
@@ -195,146 +212,260 @@ fun FeedScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.systemBars
-                    .only(
-                        WindowInsetsSides.Top
-                                + if (isCompat) WindowInsetsSides.Start else WindowInsetsSides.End
+            Column {
+                TopAppBar(
+                    windowInsets = WindowInsets.systemBars
+                        .only(
+                            WindowInsetsSides.Top
+                                    + if (isCompat) WindowInsetsSides.Horizontal else WindowInsetsSides.End
+                        ),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = ios.glassTintBar,
+                        scrolledContainerColor = ios.glassTintBar,
                     ),
-                navigationIcon = {
-                    BackButton {
-                        if (!isCompat) {
-                            viewModel.resetState()
-                        }
-                        onBackClick()
-                    }
-                },
-                title = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .noRippleClickable {
-                                scope.launch {
-                                    lazyListState.scrollToItem(
-                                        if (shouldShowSortCard || viewReply) {
-                                            viewReply = false
-                                            0
-                                        } else {
-                                            viewReply = true
-                                            viewModel.itemSize
-                                        }
-                                    )
-                                }
-                            },
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        AnimatedVisibility(
-                            visible = !shouldShowTopCard,
-                            enter = fadeIn(animationSpec = spring(stiffness = StiffnessLow)),
-                            exit = fadeOut(animationSpec = spring(stiffness = StiffnessLow))
-                        ) {
-                            Text(text = viewModel.feedTypeName)
-                        }
-                    }
-                    if (viewModel.feedState is LoadingState.Success) {
-                        AnimatedVisibility(
-                            visible = shouldShowTopCard,
-                            enter = fadeIn(animationSpec = spring(stiffness = StiffnessLow)),
-                            exit = fadeOut(animationSpec = spring(stiffness = StiffnessLow))
-                        ) {
-                            FeedHeader(
-                                data = (viewModel.feedState as LoadingState.Success).response,
-                                onViewUser = onViewUser,
-                                isFeedContent = true,
-                                onReport = onReport,
-                                isFeedTop = true,
-                                onBlockUser = {},
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (viewModel.feedState is LoadingState.Success) {
-                        Box(Modifier.wrapContentSize(Alignment.TopEnd)) {
-                            IconButton(onClick = { dropdownMenuExpanded = true }) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = null
-                                )
+                    navigationIcon = {
+                        BackButton {
+                            if (!isCompat) {
+                                viewModel.resetState()
                             }
-                            DropdownMenu(
-                                expanded = dropdownMenuExpanded,
-                                onDismissRequest = { dropdownMenuExpanded = false }
-                            ) {
-                                listOf("Copy", "Share")
-                                    .forEachIndexed { index, menu ->
-                                        DropdownMenuItem(
-                                            text = { Text(menu) },
-                                            onClick = {
-                                                dropdownMenuExpanded = false
-                                                when (index) {
-                                                    0 -> context.copyText(
-                                                        getShareText(ShareType.FEED, id)
-                                                    )
-
-                                                    1 -> context.shareText(
-                                                        getShareText(ShareType.FEED, id)
-                                                    )
-                                                }
+                            onBackClick()
+                        }
+                    },
+                    title = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .noRippleClickable {
+                                    scope.launch {
+                                        lazyListState.scrollToItem(
+                                            if (shouldShowSortCard || viewReply) {
+                                                viewReply = false
+                                                0
+                                            } else {
+                                                viewReply = true
+                                                viewModel.itemSize
                                             }
                                         )
                                     }
-                                DropdownMenuItem(
-                                    text = { Text(if (viewModel.isFav) "UnFav" else "Fav") },
-                                    onClick = {
-                                        dropdownMenuExpanded = false
-                                        viewModel.onFav()
-                                    }
+                                },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !shouldShowTopCard,
+                                enter = fadeIn(animationSpec = spring(stiffness = StiffnessLow)),
+                                exit = fadeOut(animationSpec = spring(stiffness = StiffnessLow))
+                            ) {
+                                Text(
+                                    text = viewModel.feedTypeName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = ios.labelPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(if (viewModel.isBlocked) "UnBlock" else "Block") },
-                                    onClick = {
-                                        dropdownMenuExpanded = false
-                                        viewModel.blockUser()
-                                    }
+                            }
+                        }
+                        if (viewModel.feedState is LoadingState.Success) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = shouldShowTopCard,
+                                enter = fadeIn(animationSpec = spring(stiffness = StiffnessLow)),
+                                exit = fadeOut(animationSpec = spring(stiffness = StiffnessLow))
+                            ) {
+                                FeedHeader(
+                                    data = (viewModel.feedState as LoadingState.Success).response,
+                                    onViewUser = onViewUser,
+                                    isFeedContent = true,
+                                    onReport = onReport,
+                                    isFeedTop = true,
+                                    onBlockUser = {},
                                 )
-                                if (isLogin) {
+                            }
+                        }
+                    },
+                    actions = {
+                        if (viewModel.feedState is LoadingState.Success) {
+                            Box(Modifier.wrapContentSize(Alignment.TopEnd)) {
+                                IconButton(onClick = { dropdownMenuExpanded = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreHoriz,
+                                        contentDescription = "更多",
+                                        tint = ios.labelPrimary,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = dropdownMenuExpanded,
+                                    onDismissRequest = { dropdownMenuExpanded = false },
+                                    containerColor = ios.surfaceCard,
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    listOf("复制链接", "分享动态")
+                                        .forEachIndexed { index, menu ->
+                                            DropdownMenuItem(
+                                                text = { Text(menu) },
+                                                onClick = {
+                                                    dropdownMenuExpanded = false
+                                                    when (index) {
+                                                        0 -> context.copyText(
+                                                            getShareText(ShareType.FEED, id)
+                                                        )
+
+                                                        1 -> context.shareText(
+                                                            getShareText(ShareType.FEED, id)
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
                                     DropdownMenuItem(
-                                        text = { Text("Report") },
+                                        text = { Text(if (viewModel.isFav) "取消收藏" else "收藏") },
                                         onClick = {
                                             dropdownMenuExpanded = false
-                                            onReport(id, ReportType.FEED)
+                                            viewModel.onFav()
                                         }
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text(if (viewModel.isBlocked) "取消屏蔽" else "屏蔽作者") },
+                                        onClick = {
+                                            dropdownMenuExpanded = false
+                                            viewModel.blockUser()
+                                        }
+                                    )
+                                    if (isLogin) {
+                                        DropdownMenuItem(
+                                            text = { Text("举报", color = ios.accentRed) },
+                                            onClick = {
+                                                dropdownMenuExpanded = false
+                                                onReport(id, ReportType.FEED)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            )
+                )
+                IosHairlineDivider()
+            }
         },
-        floatingActionButton = {
-            if (isLogin && viewModel.feedState is LoadingState.Success) {
-                AnimatedVisibility(
-                    modifier = if (!isCompat) Modifier.navigationBarsPadding() else Modifier,
-                    visible = lazyListState.isScrollingUp(),
-                    enter = slideInVertically { it * 2 },
-                    exit = slideOutVertically { it * 2 }
-                ) {
-                    FloatingActionButton(
-                        onClick = {
-                            viewModel.replyId = viewModel.id
-                            viewModel.replyUid = viewModel.feedUid
-                            viewModel.replyName = viewModel.feedUsername
-                            viewModel.replyType = "feed"
-                            launchReply()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Reply,
-                            contentDescription = null
+        bottomBar = {
+            if (viewModel.feedState is LoadingState.Success) {
+                val response = (viewModel.feedState as LoadingState.Success).response
+                val isLiked = response.userAction?.like == 1
+                val likeNum = response.likenum.orEmpty()
+                val likeColor by animateColorAsState(
+                    targetValue = if (isLiked) ios.accentRed else ios.labelSecondary,
+                    label = "feed_bottom_like_color",
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ios.glassTintBar)
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars.only(
+                                WindowInsetsSides.Bottom
+                                        + if (isCompat) WindowInsetsSides.Start else WindowInsetsSides.End
+                            )
                         )
+                ) {
+                    IosHairlineDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .background(ios.surfaceElevated)
+                                .border(0.5.dp, ios.cardBorder, CircleShape)
+                                .clickable {
+                                    if (isLogin) {
+                                        viewModel.replyId = viewModel.id
+                                        viewModel.replyUid = viewModel.feedUid
+                                        viewModel.replyName = viewModel.feedUsername
+                                        viewModel.replyType = "feed"
+                                        launchReply()
+                                    } else {
+                                        context.makeToast("请先登录")
+                                    }
+                                }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = if (isLogin) "友善评论，说点什么…" else "登录后参与评论",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ios.labelSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    if (isLogin) {
+                                        viewModel.onLike(
+                                            response.id.orEmpty(),
+                                            response.userAction?.like ?: 0,
+                                            LikeType.FEED
+                                        )
+                                    } else {
+                                        context.makeToast("请先登录")
+                                    }
+                                }
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                                contentDescription = "点赞",
+                                tint = likeColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            if (likeNum.isNotEmpty()) {
+                                Text(
+                                    text = likeNum,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = likeColor,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { viewModel.onFav() },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (viewModel.isFav) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                contentDescription = if (viewModel.isFav) "取消收藏" else "收藏",
+                                tint = if (viewModel.isFav) ios.accentOrange else ios.labelSecondary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { context.shareText(getShareText(ShareType.FEED, id)) },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.IosShare,
+                                contentDescription = "分享动态",
+                                tint = ios.labelSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -344,7 +475,7 @@ fun FeedScreen(
         PullToRefreshBox(
             modifier = Modifier.padding(
                 top = paddingValues.calculateTopPadding(),
-                end = if (isCompat) 0.dp else paddingValues.calculateRightPadding(layoutDirection),
+                end = paddingValues.calculateRightPadding(layoutDirection),
                 start = if (isCompat) paddingValues.calculateLeftPadding(layoutDirection) else 0.dp
             ),
             state = state,
@@ -404,7 +535,10 @@ fun FeedScreen(
                         } else {
                             item(key = "header") {
                                 FeedHeader(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(ios.surfaceCard)
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
                                     data = response,
                                     onViewUser = onViewUser,
                                     isFeedContent = true,
@@ -441,7 +575,6 @@ fun FeedScreen(
                                     viewModel.refresh()
                                 }
                             )
-                            HorizontalDivider()
                         }
 
                         if (viewModel.listType == "lastupdate_desc") {
@@ -473,7 +606,7 @@ fun FeedScreen(
                                                 launchReply()
                                             },
                                         )
-                                        HorizontalDivider()
+                                        IosHairlineDivider(insetStart = 60.dp)
                                     }
                                 }
                             }
@@ -506,7 +639,7 @@ fun FeedScreen(
                                                 launchReply()
                                             },
                                         )
-                                        HorizontalDivider()
+                                        IosHairlineDivider(insetStart = 60.dp)
                                     }
                                 }
                             }
@@ -589,6 +722,8 @@ fun FeedScreen(
                 resetBottomSheet()
             },
             sheetState = bottomSheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = ios.surfaceCard,
         ) {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
 

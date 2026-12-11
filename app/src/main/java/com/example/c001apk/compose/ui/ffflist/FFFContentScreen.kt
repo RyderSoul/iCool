@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +20,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.ui.component.CommonScreen
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.makeToast
 
@@ -86,6 +88,7 @@ fun FFFContentScreen(
         },
     )
 
+    val ios = LocalIosColors.current
     val context = LocalContext.current
     viewModel.toastText?.let {
         viewModel.resetToastText()
@@ -95,11 +98,9 @@ fun FFFContentScreen(
     when {
         showRecentDialog -> {
             Dialog(onDismissRequest = { showRecentDialog = false }) {
-                ElevatedCard(
+                IosGroupedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.elevatedCardColors()
-                        .copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    shape = RoundedCornerShape(IosRadii.GroupedCard),
                 ) {
                     Column(
                         modifier = Modifier
@@ -108,6 +109,7 @@ fun FFFContentScreen(
                     ) {
                         Text(
                             text = if (viewModel.isTop == 1) "移除置顶" else "置顶",
+                            color = ios.labelPrimary,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -117,8 +119,10 @@ fun FFFContentScreen(
                                 .padding(horizontal = 24.dp, vertical = 14.dp),
                             style = MaterialTheme.typography.titleSmall
                         )
+                        IosHairlineDivider(insetStart = 24.dp, insetEnd = 24.dp)
                         Text(
                             text = "删除",
+                            color = ios.accentRed,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -128,8 +132,10 @@ fun FFFContentScreen(
                                 .padding(horizontal = 24.dp, vertical = 14.dp),
                             style = MaterialTheme.typography.titleSmall
                         )
+                        IosHairlineDivider(insetStart = 24.dp, insetEnd = 24.dp)
                         Text(
                             text = "清空全部",
+                            color = ios.accentRed,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {

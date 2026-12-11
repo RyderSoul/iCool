@@ -1,6 +1,7 @@
 package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +24,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.CoilLoader
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/6
@@ -33,30 +36,30 @@ fun ImageTextScrollCard(
     data: HomeFeedResponse.Data,
     onOpenLink: (String, String?) -> Unit,
 ) {
-
-    BoxWithConstraints {
-
-        val itemWidth = (maxWidth - 20.dp) / 3f * 2
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val itemWidth = (maxWidth - 32.dp) / 3f * 2
 
         Column(
-            modifier = modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth()
         ) {
             if (!data.title.isNullOrEmpty()) {
                 TitleCard(
-                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                    modifier = Modifier
+                        .padding(horizontal = IosSpacing.ScreenHorizontal)
+                        .padding(bottom = 8.dp),
                     url = data.url.orEmpty(),
                     title = data.title,
                     onOpenLink = onOpenLink,
                 )
             }
 
-            data.entities?.let {
+            data.entities?.let { list ->
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = IosSpacing.ScreenHorizontal)
                 ) {
-                    it.forEach { item ->
+                    list.forEach { item ->
                         item(key = item.id) {
                             ImageTextScrollCardItem(
                                 url = item.url.orEmpty(),
@@ -67,13 +70,10 @@ fun ImageTextScrollCard(
                             )
                         }
                     }
-
                 }
             }
-
         }
     }
-
 }
 
 @Composable
@@ -85,11 +85,15 @@ fun ImageTextScrollCardItem(
     onOpenLink: (String, String?) -> Unit,
     itemWidth: Dp,
 ) {
+    val ios = LocalIosColors.current
+    val itemShape = RoundedCornerShape(14.dp)
 
     Column(
         modifier = modifier
             .width(itemWidth)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(itemShape)
+            .background(ios.surfaceCard, itemShape)
+            .border(0.5.dp, ios.artworkBorder, itemShape)
             .clickable {
                 onOpenLink(url, title)
             }
@@ -99,6 +103,7 @@ fun ImageTextScrollCardItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2.22f)
+                .background(ios.artworkPlaceholder)
         )
 
         Text(
@@ -106,12 +111,13 @@ fun ImageTextScrollCardItem(
             maxLines = 2,
             minLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = ios.labelPrimary,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(cardBg())
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         )
     }
-
 }

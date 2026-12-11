@@ -1,35 +1,49 @@
 package com.example.c001apk.compose.ui.dyh
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.ui.component.BackButton
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
 import kotlinx.coroutines.launch
 
@@ -49,6 +63,7 @@ fun DyhScreen(
     onReport: (String, ReportType) -> Unit,
 ) {
 
+    val ios = LocalIosColors.current
     val tabList = listOf("精选", "广场")
     val typeList = listOf("all", "square")
     val pagerState = rememberPagerState(
@@ -60,15 +75,34 @@ fun DyhScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets.systemBars
-                    .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
-                navigationIcon = {
-                    BackButton { onBackClick() }
-                },
-                title = { Text(text = title) },
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar),
+            ) {
+                TopAppBar(
+                    windowInsets = WindowInsets.systemBars
+                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                    navigationIcon = {
+                        BackButton { onBackClick() }
+                    },
+                    title = {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = ios.labelPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+            }
         }
     ) { paddingValues ->
 
@@ -77,36 +111,76 @@ fun DyhScreen(
                 .fillMaxSize()
                 .padding(top = paddingValues.calculateTopPadding())
         ) {
-            SecondaryTabRow(
+            Column(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar)
                     .padding(
                         start = paddingValues.calculateLeftPadding(layoutDirection),
+                        end = paddingValues.calculateRightPadding(layoutDirection),
                     ),
-                selectedTabIndex = pagerState.currentPage,
-                indicator = {
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier
-                            .tabIndicatorOffset(pagerState.currentPage, matchContentSize = true)
-                            .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    )
-                },
-                divider = {}
             ) {
-                tabList.forEachIndexed { index, tab ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            if (pagerState.currentPage == index) {
-                                refreshState = true
-                            }
-                            scope.launch { pagerState.animateScrollToPage(index) }
-                        },
-                        text = { Text(text = tab) }
-                    )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                ) {
+                    itemsIndexed(tabList) { index, tab ->
+                        val selected = pagerState.currentPage == index
+                        val pillBg by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                ios.surfaceCard
+                            },
+                            animationSpec = tween(200),
+                            label = "dyhTabBg",
+                        )
+                        val pillTextColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                ios.labelSecondary
+                            },
+                            animationSpec = tween(200),
+                            label = "dyhTabText",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(pillBg, CircleShape)
+                                .then(
+                                    if (selected) {
+                                        Modifier
+                                    } else {
+                                        Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
+                                    }
+                                )
+                                .clickable {
+                                    if (selected) {
+                                        refreshState = true
+                                    } else {
+                                        scope.launch { pagerState.animateScrollToPage(index) }
+                                    }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = tab,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = pillTextColor,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
+                IosHairlineDivider()
             }
-
-            HorizontalDivider()
 
             HorizontalPager(state = pagerState) { index ->
                 DyhContentScreen(

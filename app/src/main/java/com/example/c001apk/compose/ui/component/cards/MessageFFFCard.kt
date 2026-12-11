@@ -3,31 +3,32 @@ package com.example.c001apk.compose.ui.component.cards
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.ui.ffflist.FFFListType
 import com.example.c001apk.compose.ui.history.HistoryType
-import com.example.c001apk.compose.ui.theme.cardBg
+import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 
 /**
@@ -47,35 +48,37 @@ fun MessageFFFCard(
     fffList: List<String>,
     onViewFFFList: (String, String) -> Unit,
 ) {
-    FFFCardRow(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .background(cardBg()),
-        dataList = listOf(
-            FFFCardItem(
-                title = "动态",
-                value = fffList.getOrNull(0),
-                imageVector = null,
-                FFFListType.FEED.name
+    IosGroupedCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        FFFCardRow(
+            dataList = listOf(
+                FFFCardItem(
+                    title = "动态",
+                    value = fffList.getOrNull(0),
+                    imageVector = null,
+                    FFFListType.FEED.name
+                ),
+                FFFCardItem(
+                    title = "关注",
+                    value = fffList.getOrNull(1),
+                    imageVector = null,
+                    FFFListType.FOLLOW.name
+                ),
+                FFFCardItem(
+                    title = "粉丝",
+                    value = fffList.getOrNull(2),
+                    imageVector = null,
+                    FFFListType.FAN.name
+                )
             ),
-            FFFCardItem(
-                title = "关注",
-                value = fffList.getOrNull(1),
-                imageVector = null,
-                FFFListType.FOLLOW.name
-            ),
-            FFFCardItem(
-                title = "粉丝",
-                value = fffList.getOrNull(2),
-                imageVector = null,
-                FFFListType.FAN.name
-            )
-        ),
-        onViewFFFList = { type ->
-            onViewFFFList(CookieUtil.uid, type)
-        },
-        onViewHistory = {},
-    )
+            onViewFFFList = { type ->
+                onViewFFFList(CookieUtil.uid, type)
+            },
+            onViewHistory = {},
+        )
+    }
 }
 
 @Composable
@@ -85,6 +88,7 @@ fun FFFCardRow(
     onViewFFFList: (String) -> Unit,
     onViewHistory: (String) -> Unit,
 ) {
+    val ios = LocalIosColors.current
     Row(
         modifier = modifier
             .height(IntrinsicSize.Min)
@@ -114,8 +118,15 @@ fun FFFCardRow(
                 value = item.value,
                 imageVector = item.imageVector
             )
-            if (index != 2)
-                VerticalDivider(modifier = Modifier.padding(vertical = 14.dp))
+            if (index != dataList.lastIndex) {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 14.dp)
+                        .width(0.5.dp)
+                        .fillMaxHeight()
+                        .background(ios.separatorHairline)
+                )
+            }
         }
     }
 }
@@ -128,22 +139,25 @@ fun FFFCardItem(
     value: String?,
     imageVector: ImageVector?,
 ) {
+    val ios = LocalIosColors.current
     Column(
         modifier = modifier
             .clickable {
                 onViewFFFList()
             }
-            .padding(vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (imageVector == null) {
             Text(
-                text = value ?: EMPTY_STRING,
+                text = if (value.isNullOrEmpty()) "—" else value,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
+                    fontFeatureSettings = "tnum",
                 ),
+                color = if (value.isNullOrEmpty()) ios.labelTertiary else ios.labelPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -151,14 +165,14 @@ fun FFFCardItem(
             Image(
                 imageVector = imageVector,
                 contentDescription = null,
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant)
+                colorFilter = ColorFilter.tint(ios.labelSecondary)
             )
         }
 
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.alpha(if (value.isNullOrEmpty() && imageVector == null) 0f else 1f),
+            style = MaterialTheme.typography.labelMedium,
+            color = ios.labelSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

@@ -5,27 +5,42 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.ClearAll
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -33,9 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,12 +56,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -65,6 +78,11 @@ import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.component.cards.SearchHistoryCard
+import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSectionHeader
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.makeToast
 import com.google.gson.Gson
 import java.io.IOException
@@ -88,7 +106,8 @@ fun BlackListScreen(
     onViewUser: (String) -> Unit,
     onViewTopic: (String) -> Unit,
 ) {
-
+    val ios = LocalIosColors.current
+    val layoutDirection = LocalLayoutDirection.current
     val viewModel =
         hiltViewModel<BlackListViewModel, BlackListViewModel.ViewModelFactory>(key = type) { factory ->
             factory.create(BlackListType.valueOf(type))
@@ -145,7 +164,7 @@ fun BlackListScreen(
             try {
                 val string = context.contentResolver
                     .openInputStream(uri)?.reader().use { it?.readText() }
-                    ?: throw IOException("Backup file was damaged")
+                    ?: throw IOException("备份文件已损坏")
                 val dataList: List<String> =
                     Gson().fromJson(string, Array<String>::class.java).toList()
                 val currentList: List<String> = blackList.map { it.data }
@@ -172,142 +191,195 @@ fun BlackListScreen(
         }
     }
 
+    val fieldBg = if (ios.isDark) ios.surfaceElevated else ios.surfaceCard
+    val fieldShape = RoundedCornerShape(IosRadii.SearchField)
+    val sectionTitle = when (type) {
+        BlackListType.USER.name -> "用户黑名单"
+        BlackListType.TOPIC.name -> "话题黑名单"
+        else -> type
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ios.bgGrouped,
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    BackButton { onBackClick() }
-                },
-                title = {
-                    TextField(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequest),
-                        singleLine = true,
-                        value = textInput,
-                        onValueChange = {
-                            when (type) {
-                                BlackListType.USER.name -> {
-                                    if (it.text.isDigitsOnly())
-                                        textInput = it
-                                }
-
-                                else -> {
-                                    textInput = it
-                                }
-                            }
-                        },
-                        textStyle = textStyle.copy(fontSize = 18.sp),
-                        placeholder = {
-                            Text(
-                                text = when (type) {
-                                    BlackListType.USER.name -> "uid"
-                                    BlackListType.TOPIC.name -> "topic"
-                                    else -> EMPTY_STRING
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        trailingIcon = {
-                            AnimatedVisibility(
-                                visible = textInput.text.isNotEmpty(),
-                                enter = fadeIn(),
-                                exit = fadeOut()
-                            ) {
-                                IconButton(onClick = {
-                                    textInput = TextFieldValue(EMPTY_STRING)
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Clear,
-                                        contentDescription = null
-                                    )
-                                }
-                            }
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = when (type) {
-                                BlackListType.USER.name -> KeyboardType.Number
-                                BlackListType.TOPIC.name -> KeyboardType.Text
-                                else -> KeyboardType.Text
-                            },
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                if (textInput.text.trim().isNotEmpty()) {
-                                    viewModel.save(textInput.text)
-                                    textInput = TextFieldValue(EMPTY_STRING)
-                                }
-                            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars
+                                .only(WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.End)
                         )
-                    )
-                },
-                actions = {
-                    Row {
-                        IconButton(onClick = {
-                            onBackup()
-                        }) {
-                            Icon(imageVector = Icons.Default.Upload, contentDescription = null)
+                        .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BackButton { onBackClick() }
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .clip(fieldShape)
+                            .background(fieldBg, fieldShape)
+                            .border(0.5.dp, ios.cardBorder, fieldShape)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Block,
+                            contentDescription = null,
+                            tint = ios.labelSecondary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            BasicTextField(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(focusRequest),
+                                singleLine = true,
+                                value = textInput,
+                                onValueChange = {
+                                    when (type) {
+                                        BlackListType.USER.name -> {
+                                            if (it.text.isDigitsOnly())
+                                                textInput = it
+                                        }
+
+                                        else -> {
+                                            textInput = it
+                                        }
+                                    }
+                                },
+                                textStyle = textStyle.copy(
+                                    fontSize = 15.sp,
+                                    color = ios.labelPrimary,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = when (type) {
+                                        BlackListType.USER.name -> KeyboardType.Number
+                                        BlackListType.TOPIC.name -> KeyboardType.Text
+                                        else -> KeyboardType.Text
+                                    },
+                                    imeAction = ImeAction.Done,
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        if (textInput.text.trim().isNotEmpty()) {
+                                            viewModel.save(textInput.text.trim())
+                                            textInput = TextFieldValue(EMPTY_STRING)
+                                        }
+                                    },
+                                ),
+                                decorationBox = { innerTextField ->
+                                    if (textInput.text.isEmpty()) {
+                                        Text(
+                                            text = when (type) {
+                                                BlackListType.USER.name -> "输入用户 UID 后按回车添加…"
+                                                BlackListType.TOPIC.name -> "输入话题名称后按回车添加…"
+                                                else -> EMPTY_STRING
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                            color = ios.labelTertiary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    innerTextField()
+                                },
+                            )
                         }
-                        IconButton(onClick = {
-                            onRestore()
-                        }) {
-                            Icon(imageVector = Icons.Default.Download, contentDescription = null)
+                        AnimatedVisibility(
+                            visible = textInput.text.isNotEmpty(),
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(ios.surfaceSecondaryFill)
+                                    .clickable { textInput = TextFieldValue(EMPTY_STRING) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "清除",
+                                    tint = ios.labelSecondary,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
                         }
                     }
-                }
-            )
-        }
-    ) { paddingValues ->
 
+                    IconButton(onClick = { onBackup() }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Upload,
+                            contentDescription = "导出",
+                            tint = ios.labelPrimary,
+                        )
+                    }
+                    IconButton(onClick = { onRestore() }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = "导入",
+                            tint = ios.labelPrimary,
+                        )
+                    }
+                }
+                IosHairlineDivider()
+            }
+        },
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
                 .verticalScroll(rememberScrollState)
+                .padding(
+                    top = paddingValues.calculateTopPadding() + 12.dp,
+                    start = paddingValues.calculateLeftPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
+                    end = paddingValues.calculateRightPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
+                    bottom = paddingValues.calculateBottomPadding() + 20.dp,
+                ),
         ) {
-            HorizontalDivider()
-
-            androidx.compose.animation.AnimatedVisibility(
+            AnimatedVisibility(
                 visible = blackList.isNotEmpty(),
                 enter = fadeIn(),
-                exit = fadeOut()
+                exit = fadeOut(),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = type, modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 10.dp),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                        )
+                Column {
+                    IosSectionHeader(
+                        title = sectionTitle,
+                        trailing = {
+                            TextButton(
+                                onClick = { showClearDialog = true },
+                            ) {
+                                Text(
+                                    text = "清空",
+                                    color = ios.accentRed,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        },
                     )
-
-                    IconButton(
-                        onClick = {
-                            showClearDialog = true
-                        }
-                    ) {
-                        Icon(imageVector = Icons.Default.ClearAll, contentDescription = null)
-                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(horizontal = 10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 blackList.forEach {
                     SearchHistoryCard(
@@ -319,9 +391,7 @@ fun BlackListScreen(
                                 else -> {}
                             }
                         },
-                        onDelete = {
-                            viewModel.delete(it.data)
-                        }
+                        onDelete = { viewModel.delete(it.data) },
                     )
                 }
             }
@@ -330,38 +400,46 @@ fun BlackListScreen(
         if (blackList.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 LoadingCard(state = LoadingState.Empty)
             }
         }
-
     }
 
     when {
         showClearDialog -> {
             AlertDialog(
+                shape = RoundedCornerShape(26.dp),
+                containerColor = ios.surfaceCard,
                 onDismissRequest = { showClearDialog = false },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             showClearDialog = false
                             viewModel.clearAll()
-                        }) {
-                        Text(text = stringResource(id = android.R.string.ok))
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(id = android.R.string.ok),
+                            color = ios.accentRed,
+                        )
                     }
                 },
                 dismissButton = {
                     TextButton(
-                        onClick = {
-                            showClearDialog = false
-                        }) {
+                        onClick = { showClearDialog = false },
+                    ) {
                         Text(text = stringResource(id = android.R.string.cancel))
                     }
                 },
                 title = {
-                    Text(text = "确定清除全部黑名单？", modifier = Modifier.fillMaxWidth())
-                }
+                    Text(
+                        text = "确定清除全部黑名单？",
+                        modifier = Modifier.fillMaxWidth(),
+                        color = ios.labelPrimary,
+                    )
+                },
             )
         }
     }
@@ -370,5 +448,4 @@ fun BlackListScreen(
         viewModel.reset()
         context.makeToast(it)
     }
-
 }
