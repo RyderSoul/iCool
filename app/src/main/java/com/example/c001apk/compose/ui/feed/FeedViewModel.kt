@@ -102,21 +102,25 @@ class FeedViewModel @AssistedInject constructor(
                         feedTypeName = response.feedTypeName.orEmpty()
                         feedType = response.feedType.orEmpty()
 
+                        itemSize = 2
+                        articleList = null
                         if (!response.messageRawOutput.isNullOrBlank() && response.messageRawOutput != "null") {
                             val listType =
                                 object : TypeToken<List<FeedArticleContentBean?>?>() {}.type
                             val message: List<FeedArticleContentBean?> =
                                 Gson().fromJson(response.messageRawOutput, listType) ?: emptyList()
 
-                            articleList = message.filterNotNull().filter {
+                            val parsedArticles = message.filterNotNull().filter {
                                 it.type in listOf("text", "image", "shareUrl")
                             }
-
-                            if (!response.messageCover.isNullOrEmpty()) itemSize++
-                            if (!response.title.isNullOrEmpty()) itemSize++
-                            if (response.targetRow != null || !response.relationRows.isNullOrEmpty())
-                                itemSize++
-                            itemSize += articleList?.size ?: 0
+                            if (parsedArticles.isNotEmpty()) {
+                                articleList = parsedArticles
+                                if (!response.messageCover.isNullOrEmpty()) itemSize++
+                                if (!response.title.isNullOrEmpty()) itemSize++
+                                if (response.targetRow != null || !response.relationRows.isNullOrEmpty())
+                                    itemSize++
+                                itemSize += parsedArticles.size
+                            }
                         }
 
                         if (!response.topReplyRows.isNullOrEmpty()) {
@@ -288,13 +292,13 @@ class FeedViewModel @AssistedInject constructor(
         val replyTop =
             when (frid ?: replyId) {
                 topId ->
-                    (feedState as LoadingState.Success).response.topReplyRows?.getOrNull(0)
+                    (feedState as? LoadingState.Success)?.response?.topReplyRows?.getOrNull(0)
 
                 meId ->
-                    (feedState as LoadingState.Success).response.replyMeRows?.getOrNull(0)
+                    (feedState as? LoadingState.Success)?.response?.replyMeRows?.getOrNull(0)
 
                 else ->
-                    (loadingState as LoadingState.Success).response.find {
+                    (loadingState as? LoadingState.Success)?.response?.find {
                         it.id == (frid ?: replyId)
                     }
             }
@@ -413,7 +417,7 @@ class FeedViewModel @AssistedInject constructor(
 
     override fun handleLikeResponse(id: String, like: Int, count: String?): Boolean? {
         return if (id in listOf(this.id, topId, meId)) {
-            var response = (feedState as LoadingState.Success).response
+            var response = (feedState as? LoadingState.Success)?.response ?: return true
             val isLike = if (like == 1) 0 else 1
             when (id) {
                 this.id -> {
@@ -471,7 +475,7 @@ class FeedViewModel @AssistedInject constructor(
             if (isFav) {
                 historyFavoriteRepo.deleteFavorite(id)
             } else {
-                val response = (feedState as LoadingState.Success).response
+                val response = (feedState as? LoadingState.Success)?.response ?: return@launch
                 recordHistory(
                     username = response.username.orEmpty(),
                     avatar = response.userAvatar.orEmpty(),
@@ -495,7 +499,7 @@ class FeedViewModel @AssistedInject constructor(
         uid: String,
         response: List<HomeFeedResponse.Data>
     ): List<HomeFeedResponse.Data>? {
-        var feedResponse = (feedState as LoadingState.Success).response
+        var feedResponse = (feedState as? LoadingState.Success)?.response ?: return null
         feedResponse.topReplyRows?.getOrNull(0)?.let { reply ->
             feedResponse = if (reply.uid == uid)
                 feedResponse.copy(topReplyRows = null)
@@ -533,11 +537,9 @@ class FeedViewModel @AssistedInject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             blackListRepo.saveUid(uid)
 
-            if (replyLoadingState is LoadingState.Success) {
-                val response =
-                    (replyLoadingState as LoadingState.Success).response.filterNot { it.uid == uid }
-                replyLoadingState = LoadingState.Success(response)
-            }
+            val current = (replyLoadingState as? LoadingState.Success)?.response ?: return@launch
+            val response = current.filterNot { it.uid == uid }
+            replyLoadingState = LoadingState.Success(response)
         }
     }
 
@@ -553,9 +555,10 @@ class FeedViewModel @AssistedInject constructor(
                             toastText = response.message
                         } else if (response.data?.count == "删除成功") {
                             toastText = response.data.count
-                            val dataList =
-                                (replyLoadingState as LoadingState.Success).response.filterNot { it.id == id }
-                            replyLoadingState = LoadingState.Success(dataList)
+                            val current = (replyLoadingState as? LoadingState.Success)?.response
+                            if (current != null) {
+                                replyLoadingState = LoadingState.Success(current.filterNot { it.id == id })
+                            }
                         }
                     } else {
                         toastText = result.exceptionOrNull()?.message ?: "response is null"
@@ -580,8 +583,9 @@ class FeedViewModel @AssistedInject constructor(
                             if (!response.message.isNullOrEmpty()) {
                                 toastText = response.message
                             } else if (handleLikeResponse(id, like, response.data.count) == null) {
-                                val dataList =
-                                    (replyLoadingState as LoadingState.Success).response.map {
+                                val current = (replyLoadingState as? LoadingState.Success)?.response
+                                if (current != null) {
+                                    val dataList = current.map {
                                         if (it.id == id) {
                                             it.copy(
                                                 likenum = response.data.count,
@@ -589,7 +593,8 @@ class FeedViewModel @AssistedInject constructor(
                                             )
                                         } else it
                                     }
-                                replyLoadingState = LoadingState.Success(dataList)
+                                    replyLoadingState = LoadingState.Success(dataList)
+                                }
                             }
                         }
                     } else {
@@ -614,7 +619,7 @@ class FeedViewModel @AssistedInject constructor(
             } else {
                 val reply = data.copy(message = generateMess(data, feedUid, replyUid))
                 if ((frid ?: replyId) in listOf(topId, meId)) {
-                    var feedResponse = (feedState as LoadingState.Success).response
+                    var feedResponse = (feedState as? LoadingState.Success)?.response ?: return@launch
                     if ((frid ?: replyId) == topId)
                         feedResponse.topReplyRows?.getOrNull(0)?.let {
                             feedResponse = feedResponse.copy(
@@ -662,7 +667,7 @@ class FeedViewModel @AssistedInject constructor(
         return if (!frid.isNullOrEmpty()) {
             when (frid) {
                 topId, meId -> {
-                    var feedResponse = (feedState as LoadingState.Success).response
+                    var feedResponse = (feedState as? LoadingState.Success)?.response ?: return null
                     if (frid == topId)
                         feedResponse.topReplyRows?.getOrNull(0)?.let { reply ->
                             feedResponse = feedResponse.copy(
@@ -693,7 +698,7 @@ class FeedViewModel @AssistedInject constructor(
             }
         } else {
             if (id in listOf(topId, meId)) {
-                var feedResponse = (feedState as LoadingState.Success).response
+                var feedResponse = (feedState as? LoadingState.Success)?.response ?: return null
                 feedResponse = if (id == topId)
                     feedResponse.copy(topReplyRows = null)
                 else

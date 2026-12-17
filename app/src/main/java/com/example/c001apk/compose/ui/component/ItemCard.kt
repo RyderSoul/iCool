@@ -1,6 +1,7 @@
 package com.example.c001apk.compose.ui.component
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -57,13 +58,22 @@ fun LazyListScope.ItemCard(
     onViewChat: ((String, String, String) -> Unit)? = null,
     onDeleteNotice: ((String) -> Unit)? = null,
     onReply: ((String, String, String, String?) -> Unit)? = null,
+    compactLoading: Boolean = false,
 ) {
     val horizontalGutter = IosSpacing.ScreenHorizontal
 
     when (loadingState) {
         LoadingState.Loading, LoadingState.Empty, is LoadingState.Error -> {
             item(key = "loadingState") {
-                Box(modifier = Modifier.fillParentMaxSize()) {
+                Box(
+                    modifier = if (compactLoading) {
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 44.dp)
+                    } else {
+                        Modifier.fillParentMaxSize()
+                    }
+                ) {
                     LoadingCard(
                         modifier = Modifier
                             .align(Alignment.Center)

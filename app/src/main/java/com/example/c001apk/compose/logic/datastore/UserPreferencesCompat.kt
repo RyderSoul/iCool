@@ -152,7 +152,7 @@ data class UserPreferencesCompat(
     companion object {
         fun default() = UserPreferencesCompat(
             themeMode = ThemeMode.FOLLOW_SYSTEM,
-            materialYou = true,
+            materialYou = false,
             pureBlack = false,
             fontScale = 1.00f,
             contentScale = 1.00f,

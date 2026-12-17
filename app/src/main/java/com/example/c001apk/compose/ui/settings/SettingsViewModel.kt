@@ -6,7 +6,9 @@ import com.example.c001apk.compose.ThemeMode
 import com.example.c001apk.compose.ThemeType
 import com.example.c001apk.compose.logic.repository.UserPreferencesRepository
 import com.example.c001apk.compose.ui.base.PrefsViewModel
+import com.example.c001apk.compose.util.TokenDeviceUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -50,7 +52,12 @@ class SettingsViewModel @Inject constructor(
 
     fun setSZLMId(value: String) {
         viewModelScope.launch {
-            userPreferencesRepository.setSZLMId(value)
+            val trimmed = value.trim()
+            userPreferencesRepository.setSZLMId(trimmed)
+            val currentDevice = userPreferencesRepository.data.first().xAppDevice
+            TokenDeviceUtils.withIdentifier(currentDevice, trimmed)?.let { updatedDevice ->
+                userPreferencesRepository.setXAppDevice(updatedDevice)
+            }
         }
     }
 

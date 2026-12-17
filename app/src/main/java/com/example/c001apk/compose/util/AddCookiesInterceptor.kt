@@ -18,13 +18,26 @@ import java.io.IOException
  */
 object AddCookiesInterceptor : Interceptor {
 
+    private val coolMarketUaRegex = Regex("\\+CoolMarket/[^\\s]+")
+
     @Throws(IOException::class)
     override fun intercept(chain: Interceptor.Chain): Response {
-        val builder: Request.Builder = chain.request().newBuilder()
+        val original = chain.request()
+        val builder: Request.Builder = original.newBuilder()
+        val host = original.url.host
+        val expectedUaSuffix = "+CoolMarket/${CookieUtil.versionName}-${CookieUtil.versionCode}-$MODE"
+        val normalizedUa = if (CookieUtil.userAgent.contains("+CoolMarket/")) {
+            CookieUtil.userAgent.replace(coolMarketUaRegex, expectedUaSuffix)
+        } else {
+            CookieUtil.userAgent
+        }
+        if (host != "coolapk.com" && !host.endsWith(".coolapk.com")) {
+            return chain.proceed(builder.header("User-Agent", normalizedUa).build())
+        }
         val deviceCode = CookieUtil.xAppDevice
         val token = deviceCode.getTokenV2()
         builder.apply {
-            addHeader("User-Agent", CookieUtil.userAgent)
+            addHeader("User-Agent", normalizedUa)
             addHeader("X-Requested-With", REQUEST_WITH)
             addHeader("X-Sdk-Int", CookieUtil.sdkInt)
             addHeader("X-Sdk-Locale", LOCALE)
@@ -46,6 +59,6 @@ object AddCookiesInterceptor : Interceptor {
                 )
             else addHeader("Cookie", SESSID)
         }
-        return chain.proceed(builder.build())
+        return chain.proceed(builder.build().withReplyApiCompatibility())
     }
 }

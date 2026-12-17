@@ -68,6 +68,7 @@ import com.example.c001apk.compose.util.longVersionCodeCompat
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppListScreen(
+    isActive: Boolean,
     refreshState: Boolean,
     resetRefreshState: () -> Unit,
     onViewApp: (String) -> Unit,
@@ -86,6 +87,12 @@ fun AppListScreen(
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     } else {
         0.dp
+    }
+
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            viewModel.ensureLoaded()
+        }
     }
 
     LaunchedEffect(refreshState) {

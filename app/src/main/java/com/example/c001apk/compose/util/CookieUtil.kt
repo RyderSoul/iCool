@@ -43,6 +43,6 @@ object CookieUtil {
     var showSquare = true
     var openInBrowser = false
     var recordHistory = true
-    var materialYou = true
+    var materialYou = false
 
 }

@@ -105,7 +105,34 @@ fun C001apkComposeTheme(
         }
     }
 
-    val colorScheme = baseColorScheme.applyIosSurfaces(iosColors)
+    val tunedColorScheme = if (!materialYou && themeType == ThemeType.Default) {
+        when (colorSchemeMode) {
+            ColorSchemeMode.LIGHT -> baseColorScheme.copy(
+                primary = Color(0xFF0F9D58),
+                onPrimary = Color.White,
+                primaryContainer = Color(0xFFD7F5E3),
+                onPrimaryContainer = Color(0xFF064E2B),
+            )
+
+            ColorSchemeMode.DARK -> baseColorScheme.copy(
+                primary = Color(0xFF30D158),
+                onPrimary = Color(0xFF00210E),
+                primaryContainer = Color(0xFF0B4624),
+                onPrimaryContainer = Color(0xFFD7F5E3),
+            )
+
+            ColorSchemeMode.BLACK -> baseColorScheme.copy(
+                primary = Color(0xFF28B84C),
+                onPrimary = Color(0xFF001C0B),
+                primaryContainer = Color(0xFF09361C),
+                onPrimaryContainer = Color(0xFFC2EED2),
+            )
+        }
+    } else {
+        baseColorScheme
+    }
+
+    val colorScheme = tunedColorScheme.applyIosSurfaces(iosColors)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -170,20 +197,9 @@ fun Int.blend(
 
 fun ColorScheme.toAmoled(): ColorScheme {
     return copy(
-        primary = primary.darken(0.3f),
-        onPrimary = onPrimary.darken(0.3f),
         primaryContainer = primaryContainer.darken(0.3f),
-        onPrimaryContainer = onPrimaryContainer.darken(0.3f),
-        inversePrimary = inversePrimary.darken(0.3f),
-        secondary = secondary.darken(0.3f),
-        onSecondary = onSecondary.darken(0.3f),
         secondaryContainer = secondaryContainer.darken(0.3f),
-        onSecondaryContainer = onSecondaryContainer.darken(0.3f),
-        tertiary = tertiary.darken(0.3f),
-        onTertiary = onTertiary.darken(0.3f),
         tertiaryContainer = tertiaryContainer.darken(0.3f),
-        onTertiaryContainer = onTertiaryContainer.darken(0.2f),
-        inverseSurface = inverseSurface.darken(),
-        inverseOnSurface = inverseOnSurface.darken(0.2f),
+        inverseSurface = inverseSurface.darken(0.4f),
     ).applyIosSurfaces(PureBlackIosColors)
 }

@@ -301,7 +301,10 @@ class NetworkRepo @Inject constructor(
                     val body = response.body()
                     if (body != null) continuation.resume(body)
                     else continuation.resumeWithException(
-                        RuntimeException("response body is null")
+                        RuntimeException(
+                            if (response.isSuccessful) "返回数据为空"
+                            else "请求失败 (HTTP ${response.code()})"
+                        )
                     )
                 }
 
@@ -335,11 +338,22 @@ class NetworkRepo @Inject constructor(
         emit(result)
     }.flowOn(Dispatchers.IO)
 
+    private fun mapServerError(error: String?, message: String?): String {
+        if (error == "err_request_captcha_v2") {
+            return if (!com.example.c001apk.compose.util.CookieUtil.isLogin) {
+                "酷安评论区需登录账号或配置 SZLM ID 后查看"
+            } else {
+                message?.takeIf { it.isNotBlank() } ?: "当前访问需要验证码，请稍后重试或检查 SZLM ID"
+            }
+        }
+        return message?.takeIf { it.isNotBlank() } ?: LOADING_FAILED
+    }
+
     private fun flowList(block: suspend () -> HomeFeedResponse) = flow {
         val result = try {
             val response = block()
-            if (!response.message.isNullOrEmpty()) {
-                LoadingState.Error(response.message)
+            if (response.error == "err_request_captcha_v2" || !response.message.isNullOrEmpty()) {
+                LoadingState.Error(mapServerError(response.error, response.message))
             } else if (!response.data.isNullOrEmpty()) {
                 LoadingState.Success(response.data)
             } else if (response.data?.isEmpty() == true) {
@@ -356,8 +370,8 @@ class NetworkRepo @Inject constructor(
     private fun flowData(block: suspend () -> FeedContentResponse) = flow {
         val result = try {
             val response = block()
-            if (!response.message.isNullOrEmpty()) {
-                LoadingState.Error(response.message)
+            if (response.error == "err_request_captcha_v2" || !response.message.isNullOrEmpty()) {
+                LoadingState.Error(mapServerError(response.error, response.message))
             } else if (response.data != null) {
                 LoadingState.Success(response.data)
             } else {

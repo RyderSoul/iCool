@@ -25,7 +25,11 @@ class MainViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
 ) : PrefsViewModel(userPreferencesRepository) {
 
-    init {
+    private var hasCheckedLogin = false
+
+    fun ensureLoginChecked() {
+        if (hasCheckedLogin) return
+        hasCheckedLogin = true
         getCheckLoginInfo()
     }
 
@@ -65,12 +69,11 @@ class MainViewModel @Inject constructor(
                             }
                         }
 
-                        try {
-                            val session = response.headers().values("Set-Cookie")[0]
-                            SESSID = session.substring(0, session.indexOf(";"))
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
+                        response.headers().values("Set-Cookie")
+                            .firstOrNull()
+                            ?.substringBefore(";")
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { SESSID = it }
                     }
                 }
         }

@@ -59,11 +59,13 @@ class LoginViewModel @Inject constructor(
                             requestHash = Jsoup.parse(it).createRequestHash()
                         }
                     }
-                    try {
-                        val session = response.headers().values("Set-Cookie")[0]
-                        SESSID = session.substring(0, session.indexOf(";"))
-                    } catch (e: Exception) {
-                        e.printStackTrace()
+                    val session = response.headers().values("Set-Cookie")
+                        .firstOrNull()
+                        ?.substringBefore(";")
+                        ?.takeIf { it.isNotBlank() }
+                    if (session != null) {
+                        SESSID = session
+                    } else {
                         toastText = "无法获取Cookie"
                         return@collect
                     }

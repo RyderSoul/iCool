@@ -82,11 +82,12 @@ fun IconMiniScrollCardItem(
     titleText: String,
     onOpenLink: (String, String?) -> Unit,
     isGridCard: Boolean = false,
+    onCardSurface: Boolean = false,
 ) {
     val ios = LocalIosColors.current
-    val itemShape = if (isGridCard) RoundedCornerShape(10.dp) else CircleShape
-    val containerColor = if (isFeedContent || !isGridCard) ios.surfaceElevated else ios.surfaceCard
-    val logoShape = if (isGridCard) RoundedCornerShape(6.dp) else CircleShape
+    val itemShape = RoundedCornerShape(IosRadii.Thumb)
+    val containerColor = if (isGridCard || onCardSurface) ios.surfaceElevated else ios.surfaceCard
+    val logoShape = RoundedCornerShape(IosRadii.Badge)
 
     Row(
         modifier = modifier
@@ -97,8 +98,8 @@ fun IconMiniScrollCardItem(
                 onOpenLink(linkUrl, titleText)
             }
             .padding(
-                horizontal = if (isGridCard) 10.dp else 9.dp,
-                vertical = if (isGridCard) 8.dp else 5.dp,
+                horizontal = 10.dp,
+                vertical = if (isGridCard) 8.dp else 7.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -106,7 +107,7 @@ fun IconMiniScrollCardItem(
         CoilLoader(
             url = logoUrl,
             modifier = Modifier
-                .size(if (isGridCard) 20.dp else 18.dp)
+                .size(20.dp)
                 .clip(logoShape)
                 .background(ios.artworkPlaceholder, logoShape)
                 .border(0.5.dp, ios.artworkBorder, logoShape),
@@ -114,8 +115,9 @@ fun IconMiniScrollCardItem(
 
         Text(
             text = titleText,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = if (isGridCard) 13.sp else 12.sp,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
             ),
             color = ios.labelPrimary,
             maxLines = 1,

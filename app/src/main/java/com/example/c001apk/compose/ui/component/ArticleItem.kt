@@ -43,12 +43,32 @@ fun LazyListScope.ArticleItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(ios.surfaceCard)
-                .padding(horizontal = horizontal),
+                .padding(horizontal = horizontal, vertical = 12.dp),
             data = response,
             onViewUser = onViewUser,
             isFeedContent = true,
             isFeedTop = false,
         )
+    }
+
+    if (!response.title.isNullOrEmpty()) {
+        item(key = "title") {
+            val ios = LocalIosColors.current
+            Text(
+                text = response.title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.surfaceCard)
+                    .padding(horizontal = horizontal)
+                    .padding(top = 4.dp, bottom = 2.dp),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    lineHeight = 27.sp,
+                ),
+                color = ios.labelPrimary,
+            )
+        }
     }
 
     if (!response.messageCover.isNullOrEmpty()) {
@@ -73,26 +93,6 @@ fun LazyListScope.ArticleItem(
                     isSingle = true
                 )
             }
-        }
-    }
-
-    if (!response.title.isNullOrEmpty()) {
-        item(key = "title") {
-            val ios = LocalIosColors.current
-            Text(
-                text = response.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(ios.surfaceCard)
-                    .padding(horizontal = horizontal)
-                    .padding(top = 14.dp),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    lineHeight = 27.sp,
-                ),
-                color = ios.labelPrimary,
-            )
         }
     }
 

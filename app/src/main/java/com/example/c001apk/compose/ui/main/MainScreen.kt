@@ -1,17 +1,23 @@
 package com.example.c001apk.compose.ui.main
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,11 +26,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -37,32 +49,54 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityOptionsCompat
+import androidx.core.content.ContextCompat
+import com.example.c001apk.compose.R
 import com.example.c001apk.compose.logic.model.UpdateCheckItem
-import com.example.c001apk.compose.ui.component.SlideTransition
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
+import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
 import com.example.c001apk.compose.ui.home.HomeScreen
 import com.example.c001apk.compose.ui.message.MessageScreen
 import com.example.c001apk.compose.ui.settings.SettingsScreen
 import com.example.c001apk.compose.ui.theme.IosGlassIconButton
 import com.example.c001apk.compose.ui.theme.IosGlassSurface
 import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
+import com.example.c001apk.compose.ui.theme.LocalHazeState
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * Created by bggRGjQaUbCoE on 2024/5/30
@@ -92,22 +126,70 @@ fun MainScreen(
 ) {
 
     val ios = LocalIosColors.current
-    val screens = listOf(
-        Router.HOME,
-        Router.MESSAGE,
-        Router.SETTINGS
-    )
+    val prefs = LocalUserPreferences.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val screens = remember {
+        listOf(
+            Router.HOME,
+            Router.MESSAGE,
+            Router.SETTINGS
+        )
+    }
 
+    val pagerState = rememberPagerState(
+        initialPage = selectIndex.coerceIn(0, screens.lastIndex),
+        pageCount = { screens.size },
+    )
+    val mainHazeState = remember { HazeState() }
     val savableStateHolder = rememberSaveableStateHolder()
     var refreshState by remember { mutableStateOf(false) }
 
-    val onSelectTab: (Int) -> Unit = { targetIndex ->
-        if (selectIndex == 0 && targetIndex == 0) {
-            refreshState = true
-        } else if (targetIndex == 1 && badge != 0) {
+    LaunchedEffect(pagerState.settledPage) {
+        if (selectIndex != pagerState.settledPage) {
+            setSelectIndex(pagerState.settledPage)
+        }
+        if (pagerState.settledPage == 1 && badge != 0) {
             resetBadge()
         }
-        setSelectIndex(targetIndex)
+    }
+
+    LaunchedEffect(selectIndex) {
+        val target = selectIndex.coerceIn(0, screens.lastIndex)
+        if (!pagerState.isScrollInProgress &&
+            pagerState.settledPage != target &&
+            pagerState.targetPage != target
+        ) {
+            pagerState.animateScrollToPage(target)
+        }
+    }
+
+    val onSelectTab: (Int, Boolean) -> Unit = { targetIndex, fromTap ->
+        val clamped = targetIndex.coerceIn(0, screens.lastIndex)
+        if (pagerState.settledPage == 0 && clamped == 0) {
+            if (fromTap) {
+                refreshState = true
+            }
+        } else if (pagerState.currentPage != clamped || pagerState.targetPage != clamped) {
+            scope.launch {
+                pagerState.animateScrollToPage(clamped)
+            }
+        }
+    }
+
+    val onCreateFeed: () -> Unit = {
+        if (prefs.isLogin) {
+            val intent = Intent(context, ReplyActivity::class.java)
+            intent.putExtra("type", "createFeed")
+            val animationBundle = ActivityOptionsCompat.makeCustomAnimation(
+                context,
+                R.anim.anim_bottom_sheet_slide_up,
+                R.anim.anim_bottom_sheet_slide_down
+            ).toBundle()
+            ContextCompat.startActivity(context, intent, animationBundle)
+        } else {
+            onLogin()
+        }
     }
 
     if (widthSizeClass == WindowWidthSizeClass.Compact) {
@@ -116,10 +198,15 @@ fun MainScreen(
                 .fillMaxSize()
                 .background(ios.bgGrouped)
         ) {
-            CompositionLocalProvider(LocalBottomBarHeight provides 88.dp) {
-                MainPageContent(
-                    modifier = Modifier.fillMaxSize(),
-                    selectIndex = selectIndex,
+            CompositionLocalProvider(
+                LocalBottomBarHeight provides 88.dp,
+                LocalHazeState provides null,
+            ) {
+                MainPagerContent(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .haze(state = mainHazeState),
+                    pagerState = pagerState,
                     savableStateHolder = savableStateHolder,
                     refreshState = refreshState,
                     onRefresh = { refreshState = true },
@@ -142,18 +229,36 @@ fun MainScreen(
                 )
             }
 
-            SplitFloatingGlassDock(
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                screens = screens,
-                selectIndex = selectIndex,
-                badge = badge,
-                onSelectTab = onSelectTab,
-                onSearch = onSearch,
+                    .height(92.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                ios.bgGrouped.copy(alpha = if (ios.isDark) 0.78f else 0.86f),
+                            )
+                        )
+                    )
             )
+
+            CompositionLocalProvider(LocalHazeState provides mainHazeState) {
+                SplitFloatingGlassDock(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    screens = screens,
+                    pagerState = pagerState,
+                    badge = badge,
+                    onSelectTab = onSelectTab,
+                    onCreateFeed = onCreateFeed,
+                    onSearch = onSearch,
+                )
+            }
         }
     } else {
         Row(
@@ -165,10 +270,10 @@ fun MainScreen(
                 containerColor = ios.surfaceCard,
             ) {
                 screens.forEachIndexed { index, screen ->
-                    val selected = selectIndex == index
+                    val selected = pagerState.settledPage == index
                     NavigationRailItem(
                         selected = selected,
-                        onClick = { onSelectTab(index) },
+                        onClick = { onSelectTab(index, true) },
                         icon = {
                             TabBadgedIcon(
                                 screen = screen,
@@ -204,11 +309,11 @@ fun MainScreen(
             )
 
             CompositionLocalProvider(LocalBottomBarHeight provides 0.dp) {
-                MainPageContent(
+                MainPagerContent(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
-                    selectIndex = selectIndex,
+                    pagerState = pagerState,
                     savableStateHolder = savableStateHolder,
                     refreshState = refreshState,
                     onRefresh = { refreshState = true },
@@ -233,8 +338,8 @@ fun MainScreen(
         }
     }
 
-    BackHandler(enabled = selectIndex != 0) {
-        setSelectIndex(0)
+    BackHandler(enabled = pagerState.settledPage != 0) {
+        onSelectTab(0, false)
     }
 
 }
@@ -242,13 +347,42 @@ fun MainScreen(
 @Composable
 private fun SplitFloatingGlassDock(
     screens: List<Router>,
-    selectIndex: Int,
+    pagerState: PagerState,
     badge: Int,
-    onSelectTab: (Int) -> Unit,
+    onSelectTab: (Int, Boolean) -> Unit,
+    onCreateFeed: () -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ios = LocalIosColors.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val tabCount = screens.size
+
+    var isDragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(pagerState.currentPage.toFloat()) }
+    var lastHapticTab by remember { mutableIntStateOf(pagerState.currentPage) }
+
+    val pagerFraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+        .coerceIn(0f, (tabCount - 1).toFloat())
+    val targetFraction = if (isDragging) dragFraction else pagerFraction
+
+    val animatedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (isDragging) {
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
+        } else {
+            spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "dockLiquidLensPos",
+    )
+    val lensScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.04f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+        label = "dockLiquidLensScale",
+    )
+    val highlightedTab = animatedFraction.roundToInt().coerceIn(0, tabCount - 1)
+    val isHomeTab = highlightedTab == 0
 
     Row(
         modifier = modifier,
@@ -258,82 +392,193 @@ private fun SplitFloatingGlassDock(
         IosGlassSurface(
             modifier = Modifier
                 .weight(1f)
-                .height(58.dp),
+                .height(60.dp),
             shape = CircleShape,
             shadowElevation = 14.dp,
+            blurRadius = 28.dp,
         ) {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 5.dp, vertical = 5.dp)
+                    .pointerInput(tabCount) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { startOffset ->
+                                isDragging = true
+                                val tabWidthPx = size.width.toFloat() / tabCount
+                                val touchedTab = if (tabWidthPx > 0f) {
+                                    (startOffset.x / tabWidthPx).toInt().coerceIn(0, tabCount - 1)
+                                } else {
+                                    pagerState.currentPage
+                                }
+                                dragFraction = if (touchedTab == pagerState.currentPage) {
+                                    pagerState.currentPage.toFloat()
+                                } else {
+                                    ((startOffset.x - tabWidthPx / 2f) / tabWidthPx)
+                                        .coerceIn(0f, (tabCount - 1).toFloat())
+                                }
+                                lastHapticTab = dragFraction.roundToInt().coerceIn(0, tabCount - 1)
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                val tabWidthPx = size.width.toFloat() / tabCount
+                                if (tabWidthPx > 0f) {
+                                    dragFraction = (dragFraction + dragAmount / tabWidthPx)
+                                        .coerceIn(0f, (tabCount - 1).toFloat())
+                                    val snapped = dragFraction.roundToInt().coerceIn(0, tabCount - 1)
+                                    if (snapped != lastHapticTab) {
+                                        lastHapticTab = snapped
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            },
+                            onDragEnd = {
+                                val target = dragFraction.roundToInt().coerceIn(0, tabCount - 1)
+                                isDragging = false
+                                onSelectTab(target, false)
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                            },
+                        )
+                    },
             ) {
-                screens.forEachIndexed { index, screen ->
-                    val selected = selectIndex == index
-                    val pillColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary.copy(
-                                alpha = if (ios.isDark) 0.22f else 0.13f
-                            )
-                        } else {
-                            Color.Transparent
-                        },
-                        animationSpec = tween(200),
-                        label = "dockTabPill",
-                    )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (selected) MaterialTheme.colorScheme.primary else ios.labelSecondary,
-                        animationSpec = tween(200),
-                        label = "dockTabContent",
-                    )
+                val tabWidth = maxWidth / tabCount
+                val tabWidthPx = with(density) { tabWidth.toPx() }
+                val lensFill = if (ios.isDark) {
+                    Color.White.copy(alpha = if (isDragging) 0.22f else 0.14f)
+                } else {
+                    Color.White.copy(alpha = if (isDragging) 0.96f else 0.88f)
+                }
+                val lensBorderBrush = Brush.verticalGradient(
+                    colors = if (ios.isDark) {
+                        listOf(
+                            Color.White.copy(alpha = if (isDragging) 0.42f else 0.24f),
+                            Color.White.copy(alpha = 0.06f),
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.98f),
+                            Color.Black.copy(alpha = 0.05f),
+                        )
+                    }
+                )
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(pillColor, CircleShape)
-                            .clickable(
-                                role = Role.Tab,
-                                onClick = { onSelectTab(index) },
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        TabBadgedIcon(
-                            screen = screen,
-                            selected = selected,
-                            showBadge = index == 1 && badge > 0,
-                            badge = badge,
-                            badgeColor = ios.accentRed,
-                            tint = contentColor,
-                            iconSize = 20.dp,
+                // Draggable liquid glass lens indicator
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                x = (animatedFraction * tabWidthPx).roundToInt(),
+                                y = 0,
+                            )
+                        }
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = lensScale
+                            scaleY = lensScale
+                        }
+                        .then(
+                            if (!ios.isDark) {
+                                Modifier.shadow(
+                                    elevation = if (isDragging) 6.dp else 3.dp,
+                                    shape = CircleShape,
+                                    clip = false,
+                                    ambientColor = Color.Black.copy(alpha = 0.08f),
+                                    spotColor = Color.Black.copy(alpha = 0.12f),
+                                )
+                            } else {
+                                Modifier
+                            }
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(id = screen.stringId!!),
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        .clip(CircleShape)
+                        .background(lensFill, CircleShape)
+                        .border(
+                            width = if (isDragging) 1.dp else 0.75.dp,
+                            brush = lensBorderBrush,
+                            shape = CircleShape,
                         )
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val unselectedColor = ios.labelPrimary.copy(alpha = if (ios.isDark) 0.72f else 0.68f)
+                    screens.forEachIndexed { index, screen ->
+                        val selected = highlightedTab == index
+                        val contentColor by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primary else unselectedColor,
+                            animationSpec = tween(180),
+                            label = "dockTabContent",
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .selectable(
+                                    selected = selected,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Tab,
+                                    onClick = { onSelectTab(index, true) },
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            TabBadgedIcon(
+                                screen = screen,
+                                selected = selected,
+                                showBadge = index == 1 && badge > 0,
+                                badge = badge,
+                                badgeColor = ios.accentRed,
+                                tint = contentColor,
+                                iconSize = 21.dp,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(id = screen.stringId!!),
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = contentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
         }
 
         IosGlassIconButton(
-            onClick = onSearch,
-            size = 58.dp,
+            onClick = if (isHomeTab) onCreateFeed else onSearch,
+            size = 60.dp,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "搜索",
-                tint = ios.labelPrimary,
-                modifier = Modifier.size(24.dp),
-            )
+            Crossfade(
+                targetState = isHomeTab,
+                animationSpec = tween(180),
+                label = "dockRightOrbIcon",
+            ) { showCompose ->
+                if (showCompose) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "发布动态",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(23.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "搜索",
+                        tint = ios.labelPrimary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -380,8 +625,8 @@ private fun TabBadgedIcon(
 }
 
 @Composable
-private fun MainPageContent(
-    selectIndex: Int,
+private fun MainPagerContent(
+    pagerState: PagerState,
     savableStateHolder: SaveableStateHolder,
     refreshState: Boolean,
     onRefresh: () -> Unit,
@@ -403,14 +648,11 @@ private fun MainPageContent(
     onViewHistory: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedContent(
+    HorizontalPager(
+        state = pagerState,
         modifier = modifier,
-        label = "home-content",
-        targetState = selectIndex,
-        transitionSpec = {
-            SlideTransition.slideLeft.enterTransition()
-                .togetherWith(SlideTransition.slideLeft.exitTransition())
-        },
+        beyondViewportPageCount = 1,
+        userScrollEnabled = pagerState.currentPage != 0,
     ) { page ->
         savableStateHolder.SaveableStateProvider(
             key = page,
@@ -420,6 +662,7 @@ private fun MainPageContent(
                         refreshState = refreshState,
                         onRefresh = onRefresh,
                         resetRefreshState = resetRefreshState,
+                        onLogin = onLogin,
                         onViewUser = onViewUser,
                         onViewFeed = onViewFeed,
                         onSearch = onSearch,
@@ -427,10 +670,12 @@ private fun MainPageContent(
                         onCopyText = onCopyText,
                         onViewApp = onViewApp,
                         onCheckUpdate = onCheckUpdate,
+                        onViewFFFList = onViewFFFList,
                         onReport = onReport,
                     )
 
                     1 -> MessageScreen(
+                        isActive = pagerState.settledPage == 1,
                         onLogin = onLogin,
                         onViewUser = onViewUser,
                         onViewFeed = onViewFeed,

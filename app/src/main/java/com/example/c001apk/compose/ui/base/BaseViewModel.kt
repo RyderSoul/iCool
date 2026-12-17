@@ -14,8 +14,10 @@ import com.example.c001apk.compose.logic.state.FooterState
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.util.CookieUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/10
@@ -43,40 +45,76 @@ abstract class BaseViewModel(
     var firstItem: String? = null
     var lastItem: String? = null
 
+    private var fetchJob: Job? = null
+    private var fetchGeneration = 0L
+
     abstract suspend fun customFetchData(): Flow<LoadingState<List<HomeFeedResponse.Data>>>
 
+    protected fun resetAndFetch() {
+        fetchJob?.cancel()
+        fetchGeneration++
+        page = 1
+        isEnd = false
+        isLoadMore = false
+        isRefreshing = false
+        firstItem = null
+        lastItem = null
+        footerState = FooterState.Success
+        loadingState = LoadingState.Loading
+        fetchData()
+    }
+
     fun fetchData() {
-        viewModelScope.launch(Dispatchers.IO) {
+        fetchJob?.cancel()
+        val generation = ++fetchGeneration
+        val requestIsLoadMore = isLoadMore
+        val requestIsRefreshing = isRefreshing
+        fetchJob = viewModelScope.launch(Dispatchers.IO) {
             customFetchData().collect { state ->
+                if (generation != fetchGeneration) return@collect
                 when (state) {
                     LoadingState.Empty -> {
-                        if (loadingState is LoadingState.Success && !isRefreshing)
-                            footerState = FooterState.End
-                        else {
-                            loadingState = state
-                            footerState = FooterState.Success
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchGeneration) return@withContext
+                            if (loadingState is LoadingState.Success && !requestIsRefreshing) {
+                                footerState = FooterState.End
+                            } else {
+                                loadingState = state
+                                footerState = FooterState.Success
+                            }
+                            isEnd = true
+                            isLoadMore = false
+                            isRefreshing = false
                         }
-                        isEnd = true
                     }
 
                     is LoadingState.Error -> {
-                        if (loadingState is LoadingState.Success)
-                            footerState = FooterState.Error(state.errMsg)
-                        else
-                            loadingState = state
-                        isEnd = true
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchGeneration) return@withContext
+                            if (loadingState is LoadingState.Success) {
+                                footerState = FooterState.Error(state.errMsg)
+                            } else {
+                                loadingState = state
+                            }
+                            isEnd = true
+                            isLoadMore = false
+                            isRefreshing = false
+                        }
                     }
 
                     LoadingState.Loading -> {
-                        if (loadingState is LoadingState.Success)
-                            footerState = FooterState.Loading
-                        else
-                            loadingState = state
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchGeneration) return@withContext
+                            if (loadingState is LoadingState.Success) {
+                                footerState = FooterState.Loading
+                            } else {
+                                loadingState = state
+                            }
+                        }
                     }
 
                     is LoadingState.Success -> {
-                        page++
-                        var response = state.response.filter {
+                        var filtered = state.response.filter {
                             (it.entityType in entityTypeList
                                     || it.entityTemplate in
                                     if (CookieUtil.showSquare) entityTemplateList
@@ -98,34 +136,40 @@ abstract class BaseViewModel(
                                         it.relationRows?.getOrNull(0)?.title
                             )
                         }
-                        firstItem = response.firstOrNull()?.id
-                        lastItem = response.lastOrNull()?.id
+                        val nextFirstItem = filtered.firstOrNull()?.id
+                        val nextLastItem = filtered.lastOrNull()?.id
 
-                        handleResponse(response)?.let {
-                            response = it
+                        handleResponse(filtered)?.let {
+                            filtered = it
                         }
 
-                        if (isLoadMore) {
-                            response =
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchGeneration) return@withContext
+                            page++
+                            firstItem = nextFirstItem
+                            lastItem = nextLastItem
+
+                            var combined = if (requestIsLoadMore) {
                                 ((loadingState as? LoadingState.Success)?.response ?: emptyList()) +
-                                        response
-                        }
+                                        filtered
+                            } else {
+                                filtered
+                            }
 
-                        handleLoadMore(response)?.let {
-                            response = it
-                        }
+                            handleLoadMore(combined)?.let {
+                                combined = it
+                            }
 
-                        loadingState = LoadingState.Success(response)
-                        footerState = FooterState.Success
-                        if (response.isEmpty()) {
+                            loadingState = LoadingState.Success(combined)
+                            footerState = FooterState.Success
                             isLoadMore = false
                             isRefreshing = false
-                            loadMore()
+                            if (combined.isEmpty()) {
+                                loadMore()
+                            }
                         }
                     }
                 }
-                isLoadMore = false
-                isRefreshing = false
             }
         }
     }
@@ -179,25 +223,31 @@ abstract class BaseViewModel(
             networkRepo.postLike(likeUrl, id)
                 .collect { result ->
                     val response = result.getOrNull()
-                    if (response != null) {
-                        if (!response.message.isNullOrEmpty()) {
-                            toastText = response.message
-                        } else if (response.data != null) {
-                            if (handleLikeResponse(id, like, response.data.count) == null) {
-                                val dataList = (loadingState as LoadingState.Success).response.map {
-                                    if (it.id == id) {
-                                        it.copy(
-                                            likenum = response.data.count,
-                                            userAction = it.userAction?.copy(like = if (like == 1) 0 else 1)
-                                        )
-                                    } else it
+                    withContext(Dispatchers.Main) {
+                        if (response != null) {
+                            if (!response.message.isNullOrEmpty()) {
+                                toastText = response.message
+                            } else if (response.data != null) {
+                                if (handleLikeResponse(id, like, response.data.count) == null) {
+                                    val currentList =
+                                        (loadingState as? LoadingState.Success)?.response
+                                            ?: return@withContext
+                                    if (currentList.none { it.id == id }) return@withContext
+                                    val dataList = currentList.map {
+                                        if (it.id == id) {
+                                            it.copy(
+                                                likenum = response.data.count,
+                                                userAction = it.userAction?.copy(like = if (like == 1) 0 else 1)
+                                            )
+                                        } else it
+                                    }
+                                    loadingState = LoadingState.Success(dataList)
                                 }
-                                loadingState = LoadingState.Success(dataList)
                             }
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
@@ -214,20 +264,24 @@ abstract class BaseViewModel(
             networkRepo.postDelete(url, id)
                 .collect { result ->
                     val data = result.getOrNull()
-                    if (data != null) {
-                        if (!data.message.isNullOrEmpty()) {
-                            toastText = data.message
-                        } else if (data.data?.count == "删除成功") {
-                            var response = (loadingState as LoadingState.Success).response
-                            handleDeleteResponse(id, response)?.let {
-                                response = it
-                                loadingState = LoadingState.Success(response)
+                    withContext(Dispatchers.Main) {
+                        if (data != null) {
+                            if (!data.message.isNullOrEmpty()) {
+                                toastText = data.message
+                            } else if (data.data?.count == "删除成功") {
+                                val currentList =
+                                    (loadingState as? LoadingState.Success)?.response
+                                if (currentList != null) {
+                                    handleDeleteResponse(id, currentList)?.let {
+                                        loadingState = LoadingState.Success(it)
+                                    }
+                                }
+                                toastText = data.data.count
                             }
-                            toastText = data.data.count
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
@@ -244,9 +298,9 @@ abstract class BaseViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             blackListRepo.saveUid(uid)
 
-            if (loadingState is LoadingState.Success) {
-                var response =
-                    (loadingState as LoadingState.Success).response.filterNot { it.uid == uid }
+            withContext(Dispatchers.Main) {
+                val current = (loadingState as? LoadingState.Success)?.response ?: return@withContext
+                var response = current.filterNot { it.uid == uid }
                 handleBlockUser(uid, response)?.let {
                     response = it
                 }
@@ -268,25 +322,31 @@ abstract class BaseViewModel(
             networkRepo.postFollowUnFollow(url, uid)
                 .collect { result ->
                     val response = result.getOrNull()
-                    if (response != null) {
-                        if (!response.message.isNullOrEmpty()) {
-                            toastText = response.message
-                        } else {
-                            val follow = if (isFollow == 1) 0 else 1
-                            if (handleFollowResponse(follow) == null) {
-                                val dataList = (loadingState as LoadingState.Success).response.map {
-                                    if (it.uid == uid)
-                                        it.copy(isFollow = follow)
-                                    else it
+                    withContext(Dispatchers.Main) {
+                        if (response != null) {
+                            if (!response.message.isNullOrEmpty()) {
+                                toastText = response.message
+                            } else {
+                                val follow = if (isFollow == 1) 0 else 1
+                                if (handleFollowResponse(follow) == null) {
+                                    val currentList =
+                                        (loadingState as? LoadingState.Success)?.response
+                                    if (currentList != null && currentList.any { it.uid == uid }) {
+                                        val dataList = currentList.map {
+                                            if (it.uid == uid)
+                                                it.copy(isFollow = follow)
+                                            else it
+                                        }
+                                        loadingState = LoadingState.Success(dataList)
+                                    }
                                 }
-                                loadingState = LoadingState.Success(dataList)
+                                toastText = if (follow == 1) "关注成功"
+                                else "取消关注成功"
                             }
-                            toastText = if (follow == 1) "关注成功"
-                            else "取消关注成功"
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }

@@ -108,8 +108,8 @@ fun MessageHeaderCard(
                         )
                         IosTagPill(
                             text = "Lv.$level",
-                            containerColor = ios.accentBlue.copy(alpha = 0.14f),
-                            contentColor = ios.accentBlue,
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            contentColor = MaterialTheme.colorScheme.primary,
                         )
                     }
 
@@ -127,7 +127,7 @@ fun MessageHeaderCard(
                                 .fillMaxHeight()
                                 .fillMaxWidth(animatedProgress)
                                 .clip(CircleShape)
-                                .background(ios.accentBlue)
+                                .background(MaterialTheme.colorScheme.primary)
                         )
                     }
 
@@ -174,13 +174,13 @@ fun MessageHeaderCard(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                        .background(ios.accentBlue.copy(alpha = 0.14f)),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Person,
                         contentDescription = null,
-                        tint = ios.accentBlue,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -214,7 +214,7 @@ fun MessageHeaderCard(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(ios.accentBlue)
+                        .background(MaterialTheme.colorScheme.primary)
                         .clickable(role = Role.Button, onClick = onLogin)
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     contentAlignment = Alignment.Center,
@@ -222,7 +222,7 @@ fun MessageHeaderCard(
                     Text(
                         text = "立即登录",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         maxLines = 1,
                     )
                 }

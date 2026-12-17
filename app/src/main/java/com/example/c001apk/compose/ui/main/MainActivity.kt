@@ -15,6 +15,8 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -54,27 +56,31 @@ class MainActivity : ComponentActivity() {
     lateinit var userPreferencesRepository: UserPreferencesRepository
     private lateinit var navController: NavHostController
     private val viewModel by viewModels<MainViewModel>()
+    private var pendingDeepLink by mutableStateOf<String?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIntent(intent)
+        setIntent(intent)
+        intent.data?.toString()?.let { pendingDeepLink = it }
     }
 
-    private fun handleIntent(intent: Intent) {
-        intent.data?.let {
-            navController.onOpenLink(
-                context = this,
-                url = it.toString(),
-                title = null,
-                needConvert = true
-            )
-        }
+    private fun handleDeepLink(url: String) {
+        if (!::navController.isInitialized || navController.currentDestination == null) return
+        navController.onOpenLink(
+            context = this,
+            url = url,
+            title = null,
+            needConvert = true
+        )
     }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) {
+            intent?.data?.toString()?.let { pendingDeepLink = it }
+        }
 
         setContent {
             navController = rememberNavController()
@@ -96,9 +102,6 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalUserPreferences provides preferences
             ) {
-                if (preferences.xAppDevice.isEmpty())
-                    viewModel.regenerateParams()
-
                 isLogin = preferences.isLogin
                 szlmId = preferences.szlmId
                 xAppDevice = preferences.xAppDevice
@@ -119,6 +122,24 @@ class MainActivity : ComponentActivity() {
                 materialYou = preferences.materialYou
                 isDarkMode = preferences.isDarkMode()
 
+                val deviceReady = preferences.xAppDevice.isNotEmpty()
+                val versionReady = deviceReady && preferences.versionCode.isNotEmpty() && preferences.versionCode != "2611121"
+                LaunchedEffect(deviceReady) {
+                    if (!deviceReady) {
+                        viewModel.regenerateParams()
+                    }
+                }
+                LaunchedEffect(deviceReady, versionReady) {
+                    if (deviceReady && !versionReady) {
+                        viewModel.syncAppVersionIfOutdated(
+                            preferences.versionCode,
+                            preferences.userAgent,
+                        )
+                    } else if (versionReady) {
+                        viewModel.ensureLoginChecked()
+                    }
+                }
+
                 C001apkComposeTheme(
                     darkTheme = preferences.isDarkMode(),
                     themeType = preferences.themeType,
@@ -134,19 +155,26 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
                     ) {
-                        MainNavigation(
-                            navController = navController,
-                            badge = viewModel.badge,
-                            resetBadge = viewModel::resetBadge,
-                            widthSizeClass = widthSizeClass,
-                        )
+                        if (versionReady) {
+                            MainNavigation(
+                                navController = navController,
+                                badge = viewModel.badge,
+                                resetBadge = viewModel::resetBadge,
+                                widthSizeClass = widthSizeClass,
+                            )
+                        }
                     }
                 }
             }
 
-            LaunchedEffect(key1 = navController) {
-                if (savedInstanceState == null) {
-                    handleIntent(intent)
+            val isNavReady = preferences.xAppDevice.isNotEmpty() &&
+                preferences.versionCode.isNotEmpty() &&
+                preferences.versionCode != "2611121"
+            LaunchedEffect(navController, isNavReady, pendingDeepLink) {
+                val url = pendingDeepLink
+                if (isNavReady && !url.isNullOrBlank()) {
+                    pendingDeepLink = null
+                    handleDeepLink(url)
                 }
             }
 

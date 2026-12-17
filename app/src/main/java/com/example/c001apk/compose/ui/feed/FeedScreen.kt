@@ -37,7 +37,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Star
@@ -59,6 +61,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -71,15 +74,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.base.LikeType
 import com.example.c001apk.compose.ui.component.ArticleItem
@@ -92,9 +101,10 @@ import com.example.c001apk.compose.ui.component.cards.FeedReplyCard
 import com.example.c001apk.compose.ui.component.cards.FeedReplySortCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
+import com.example.c001apk.compose.ui.theme.IosGlassSurface
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.LocalHazeState
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
 import com.example.c001apk.compose.util.Utils.richToString
@@ -104,6 +114,11 @@ import com.example.c001apk.compose.util.getShareText
 import com.example.c001apk.compose.util.makeToast
 import com.example.c001apk.compose.util.noRippleClickable
 import com.example.c001apk.compose.util.shareText
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.launch
 
 /**
@@ -122,6 +137,7 @@ fun FeedScreen(
     onOpenLink: (String, String?) -> Unit,
     onCopyText: (String?) -> Unit,
     onReport: (String, ReportType) -> Unit,
+    onLogin: () -> Unit = {},
 ) {
 
     val viewModel =
@@ -130,6 +146,8 @@ fun FeedScreen(
         }
 
     val ios = LocalIosColors.current
+    val prefs = LocalUserPreferences.current
+    val isLogin = prefs.isLogin
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
     val state = rememberPullToRefreshState()
@@ -137,6 +155,7 @@ fun FeedScreen(
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    val detailHazeState = remember { HazeState() }
     val bottomSheetState = rememberModalBottomSheetState(true)
     var openBottomSheet by remember { mutableStateOf(false) }
     var viewReply by remember { mutableStateOf(false) }
@@ -210,11 +229,32 @@ fun FeedScreen(
         replyLauncher.launch(intent, options)
     }
 
+    val topBarHazeStyle = HazeStyle(
+        backgroundColor = ios.bgGrouped,
+        tint = HazeTint(
+            when {
+                ios.isPureBlack -> Color(0xB80A0A0C)
+                ios.isDark -> Color(0xA61C1C1E)
+                else -> Color(0x9EFAFAFC)
+            }
+        ),
+        blurRadius = 24.dp,
+        noiseFactor = 0.04f,
+        fallbackTint = HazeTint(ios.glassTintBar),
+    )
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = ios.bgGrouped,
         topBar = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .hazeChild(
+                        state = detailHazeState,
+                        style = topBarHazeStyle,
+                    )
+            ) {
                 TopAppBar(
                     windowInsets = WindowInsets.systemBars
                         .only(
@@ -222,8 +262,8 @@ fun FeedScreen(
                                     + if (isCompat) WindowInsetsSides.Horizontal else WindowInsetsSides.End
                         ),
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = ios.glassTintBar,
-                        scrolledContainerColor = ios.glassTintBar,
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
                     ),
                     navigationIcon = {
                         BackButton {
@@ -349,122 +389,142 @@ fun FeedScreen(
             }
         },
         bottomBar = {
-            if (viewModel.feedState is LoadingState.Success) {
-                val response = (viewModel.feedState as LoadingState.Success).response
+            val successState = viewModel.feedState as? LoadingState.Success
+            if (successState != null) {
+                val response = successState.response
                 val isLiked = response.userAction?.like == 1
                 val likeNum = response.likenum.orEmpty()
+                val replyNum = response.replynum.orEmpty()
                 val likeColor by animateColorAsState(
-                    targetValue = if (isLiked) ios.accentRed else ios.labelSecondary,
+                    targetValue = if (isLiked) MaterialTheme.colorScheme.primary else ios.labelPrimary,
                     label = "feed_bottom_like_color",
                 )
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ios.glassTintBar)
-                        .windowInsetsPadding(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom
-                                        + if (isCompat) WindowInsetsSides.Start else WindowInsetsSides.End
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    ios.bgGrouped.copy(alpha = if (ios.isDark) 0.78f else 0.86f),
+                                )
                             )
                         )
                 ) {
-                    IosHairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .clip(CircleShape)
-                                .background(ios.surfaceElevated)
-                                .border(0.5.dp, ios.cardBorder, CircleShape)
-                                .clickable {
-                                    if (isLogin) {
-                                        viewModel.replyId = viewModel.id
-                                        viewModel.replyUid = viewModel.feedUid
-                                        viewModel.replyName = viewModel.feedUsername
-                                        viewModel.replyType = "feed"
-                                        launchReply()
-                                    } else {
-                                        context.makeToast("请先登录")
-                                    }
-                                }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            Text(
-                                text = if (isLogin) "友善评论，说点什么…" else "登录后参与评论",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ios.labelSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-
+                    CompositionLocalProvider(LocalHazeState provides detailHazeState) {
                         Row(
                             modifier = Modifier
-                                .height(40.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    if (isLogin) {
-                                        viewModel.onLike(
-                                            response.id.orEmpty(),
-                                            response.userAction?.like ?: 0,
-                                            LikeType.FEED
-                                        )
-                                    } else {
-                                        context.makeToast("请先登录")
-                                    }
-                                }
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
-                                contentDescription = "点赞",
-                                tint = likeColor,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            if (likeNum.isNotEmpty()) {
-                                Text(
-                                    text = likeNum,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = likeColor,
-                                    maxLines = 1,
+                                .fillMaxWidth()
+                                .windowInsetsPadding(
+                                    WindowInsets.navigationBars.only(
+                                        WindowInsetsSides.Bottom
+                                                + if (isCompat) WindowInsetsSides.Start else WindowInsetsSides.End
+                                    )
                                 )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            IosGlassSurface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(54.dp),
+                                shape = CircleShape,
+                                containerColor = ios.glassTintSurface,
+                                shadowElevation = 12.dp,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable {
+                                            if (isLogin) {
+                                                viewModel.replyId = viewModel.id
+                                                viewModel.replyUid = viewModel.feedUid
+                                                viewModel.replyName = viewModel.feedUsername
+                                                viewModel.replyType = "feed"
+                                                launchReply()
+                                            } else {
+                                                onLogin()
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null,
+                                        tint = ios.labelSecondary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = if (isLogin) "写评论…" else "登录后评论",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        color = ios.labelSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
-                        }
 
-                        IconButton(
-                            onClick = { viewModel.onFav() },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (viewModel.isFav) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                contentDescription = if (viewModel.isFav) "取消收藏" else "收藏",
-                                tint = if (viewModel.isFav) ios.accentOrange else ios.labelSecondary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-
-                        IconButton(
-                            onClick = { context.shareText(getShareText(ShareType.FEED, id)) },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.IosShare,
-                                contentDescription = "分享动态",
-                                tint = ios.labelSecondary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                            IosGlassSurface(
+                                modifier = Modifier.height(54.dp),
+                                shape = CircleShape,
+                                containerColor = ios.glassTintSurface,
+                                shadowElevation = 12.dp,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    FeedBottomPillAction(
+                                        icon = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                                        label = likeNum.ifBlank { "赞" },
+                                        contentDescription = "点赞",
+                                        tint = likeColor,
+                                        onClick = {
+                                            if (isLogin) {
+                                                viewModel.onLike(
+                                                    response.id.orEmpty(),
+                                                    response.userAction?.like ?: 0,
+                                                    LikeType.FEED
+                                                )
+                                            } else {
+                                                onLogin()
+                                            }
+                                        },
+                                    )
+                                    FeedBottomPillAction(
+                                        icon = Icons.AutoMirrored.Outlined.Message,
+                                        label = replyNum.ifBlank { "评论" },
+                                        contentDescription = "评论",
+                                        tint = ios.labelPrimary,
+                                        onClick = {
+                                            scope.launch {
+                                                lazyListState.animateScrollToItem(viewModel.itemSize)
+                                            }
+                                        },
+                                    )
+                                    FeedBottomPillAction(
+                                        icon = if (viewModel.isFav) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                        label = if (viewModel.isFav) "已藏" else "收藏",
+                                        contentDescription = if (viewModel.isFav) "取消收藏" else "收藏",
+                                        tint = if (viewModel.isFav) ios.accentOrange else ios.labelPrimary,
+                                        onClick = { viewModel.onFav() },
+                                    )
+                                    FeedBottomPillAction(
+                                        icon = Icons.Rounded.IosShare,
+                                        label = "分享",
+                                        contentDescription = "分享动态",
+                                        tint = ios.labelPrimary,
+                                        onClick = { context.shareText(getShareText(ShareType.FEED, id)) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -472,12 +532,15 @@ fun FeedScreen(
         },
     ) { paddingValues ->
 
+        CompositionLocalProvider(LocalHazeState provides null) {
         PullToRefreshBox(
-            modifier = Modifier.padding(
-                top = paddingValues.calculateTopPadding(),
-                end = paddingValues.calculateRightPadding(layoutDirection),
-                start = if (isCompat) paddingValues.calculateLeftPadding(layoutDirection) else 0.dp
-            ),
+            modifier = Modifier
+                .fillMaxSize()
+                .haze(state = detailHazeState)
+                .padding(
+                    end = paddingValues.calculateRightPadding(layoutDirection),
+                    start = if (isCompat) paddingValues.calculateLeftPadding(layoutDirection) else 0.dp
+                ),
             state = state,
             isRefreshing = viewModel.isRefreshing,
             onRefresh = {
@@ -486,7 +549,9 @@ fun FeedScreen(
             },
             indicator = {
                 PullToRefreshDefaults.Indicator(
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = paddingValues.calculateTopPadding()),
                     isRefreshing = viewModel.isRefreshing,
                     state = state,
                     color = MaterialTheme.colorScheme.primary,
@@ -495,7 +560,10 @@ fun FeedScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = paddingValues.calculateBottomPadding()),
+                contentPadding = PaddingValues(
+                    top = paddingValues.calculateTopPadding(),
+                    bottom = paddingValues.calculateBottomPadding(),
+                ),
                 state = lazyListState
             ) {
                 when (viewModel.feedState) {
@@ -683,6 +751,7 @@ fun FeedScreen(
                             viewModel.replyType = "reply"
                             launchReply()
                         },
+                        compactLoading = true,
                     )
 
                     FooterCard(
@@ -695,17 +764,20 @@ fun FeedScreen(
 
             }
             if (shouldShowSortCard) {
-                FeedReplySortCard(
-                    replyCount = viewModel.replyCount,
-                    selected = selected,
-                    updateSortReply = { index ->
-                        setReplyType(index)
-                        viewModel.isViewReply = true
-                        viewModel.refresh()
-                    }
-                )
+                Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+                    FeedReplySortCard(
+                        replyCount = viewModel.replyCount,
+                        selected = selected,
+                        updateSortReply = { index ->
+                            setReplyType(index)
+                            viewModel.isViewReply = true
+                            viewModel.refresh()
+                        }
+                    )
+                }
             }
 
+        }
         }
 
     }
@@ -793,4 +865,41 @@ fun FeedScreen(
         context.makeToast(it)
     }
 
+}
+
+@Composable
+private fun FeedBottomPillAction(
+    icon: ImageVector,
+    label: String,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .height(44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(19.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.5.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
+            color = tint,
+            maxLines = 1,
+        )
+    }
 }

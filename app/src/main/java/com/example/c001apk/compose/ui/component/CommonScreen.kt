@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +52,7 @@ fun CommonScreen(
     onViewChat: ((String, String, String) -> Unit)? = null,
     onDeleteNotice: ((String) -> Unit)? = null,
     isScrollingUp: ((Boolean) -> Unit)? = null,
+    headerContent: (LazyListScope.() -> Unit)? = null,
 ) {
 
     val view = LocalView.current
@@ -107,6 +109,8 @@ fun CommonScreen(
             verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap),
             state = lazyListState
         ) {
+
+            headerContent?.invoke(this)
 
             ItemCard(
                 loadingState = viewModel.loadingState,

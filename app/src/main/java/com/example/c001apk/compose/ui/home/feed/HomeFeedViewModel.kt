@@ -54,6 +54,14 @@ class HomeFeedViewModel @AssistedInject constructor(
         else -> throw IllegalArgumentException("invalid type: ${type.name}")
     }
 
+    fun switchFollowType(url: String, title: String) {
+        if (type != TabType.FOLLOW) return
+        if (dataListUrl == url && dataListTitle == title) return
+        dataListUrl = url
+        dataListTitle = title
+        resetAndFetch()
+    }
+
     private fun setInstallTime() {
         viewModelScope.launch {
             userPreferencesRepository.setInstallTime(installTime)

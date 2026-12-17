@@ -13,6 +13,16 @@ import java.util.Random
 
 object TokenDeviceUtils {
 
+    fun withIdentifier(device: String, identifier: String): String? {
+        return runCatching {
+            val decoded = Base64.decode(device.reversed(), Base64.DEFAULT)
+                .toString(StandardCharsets.UTF_8)
+            val idx = decoded.indexOf(';')
+            if (idx < 0) return null
+            encode(identifier + decoded.substring(idx))
+        }.getOrNull()
+    }
+
     fun encode(deviceInfo: String): String {
         val charset: Charset = StandardCharsets.UTF_8
         val bytes = deviceInfo.toByteArray(charset)

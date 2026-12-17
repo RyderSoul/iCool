@@ -192,5 +192,6 @@ dependencies {
     implementation(libs.toolbar.compose)
     implementation(libs.oss.android.sdk)
     implementation(libs.material.kolor)
+    implementation(libs.haze)
 
 }

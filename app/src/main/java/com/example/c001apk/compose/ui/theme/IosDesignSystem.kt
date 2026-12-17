@@ -38,6 +38,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeChild
 
 @Immutable
 data class IosColors(
@@ -85,13 +89,13 @@ val LightIosColors = IosColors(
     cardBorder = Color(0x0F000000),
     artworkBorder = Color(0x14000000),
     artworkPlaceholder = Color(0xFFE5E5EA),
-    glassTintBar = Color(0xE0F9F9FB),
-    glassTintSurface = Color(0xD6FFFFFF),
-    glassBorderOuter = Color(0x16000000),
-    glassHighlightTop = Color(0x70FFFFFF),
-    glassHighlightBottom = Color(0x1AFFFFFF),
+    glassTintBar = Color(0xF2FAFAFC),
+    glassTintSurface = Color(0xDBFFFFFF),
+    glassBorderOuter = Color(0x14000000),
+    glassHighlightTop = Color(0xCCFFFFFF),
+    glassHighlightBottom = Color(0x38FFFFFF),
     accentBlue = Color(0xFF007AFF),
-    accentGreen = Color(0xFF10B96B),
+    accentGreen = Color(0xFF0F9D58),
     accentRed = Color(0xFFFF3B30),
     accentOrange = Color(0xFFFF9500),
     accentPurple = Color(0xFFAF52DE),
@@ -103,8 +107,8 @@ val LightIosColors = IosColors(
 val DarkIosColors = IosColors(
     isDark = true,
     isPureBlack = false,
-    bgCanvas = Color(0xFF000000),
-    bgGrouped = Color(0xFF000000),
+    bgCanvas = Color(0xFF121214),
+    bgGrouped = Color(0xFF0E0E10),
     surfaceCard = Color(0xFF1C1C1E),
     surfaceElevated = Color(0xFF2C2C2E),
     surfaceSecondaryFill = Color(0xFF3A3A3C),
@@ -115,9 +119,9 @@ val DarkIosColors = IosColors(
     cardBorder = Color(0x1CFFFFFF),
     artworkBorder = Color(0x1FFFFFFF),
     artworkPlaceholder = Color(0xFF2C2C2E),
-    glassTintBar = Color(0xD41C1C1E),
-    glassTintSurface = Color(0xCC242426),
-    glassBorderOuter = Color(0x26FFFFFF),
+    glassTintBar = Color(0xEB1C1C1E),
+    glassTintSurface = Color(0xEB242426),
+    glassBorderOuter = Color(0x24FFFFFF),
     glassHighlightTop = Color(0x3DFFFFFF),
     glassHighlightBottom = Color(0x12FFFFFF),
     accentBlue = Color(0xFF0A84FF),
@@ -145,9 +149,9 @@ val PureBlackIosColors = IosColors(
     cardBorder = Color(0x26FFFFFF),
     artworkBorder = Color(0x1FFFFFFF),
     artworkPlaceholder = Color(0xFF16161A),
-    glassTintBar = Color(0xE00A0A0C),
-    glassTintSurface = Color(0xD6121214),
-    glassBorderOuter = Color(0x22FFFFFF),
+    glassTintBar = Color(0xF00C0C0E),
+    glassTintSurface = Color(0xEE141416),
+    glassBorderOuter = Color(0x24FFFFFF),
     glassHighlightTop = Color(0x2EFFFFFF),
     glassHighlightBottom = Color(0x0EFFFFFF),
     accentBlue = Color(0xFF0A84FF),
@@ -163,6 +167,8 @@ val PureBlackIosColors = IosColors(
 val LocalIosColors = staticCompositionLocalOf { LightIosColors }
 
 val LocalBottomBarHeight = compositionLocalOf { 0.dp }
+
+val LocalHazeState = compositionLocalOf<HazeState?> { null }
 
 object IosRadii {
     val Badge = 6.dp
@@ -221,27 +227,70 @@ fun IosGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
     containerColor: Color = LocalIosColors.current.glassTintBar,
-    shadowElevation: Dp = 12.dp,
+    shadowElevation: Dp = 14.dp,
+    blurRadius: Dp = 26.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val ios = LocalIosColors.current
-    val highlightBrush = Brush.verticalGradient(
-        colors = listOf(ios.glassHighlightTop, ios.glassHighlightBottom)
+    val hazeState = LocalHazeState.current
+    val specularRimBrush = Brush.linearGradient(
+        colors = listOf(
+            if (ios.isDark) Color(0x4DFFFFFF) else Color(0xF2FFFFFF),
+            if (ios.isDark) Color(0x0DFFFFFF) else Color(0x26FFFFFF),
+            if (ios.isDark) Color(0x24FFFFFF) else Color(0x88FFFFFF),
+        )
     )
+    val surfaceSheenBrush = Brush.linearGradient(
+        colors = if (ios.isDark) {
+            listOf(Color(0x16FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF))
+        } else {
+            listOf(Color(0x30FFFFFF), Color(0x06FFFFFF), Color(0x16FFFFFF))
+        }
+    )
+    val hazeStyle = HazeStyle(
+        backgroundColor = ios.bgGrouped,
+        tint = HazeTint(
+            when {
+                ios.isPureBlack -> Color(0xA60A0A0C)
+                ios.isDark -> Color(0x8C1C1C1E)
+                else -> Color(0x7DFFFFFF)
+            }
+        ),
+        blurRadius = blurRadius,
+        noiseFactor = 0.05f,
+        fallbackTint = HazeTint(containerColor),
+    )
+    val effectiveShadow = if (ios.isPureBlack) 0.dp else shadowElevation
+
     CompositionLocalProvider(LocalContentColor provides ios.labelPrimary) {
         Box(
             modifier = modifier
-                .shadow(
-                    elevation = shadowElevation,
-                    shape = shape,
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.16f),
-                    spotColor = Color.Black.copy(alpha = 0.22f),
+                .then(
+                    if (effectiveShadow > 0.dp) {
+                        Modifier.shadow(
+                            elevation = effectiveShadow,
+                            shape = shape,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = if (ios.isDark) 0.36f else 0.11f),
+                            spotColor = Color.Black.copy(alpha = if (ios.isDark) 0.44f else 0.16f),
+                        )
+                    } else {
+                        Modifier
+                    }
                 )
                 .clip(shape)
-                .background(containerColor, shape)
-                .border(width = 0.75.dp, brush = highlightBrush, shape = shape)
-                .border(width = 0.5.dp, color = ios.glassBorderOuter, shape = shape),
+                .then(
+                    if (hazeState != null) {
+                        Modifier.hazeChild(
+                            state = hazeState,
+                            style = hazeStyle,
+                        )
+                    } else {
+                        Modifier.background(containerColor, shape)
+                    }
+                )
+                .background(surfaceSheenBrush, shape)
+                .border(width = 1.dp, brush = specularRimBrush, shape = shape),
             content = content,
         )
     }

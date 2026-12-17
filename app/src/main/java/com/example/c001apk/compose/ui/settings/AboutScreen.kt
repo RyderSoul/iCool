@@ -29,13 +29,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.res.ResourcesCompat
 import com.example.c001apk.compose.BuildConfig
 import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.URL_SOURCE_CODE
@@ -47,7 +49,6 @@ import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.IosSquircleIcon
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.openInBrowser
-import com.google.accompanist.drawablepainter.rememberDrawablePainter
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/2
@@ -104,23 +105,25 @@ fun AboutScreen(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val drawable = ResourcesCompat.getDrawable(
-                context.resources,
-                R.mipmap.ic_launcher,
-                context.theme,
-            )
+            val iconShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
-                    .size(84.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(ios.surfaceCard)
-                    .border(0.5.dp, ios.cardBorder, RoundedCornerShape(22.dp)),
+                    .size(88.dp)
+                    .shadow(
+                        elevation = if (ios.isDark) 12.dp else 10.dp,
+                        shape = iconShape,
+                        ambientColor = ios.accentGreen.copy(alpha = 0.28f),
+                        spotColor = ios.accentGreen.copy(alpha = 0.34f),
+                    )
+                    .clip(iconShape)
+                    .border(0.5.dp, ios.artworkBorder, iconShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painter = rememberDrawablePainter(drawable),
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
+                    painter = painterResource(id = R.drawable.ic_about_icon),
+                    contentDescription = stringResource(id = R.string.app_name),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
 

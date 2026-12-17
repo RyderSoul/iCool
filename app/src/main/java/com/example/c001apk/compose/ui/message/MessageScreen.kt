@@ -57,6 +57,7 @@ import com.example.c001apk.compose.util.makeToast
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageScreen(
+    isActive: Boolean = true,
     onLogin: () -> Unit,
     onViewUser: (String) -> Unit,
     onViewFeed: (String, Boolean) -> Unit,
@@ -80,8 +81,8 @@ fun MessageScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     val state = rememberPullToRefreshState()
 
-    LaunchedEffect(prefs.isLogin) {
-        if (prefs.isLogin && viewModel.fffList.isEmpty()) {
+    LaunchedEffect(isActive, prefs.isLogin) {
+        if (isActive && prefs.isLogin && viewModel.fffList.isEmpty()) {
             viewModel.refresh()
         }
     }
@@ -190,30 +191,33 @@ fun MessageScreen(
                     }
                 }
 
-                ItemCard(
-                    loadingState = viewModel.loadingState,
-                    loadMore = viewModel::loadMore,
-                    isEnd = viewModel.isEnd,
-                    onViewUser = onViewUser,
-                    onViewFeed = onViewFeed,
-                    onOpenLink = onOpenLink,
-                    onCopyText = onCopyText,
-                    onReport = onReport,
-                    onBlockUser = { uid, _ ->
-                        viewModel.onBlockUser(uid)
-                    },
-                    onDeleteNotice = { id ->
-                        viewModel.deleteId = id
-                        showDeleteDialog = true
-                    }
-                )
+                if (prefs.isLogin) {
+                    ItemCard(
+                        loadingState = viewModel.loadingState,
+                        loadMore = viewModel::loadMore,
+                        isEnd = viewModel.isEnd,
+                        onViewUser = onViewUser,
+                        onViewFeed = onViewFeed,
+                        onOpenLink = onOpenLink,
+                        onCopyText = onCopyText,
+                        onReport = onReport,
+                        onBlockUser = { uid, _ ->
+                            viewModel.onBlockUser(uid)
+                        },
+                        onDeleteNotice = { id ->
+                            viewModel.deleteId = id
+                            showDeleteDialog = true
+                        },
+                        compactLoading = true,
+                    )
 
-                FooterCard(
-                    modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
-                    footerState = viewModel.footerState,
-                    loadMore = viewModel::loadMore,
-                    isFeed = false
-                )
+                    FooterCard(
+                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                        footerState = viewModel.footerState,
+                        loadMore = viewModel::loadMore,
+                        isFeed = false
+                    )
+                }
 
             }
         }

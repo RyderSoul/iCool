@@ -236,6 +236,9 @@ fun MainNavigation(
                     onOpenLink = ::onOpenLink,
                     onCopyText = navController::navigateToCopyText,
                     onReport = ::onReport,
+                    onLogin = {
+                        navController.navigate(Router.LOGIN.name)
+                    },
                 )
             }
 
@@ -739,6 +742,9 @@ fun MainNavigation(
                     onOpenLink = ::onOpenLink,
                     onCopyText = navController::navigateToCopyText,
                     onReport = ::onReport,
+                    onLogin = {
+                        navController.navigate(Router.LOGIN.name)
+                    },
                 )
             }
         }

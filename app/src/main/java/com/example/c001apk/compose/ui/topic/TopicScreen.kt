@@ -66,6 +66,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
@@ -73,7 +74,6 @@ import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.makeToast
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
@@ -107,6 +107,8 @@ fun TopicScreen(
     onReport: (String, ReportType) -> Unit,
 ) {
     val ios = LocalIosColors.current
+    val prefs = LocalUserPreferences.current
+    val isLogin = prefs.isLogin
     val viewModel =
         hiltViewModel<TopicViewModel, TopicViewModel.ViewModelFactory>(key = id) { factory ->
             factory.create(
@@ -157,7 +159,40 @@ fun TopicScreen(
                     },
                     actions = {
                         if (viewModel.topicState is LoadingState.Success) {
-                            Row(Modifier.wrapContentSize(Alignment.TopEnd)) {
+                            Row(
+                                modifier = Modifier.wrapContentSize(Alignment.TopEnd),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (isLogin) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(end = 2.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (viewModel.isFollowed) ios.surfaceSecondaryFill
+                                                else MaterialTheme.colorScheme.primary
+                                            )
+                                            .clickable {
+                                                if (viewModel.entityType == "topic") {
+                                                    viewModel.onGetFollow()
+                                                } else {
+                                                    viewModel.onPostFollow()
+                                                }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = if (viewModel.isFollowed) "已关注" else "+ 关注",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
+                                            color = if (viewModel.isFollowed) ios.labelSecondary
+                                            else MaterialTheme.colorScheme.onPrimary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
                                 IconButton(
                                     onClick = {
                                         onSearch(

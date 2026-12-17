@@ -6,7 +6,7 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 data class FeedContentResponse(
     val status: Int?,
-    val error: Int?,
+    val error: String?,
     val message: String?,
     val messageStatus: String?,
     val data: HomeFeedResponse.Data?,

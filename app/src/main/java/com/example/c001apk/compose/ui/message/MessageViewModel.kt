@@ -26,6 +26,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/11
@@ -142,18 +143,21 @@ class MessageViewModel @AssistedInject constructor(
             networkRepo.postDelete("/v6/notification/delete", deleteId)
                 .collect { result ->
                     val data = result.getOrNull()
-                    if (data != null) {
-                        if (!data.message.isNullOrEmpty()) {
-                            toastText = data.message
-                        } else if (data.data?.count?.contains("成功") == true) {
-                            var response = (loadingState as LoadingState.Success).response
-                            response = response.filterNot { it.id == deleteId }
-                            loadingState = LoadingState.Success(response)
-                            toastText = data.data.count
+                    withContext(Dispatchers.Main) {
+                        if (data != null) {
+                            if (!data.message.isNullOrEmpty()) {
+                                toastText = data.message
+                            } else if (data.data?.count?.contains("成功") == true) {
+                                val current = (loadingState as? LoadingState.Success)?.response
+                                if (current != null) {
+                                    loadingState = LoadingState.Success(current.filterNot { it.id == deleteId })
+                                }
+                                toastText = data.data.count
+                            }
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }

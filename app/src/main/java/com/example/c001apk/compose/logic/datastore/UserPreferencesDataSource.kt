@@ -177,4 +177,50 @@ class UserPreferencesDataSource @Inject constructor(
         userPreferences.updateData { it.copy(paletteStyle = value) }
     }
 
+    suspend fun updateDeviceParams(
+        versionName: String,
+        versionCode: String,
+        apiVersion: String,
+        manufacturer: String,
+        brand: String,
+        model: String,
+        buildNumber: String,
+        sdkInt: String,
+        androidVersion: String,
+        userAgent: String,
+        xAppDevice: String,
+    ) = withContext(Dispatchers.IO) {
+        userPreferences.updateData {
+            it.copy(
+                versionName = versionName,
+                versionCode = versionCode,
+                apiVersion = apiVersion,
+                manufacturer = manufacturer,
+                brand = brand,
+                model = model,
+                buildNumber = buildNumber,
+                sdkInt = sdkInt,
+                androidVersion = androidVersion,
+                userAgent = userAgent,
+                xAppDevice = xAppDevice,
+            )
+        }
+    }
+
+    suspend fun updateAppVersion(
+        versionName: String,
+        versionCode: String,
+        apiVersion: String,
+        userAgent: String,
+    ) = withContext(Dispatchers.IO) {
+        userPreferences.updateData {
+            it.copy(
+                versionName = versionName,
+                versionCode = versionCode,
+                apiVersion = apiVersion,
+                userAgent = userAgent,
+            )
+        }
+    }
+
 }
