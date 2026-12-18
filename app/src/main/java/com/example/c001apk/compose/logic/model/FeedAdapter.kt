@@ -19,18 +19,30 @@ object FeedAdapterFactory : TypeAdapterFactory {
 class FeedAdapter(private val gson: Gson) : TypeAdapter<Feed?>() {
     @Throws(IOException::class)
     override fun write(jsonWriter: JsonWriter, feed: Feed?) {
-        throw RuntimeException("Not implemented")
+        if (feed == null) {
+            jsonWriter.nullValue()
+        } else {
+            gson.toJson(feed, Feed::class.java, jsonWriter)
+        }
     }
 
     @Throws(IOException::class)
     override fun read(jsonReader: JsonReader): Feed? {
         return when (jsonReader.peek()) {
-            JsonToken.NUMBER -> Feed(id = jsonReader.nextInt().toString())
+            JsonToken.NULL -> {
+                jsonReader.nextNull()
+                null
+            }
+
+            JsonToken.NUMBER, JsonToken.STRING -> Feed(id = jsonReader.nextString())
 
             JsonToken.BEGIN_OBJECT ->
                 gson.fromJson(jsonReader, Feed::class.java)
 
-            else -> throw RuntimeException("Expected object or int, not " + jsonReader.peek())
+            else -> {
+                jsonReader.skipValue()
+                null
+            }
         }
     }
 }

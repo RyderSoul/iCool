@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import com.example.c001apk.compose.util.makeToast
  */
 @Composable
 fun FFFContentScreen(
+    isActive: Boolean = true,
     uid: String?,
     id: String?,
     type: String,
@@ -70,6 +72,7 @@ fun FFFContentScreen(
 
     CommonScreen(
         viewModel = viewModel,
+        isActive = isActive,
         refreshState = refreshState,
         resetRefreshState = resetRefreshState,
         paddingValues = paddingValues,
@@ -90,9 +93,11 @@ fun FFFContentScreen(
 
     val ios = LocalIosColors.current
     val context = LocalContext.current
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 
     when {

@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -12,6 +14,34 @@ import java.security.MessageDigest
  * Created by bggRGjQaUbCoE on 2024/6/7
  */
 object OSSUtil {
+
+    data class PreparedImageUpload(
+        val uri: Uri,
+        val width: Int,
+        val height: Int,
+        val mimeType: String,
+        val md5: ByteArray,
+    )
+
+    suspend fun prepareImagesForUpload(
+        contentResolver: ContentResolver,
+        uris: List<Uri>,
+    ): List<PreparedImageUpload> = withContext(Dispatchers.IO) {
+        uris.mapNotNull { uri ->
+            val (dimensions, md5) = getImageDimensionsAndMD5(contentResolver, uri)
+            if (dimensions != null && md5 != null && dimensions.first > 0 && dimensions.second > 0) {
+                PreparedImageUpload(
+                    uri = uri,
+                    width = dimensions.first,
+                    height = dimensions.second,
+                    mimeType = dimensions.third.ifBlank { "image/jpeg" },
+                    md5 = md5,
+                )
+            } else {
+                null
+            }
+        }
+    }
 
     fun getImageDimensionsAndMD5(
         contentResolver: ContentResolver,
@@ -30,12 +60,12 @@ object OSSUtil {
                 var height = options.outHeight
                 with(getRotation(contentResolver, uri)) {
                     if (this == 90 || this == 270) {
-                        width = height.apply {
-                            height = width
-                        }
+                        val tmp = width
+                        width = height
+                        height = tmp
                     }
                 }
-                Triple(width, height, options.outMimeType)
+                Triple(width, height, options.outMimeType ?: "image/jpeg")
             }
             md5Hash = contentResolver.openInputStream(uri)?.use { inputStream ->
                 calculateMD5(inputStream)
@@ -52,11 +82,12 @@ object OSSUtil {
     ): Int {
         var rotation = 0
         try {
-            val exif = contentResolver.openInputStream(uri)?.let { ExifInterface(it) }
-            val orientation = exif?.getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            )
+            val orientation = contentResolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            }
             rotation = when (orientation) {
                 ExifInterface.ORIENTATION_ROTATE_90 -> 90
                 ExifInterface.ORIENTATION_ROTATE_180 -> 180

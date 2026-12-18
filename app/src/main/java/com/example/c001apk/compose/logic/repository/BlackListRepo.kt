@@ -85,6 +85,14 @@ class BlackListRepo @Inject constructor(
         topicBlackListDao.delete(topic)
     }
 
+    suspend fun getBlockedUidSet(): Set<String> = withContext(Dispatchers.IO) {
+        userBlackListDao.loadAllList().mapTo(HashSet()) { it.data }
+    }
+
+    suspend fun getBlockedTopicList(): List<String> = withContext(Dispatchers.IO) {
+        topicBlackListDao.loadAllList().mapNotNull { it.data.takeIf(String::isNotBlank) }
+    }
+
     suspend fun deleteAllTopic() {
         topicBlackListDao.deleteAll()
     }

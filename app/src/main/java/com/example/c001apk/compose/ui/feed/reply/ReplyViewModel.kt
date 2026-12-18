@@ -12,16 +12,27 @@ import com.example.c001apk.compose.logic.repository.NetworkRepo
 import com.example.c001apk.compose.logic.repository.RecentEmojiRepo
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ReplyViewModel @Inject constructor(
+open class ReplyViewModel @Inject constructor(
     private val recentEmojiRepo: RecentEmojiRepo,
     private val networkRepo: NetworkRepo
 ) : ViewModel() {
+
+    internal open val ioDispatcher: CoroutineDispatcher
+        get() = Dispatchers.IO
+
+    internal open val vmScope: CoroutineScope
+        get() = viewModelScope
 
     val recentList = recentEmojiRepo.loadAllListFlow()
 
@@ -33,38 +44,55 @@ class ReplyViewModel @Inject constructor(
     var toastText = MutableStateFlow<String?>(null)
         private set
 
+    private val _isSubmitting = MutableStateFlow(false)
+    val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
+    private var submitJob: Job? = null
+
+    internal suspend fun awaitSubmitIdle() {
+        submitJob?.join()
+    }
+
     fun resetToast() {
         toastText.value = null
     }
 
     var replyAndFeedData = HashMap<String, String>()
     fun onPostReply() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.postReply(replyAndFeedData, rid.toString(), type.toString())
-                .collect { result ->
-                    val response = result.getOrNull()
-                    if (response != null) {
-                        if (response.data != null) {
-                            responseData = response.data
-                            postFinished.value = true
-                        } else {
-                            toastText.value = response.message
-                            if (response.messageStatus == "err_request_captcha") {
-                                onGetValidateCaptcha()
+        if (!_isSubmitting.compareAndSet(false, true)) return
+        val payload = HashMap(replyAndFeedData)
+        val reqRid = rid.toString()
+        val reqType = type.toString()
+        submitJob = vmScope.launch(ioDispatcher) {
+            try {
+                networkRepo.postReply(payload, reqRid, reqType)
+                    .collect { result ->
+                        val response = result.getOrNull()
+                        if (response != null) {
+                            if (response.data != null) {
+                                responseData = response.data
+                                postFinished.value = true
+                            } else {
+                                toastText.value = response.message
+                                if (response.messageStatus == "err_request_captcha") {
+                                    onGetValidateCaptcha()
+                                }
                             }
+                        } else {
+                            toastText.value = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText.value = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
-                }
+            } finally {
+                _isSubmitting.value = false
+            }
         }
     }
 
-    lateinit var requestValidateData: HashMap<String, String?>
+    var requestValidateData: HashMap<String, String?> = HashMap()
     fun onPostRequestValidate() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.postRequestValidate(requestValidateData)
+        val payload = HashMap(requestValidateData)
+        vmScope.launch(ioDispatcher) {
+            networkRepo.postRequestValidate(payload)
                 .collect { result ->
                     val response = result.getOrNull()
                     if (response != null) {
@@ -99,13 +127,14 @@ class ReplyViewModel @Inject constructor(
     }
 
     private fun onGetValidateCaptcha() {
-        viewModelScope.launch(Dispatchers.IO) {
+        vmScope.launch(ioDispatcher) {
             networkRepo.getValidateCaptcha("/v6/account/captchaImage?${System.currentTimeMillis() / 1000}&w=270=&h=113")
                 .collect { result ->
                     val response = result.getOrNull()
                     if (response != null) {
-                        val responseBody = response.body()
-                        val bitmap = BitmapFactory.decodeStream(responseBody?.byteStream())
+                        val bitmap = response.body()?.use { body ->
+                            BitmapFactory.decodeStream(body.byteStream())
+                        }
                         captchaImg.value = bitmap
                     } else {
                         toastText.value = result.exceptionOrNull()?.message ?: "response is null"
@@ -117,24 +146,30 @@ class ReplyViewModel @Inject constructor(
 
     var postFinished = MutableStateFlow(false)
     fun onPostCreateFeed() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.postCreateFeed(replyAndFeedData)
-                .collect { result ->
-                    val response = result.getOrNull()
-                    if (response != null) {
-                        if (response.data?.id != null) {
-                            postFinished.value = true
-                        } else {
-                            toastText.value = response.message
-                            if (response.messageStatus == "err_request_captcha") {
-                                onGetValidateCaptcha()
+        if (!_isSubmitting.compareAndSet(false, true)) return
+        val payload = HashMap(replyAndFeedData)
+        submitJob = vmScope.launch(ioDispatcher) {
+            try {
+                networkRepo.postCreateFeed(payload)
+                    .collect { result ->
+                        val response = result.getOrNull()
+                        if (response != null) {
+                            if (response.data?.id != null) {
+                                postFinished.value = true
+                            } else {
+                                toastText.value = response.message
+                                if (response.messageStatus == "err_request_captcha") {
+                                    onGetValidateCaptcha()
+                                }
                             }
+                        } else {
+                            toastText.value = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText.value = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
-                }
+            } finally {
+                _isSubmitting.value = false
+            }
         }
     }
 
@@ -173,7 +208,7 @@ class ReplyViewModel @Inject constructor(
             "uploadBucket" to "image",
             "uploadDir" to "feed",
             "is_anonymous" to "0",
-            "uploadFileList" to Gson().toJson(imageList),
+            "uploadFileList" to SHARED_GSON.toJson(imageList),
             "toUid" to ""
         )
         viewModelScope.launch(Dispatchers.IO) {
@@ -192,6 +227,10 @@ class ReplyViewModel @Inject constructor(
                     }
                 }
         }
+    }
+
+    companion object {
+        private val SHARED_GSON = Gson()
     }
 
 }

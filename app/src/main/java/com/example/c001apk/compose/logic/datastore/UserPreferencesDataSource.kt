@@ -177,6 +177,130 @@ class UserPreferencesDataSource @Inject constructor(
         userPreferences.updateData { it.copy(paletteStyle = value) }
     }
 
+    suspend fun setGlassEffectMode(value: Int) = withContext(Dispatchers.IO) {
+        userPreferences.updateData { it.copy(glassEffectMode = value) }
+    }
+
+    suspend fun updateLoginSession(
+        uid: String,
+        username: String,
+        token: String,
+        userAvatar: String? = null,
+    ) = withContext(Dispatchers.IO) {
+        userPreferences.updateData {
+            it.copy(
+                uid = uid,
+                username = username,
+                token = token,
+                userAvatar = userAvatar ?: it.userAvatar,
+                isLogin = true,
+            )
+        }
+    }
+
+    suspend fun updateLoginSessionIfMatches(
+        expectedUid: String,
+        expectedToken: String,
+        uid: String,
+        username: String,
+        token: String,
+        userAvatar: String? = null,
+        epochCheck: () -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
+        var applied = false
+        userPreferences.updateData { current ->
+            if (!epochCheck() || !current.isLogin || current.uid != expectedUid || current.token != expectedToken) {
+                current
+            } else {
+                applied = true
+                current.copy(
+                    uid = uid,
+                    username = username,
+                    token = token,
+                    userAvatar = userAvatar ?: current.userAvatar,
+                    isLogin = true,
+                )
+            }
+        }
+        applied
+    }
+
+    suspend fun clearLoginSessionIfMatches(
+        expectedUid: String,
+        expectedToken: String,
+        epochCheck: () -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
+        var cleared = false
+        userPreferences.updateData { current ->
+            if (!epochCheck() || !current.isLogin || current.uid != expectedUid || current.token != expectedToken) {
+                current
+            } else {
+                cleared = true
+                current.copy(
+                    uid = "",
+                    userAvatar = "",
+                    username = "",
+                    token = "",
+                    level = "",
+                    experience = "",
+                    nextLevelExperience = "",
+                    isLogin = false,
+                )
+            }
+        }
+        cleared
+    }
+
+    suspend fun clearLoginSession() = withContext(Dispatchers.IO) {
+        userPreferences.updateData {
+            it.copy(
+                uid = "",
+                userAvatar = "",
+                username = "",
+                token = "",
+                level = "",
+                experience = "",
+                nextLevelExperience = "",
+                isLogin = false,
+            )
+        }
+    }
+
+    suspend fun updateProfileInfo(
+        userAvatar: String,
+        username: String,
+        level: String,
+        experience: String,
+        nextLevelExperience: String,
+    ) = withContext(Dispatchers.IO) {
+        userPreferences.updateData {
+            it.copy(
+                userAvatar = userAvatar,
+                username = username,
+                level = level,
+                experience = experience,
+                nextLevelExperience = nextLevelExperience,
+            )
+        }
+    }
+
+    suspend fun updateSZLMIdAndDevice(
+        szlmId: String,
+        xAppDevice: String?,
+    ) = withContext(Dispatchers.IO) {
+        userPreferences.updateData {
+            it.copy(
+                szlmId = szlmId,
+                xAppDevice = xAppDevice ?: it.xAppDevice,
+            )
+        }
+    }
+
+    suspend fun updateCustom(transform: (UserPreferencesCompat) -> UserPreferencesCompat) =
+        withContext(Dispatchers.IO) {
+            userPreferences.updateData(transform)
+        }
+
     suspend fun updateDeviceParams(
         versionName: String,
         versionCode: String,

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.c001apk.compose.logic.model.StringEntity
 import com.example.c001apk.compose.logic.repository.BlackListRepo
+import com.google.gson.Gson
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -14,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/16
@@ -59,17 +61,19 @@ class BlackListViewModel @AssistedInject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             when (type) {
                 BlackListType.USER -> {
-                    if (blackListRepo.checkUid(data))
-                        toast()
-                    else
+                    if (blackListRepo.checkUid(data)) {
+                        withContext(Dispatchers.Main) { toast() }
+                    } else {
                         blackListRepo.insertUid(data)
+                    }
                 }
 
                 BlackListType.TOPIC -> {
-                    if (blackListRepo.checkTopic(data))
-                        toast()
-                    else
+                    if (blackListRepo.checkTopic(data)) {
+                        withContext(Dispatchers.Main) { toast() }
+                    } else {
                         blackListRepo.insertTopic(data)
+                    }
                 }
             }
         }
@@ -88,6 +92,25 @@ class BlackListViewModel @AssistedInject constructor(
             when (type) {
                 BlackListType.USER -> blackListRepo.insertUidList(list)
                 BlackListType.TOPIC -> blackListRepo.insertTopicList(list)
+            }
+        }
+    }
+
+    fun parseImportJson(rawJson: String): Result<List<String>> = parseImportJsonStatic(rawJson)
+
+    companion object {
+        private val SHARED_GSON = Gson()
+
+        fun parseImportJsonStatic(rawJson: String): Result<List<String>> {
+            return runCatching {
+                val parsed = SHARED_GSON.fromJson(rawJson, Array<String?>::class.java)
+                    ?: throw IllegalArgumentException("备份文件内容为空或格式无效")
+                parsed.asSequence()
+                    .filterNotNull()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .toList()
             }
         }
     }

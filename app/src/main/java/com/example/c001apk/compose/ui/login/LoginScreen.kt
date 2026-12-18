@@ -9,18 +9,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -39,6 +43,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,16 +111,24 @@ fun LoginScreen(
     )
 
     fun onLogin() {
-        if (account.isNotEmpty() && password.isNotEmpty()) {
-            context.makeToast("正在登录...")
-            viewModel.loginData["submit"] = "1"
-            viewModel.loginData["randomNumber"] = createRandomNumber()
-            viewModel.loginData["requestHash"] = viewModel.requestHash
-            viewModel.loginData["login"] = account
-            viewModel.loginData["password"] = password
-            viewModel.loginData["captcha"] = captcha
-            viewModel.loginData["code"] = EMPTY_STRING
-            viewModel.onLogin()
+        if (viewModel.isSubmitting) return
+        if (viewModel.requestHash.isBlank()) {
+            context.makeToast("登录参数初始化中，请稍后重试")
+            return
+        }
+        val trimmedAccount = account.trim()
+        if (trimmedAccount.isNotEmpty() && password.isNotEmpty()) {
+            context.makeToast("正在登录…")
+            val snapshot = mapOf(
+                "submit" to "1",
+                "randomNumber" to createRandomNumber(),
+                "requestHash" to viewModel.requestHash,
+                "login" to trimmedAccount,
+                "password" to password,
+                "captcha" to captcha.trim(),
+                "code" to EMPTY_STRING,
+            )
+            viewModel.onLogin(snapshot)
         } else {
             context.makeToast("用户名或密码为空")
         }
@@ -132,7 +145,7 @@ fun LoginScreen(
             ) {
                 TopAppBar(
                     windowInsets = WindowInsets.systemBars
-                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     navigationIcon = {
                         BackButton { onBackClick() }
                     },
@@ -167,6 +180,8 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(
                     top = paddingValues.calculateTopPadding(),
                     start = paddingValues.calculateLeftPadding(layoutDirection),
@@ -175,9 +190,24 @@ fun LoginScreen(
                 )
                 .padding(horizontal = IosSpacing.ScreenHorizontal, vertical = 20.dp),
         ) {
+            Text(
+                text = "欢迎回到 iCool",
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = ios.labelPrimary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "登录酷安账号以发表动态、查看评论并同步收藏",
+                style = MaterialTheme.typography.bodySmall,
+                color = ios.labelSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+
             IosGroupedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(IosRadii.GroupedCard),
+                shape = RoundedCornerShape(IosRadii.Card),
             ) {
                 Column(
                     modifier = Modifier
@@ -232,7 +262,10 @@ fun LoginScreen(
                             IconButton(onClick = { passwordHidden = !passwordHidden }) {
                                 val visibilityIcon =
                                     if (passwordHidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
-                                Icon(imageVector = visibilityIcon, contentDescription = null)
+                                Icon(
+                                    imageVector = visibilityIcon,
+                                    contentDescription = if (passwordHidden) "显示密码" else "隐藏密码",
+                                )
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -287,7 +320,7 @@ fun LoginScreen(
                     }
 
                     Button(
-                        enabled = viewModel.requestHash.isNotEmpty(),
+                        enabled = viewModel.requestHash.isNotEmpty() && !viewModel.isSubmitting,
                         onClick = { onLogin() },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
@@ -300,7 +333,7 @@ fun LoginScreen(
                             .height(48.dp),
                     ) {
                         Text(
-                            text = "登录",
+                            text = if (viewModel.isSubmitting) "登录中…" else "登录",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
@@ -309,13 +342,17 @@ fun LoginScreen(
         }
     }
 
-    if (prefs.isLogin) {
-        onBackClick()
+    LaunchedEffect(prefs.isLogin) {
+        if (prefs.isLogin) {
+            onBackClick()
+        }
     }
 
-    viewModel.toastText?.let {
-        context.makeToast(it)
-        viewModel.reset()
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            context.makeToast(it)
+            viewModel.reset()
+        }
     }
 
 }

@@ -15,8 +15,8 @@ import java.util.regex.Pattern
 
 class EmojiTextWatcher(
     private val context: Context,
-    private val size: Float,
-    private val primary: Int,
+    private var size: Float,
+    private var primary: Int,
     private val onAfterTextChanged: (() -> Unit)? = null,
 ) : TextWatcher {
 
@@ -24,6 +24,67 @@ class EmojiTextWatcher(
         private val AT_PATTERN = Pattern.compile("@[\\w\\-._]+")
         private val TAG_PATTERN = Pattern.compile("#[^# @]+#")
         private val EMOJI_PATTERN = Pattern.compile("\\[[^\\]]+\\]")
+        private val BADGE_TOKENS = setOf("[楼主]", "[层主]", "[置顶]")
+
+        internal fun computeEmojiBounds(token: String, sizePx: Float): Pair<Int, Int> {
+            val safeSize = sizePx.coerceAtLeast(1f)
+            return if (token in BADGE_TOKENS) {
+                (safeSize * 2.0).toInt() to safeSize.toInt()
+            } else {
+                val dim = (safeSize * 1.4).toInt()
+                dim to dim
+            }
+        }
+
+        internal fun findEmojiMatches(text: CharSequence, start: Int, end: Int): List<Triple<Int, Int, String>> {
+            val results = mutableListOf<Triple<Int, Int, String>>()
+            val matcher = EMOJI_PATTERN.matcher(text).region(start, end)
+            while (matcher.find()) {
+                val group = matcher.group()
+                if (EmojiUtils.emojiMap.containsKey(group)) {
+                    results.add(Triple(matcher.start(), matcher.end(), group))
+                }
+            }
+            return results
+        }
+
+        internal fun findAccentMatches(text: CharSequence, start: Int, end: Int): List<Pair<Int, Int>> {
+            val results = mutableListOf<Pair<Int, Int>>()
+            for (pattern in listOf(AT_PATTERN, TAG_PATTERN)) {
+                val matcher = pattern.matcher(text).region(start, end)
+                while (matcher.find()) {
+                    results.add(matcher.start() to matcher.end())
+                }
+            }
+            return results
+        }
+    }
+
+    internal val currentAccentColor: Int
+        get() = primary
+
+    internal val currentEmojiSizePx: Float
+        get() = size
+
+    fun updateAccentColor(color: Int, editable: Editable? = null) {
+        if (primary == color) return
+        primary = color
+        if (editable != null && editable.isNotEmpty()) {
+            editable.getSpans(0, editable.length, ForegroundColorSpan::class.java)
+                .forEach { editable.removeSpan(it) }
+            tintPatternColor(editable, AT_PATTERN, 0, editable.length)
+            tintPatternColor(editable, TAG_PATTERN, 0, editable.length)
+        }
+    }
+
+    fun updateEmojiSize(sizePx: Float, editable: Editable? = null) {
+        if (sizePx <= 0f || size == sizePx) return
+        size = sizePx
+        if (editable != null && editable.isNotEmpty()) {
+            editable.getSpans(0, editable.length, CenteredImageSpan::class.java)
+                .forEach { editable.removeSpan(it) }
+            setEmoticonSpan(editable, EMOJI_PATTERN, 0, editable.length)
+        }
     }
 
     override fun afterTextChanged(editable: Editable) {
@@ -61,12 +122,10 @@ class EmojiTextWatcher(
         val matcher = pattern.matcher(spannable).region(start, total)
         while (matcher.find()) {
             val group = matcher.group()
-            EmojiUtils.emojiMap[group]?.let {
-                AppCompatResources.getDrawable(context, it)?.let { emoji ->
-                    if (group in listOf("[楼主]", "[层主]", "[置顶]"))
-                        emoji.setBounds(0, 0, (size * 2).toInt(), size.toInt())
-                    else
-                        emoji.setBounds(0, 0, (size * 1.4).toInt(), (size * 1.4).toInt())
+            EmojiUtils.emojiMap[group]?.let { resId ->
+                AppCompatResources.getDrawable(context, resId)?.mutate()?.let { emoji ->
+                    val (width, height) = computeEmojiBounds(group, size)
+                    emoji.setBounds(0, 0, width, height)
                     val imageSpan = CenteredImageSpan(emoji, (size * 1.4).toInt(), group)
                     spannable.setSpan(
                         imageSpan,
@@ -75,7 +134,6 @@ class EmojiTextWatcher(
                         Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
                 }
-
             }
         }
     }

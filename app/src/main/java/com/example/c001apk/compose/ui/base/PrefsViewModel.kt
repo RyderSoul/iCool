@@ -37,7 +37,7 @@ open class PrefsViewModel(
         val expectedUaSuffix =
             "+CoolMarket/${Constants.VERSION_NAME}-${Constants.VERSION_CODE}-${Constants.MODE}"
         val updatedUa = if (currentUserAgent.contains("+CoolMarket/")) {
-            currentUserAgent.replace(COOLMARKET_UA_REGEX, expectedUaSuffix)
+            COOLMARKET_UA_REGEX.replace(currentUserAgent) { expectedUaSuffix }
         } else {
             currentUserAgent
         }

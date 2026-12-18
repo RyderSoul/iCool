@@ -2,12 +2,13 @@ package com.example.c001apk.compose.view
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import androidx.annotation.ColorInt
 import androidx.annotation.IntRange
@@ -15,7 +16,7 @@ import androidx.annotation.Px
 import kotlin.math.max
 
 /**
- * 圆角view
+ * 圆角view（基于硬件 Outline 裁剪，避免每帧 canvas.saveLayer 离屏开销）
  */
 // https://github.com/weimingjue/RoundedImageView
 open class RoundedImageView @JvmOverloads constructor(
@@ -25,26 +26,52 @@ open class RoundedImageView @JvmOverloads constructor(
 ) :
     ImageView(context, attrs, defStyleAttr) {
     private var radii: FloatArray? = null
-    private val radiusPath = Path()
-    private val radiusPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var uniformRadius: Float = 0f
+    private var isUniformRadii: Boolean = true
+    private val clipPath = Path()
     private val borderPath = Path()
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tempRectF = RectF()
 
     private var isOval: Boolean = false
 
+    private val roundedOutlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            val left = view.paddingStart
+            val top = view.paddingTop
+            val right = view.width - view.paddingEnd
+            val bottom = view.height - view.paddingBottom
+            if (right <= left || bottom <= top) return
+            if (isOval) {
+                outline.setOval(left, top, right, bottom)
+            } else if (uniformRadius > 0f) {
+                val maxR = minOf(right - left, bottom - top) / 2f
+                outline.setRoundRect(left, top, right, bottom, uniformRadius.coerceAtMost(maxR))
+            } else {
+                outline.setRect(left, top, right, bottom)
+            }
+        }
+    }
+
     init {
-        super.setCropToPadding(true)//false在使用crop属性时padding会无效，难以计算
-
+        super.setCropToPadding(true)
         borderPaint.style = Paint.Style.STROKE
+        outlineProvider = roundedOutlineProvider
+    }
 
-        radiusPath.fillType = Path.FillType.INVERSE_WINDING
-        radiusPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+    private fun updateOutlineClipping() {
+        val useOutline = isOval || (isUniformRadii && uniformRadius > 0f)
+        if (clipToOutline != useOutline) {
+            clipToOutline = useOutline
+        }
+        invalidateOutline()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (w != oldw || h != oldh) {//init完第一次layout时也会走一遍
+        if (w != oldw || h != oldh) {
             newRadiusBorderPath()
+            invalidateOutline()
         }
     }
 
@@ -55,28 +82,36 @@ open class RoundedImageView @JvmOverloads constructor(
         @Px @IntRange(from = 0) bottomRight: Int,
         isInvalidate: Boolean
     ) {
-        if ((topLeft <= 0) and (topRight <= 0) and (bottomLeft <= 0) and (bottomRight <= 0)) {
+        val allZero = topLeft <= 0 && topRight <= 0 && bottomLeft <= 0 && bottomRight <= 0
+        if (allZero) {
+            if (radii == null && uniformRadius == 0f) return
             radii = null
+            uniformRadius = 0f
+            isUniformRadii = true
         } else {
-            if (radii == null) {
-                radii = FloatArray(8)
+            val uniform = topLeft == topRight && topLeft == bottomLeft && topLeft == bottomRight
+            val existing = radii
+            if (existing != null &&
+                existing[0] == topLeft.toFloat() &&
+                existing[2] == topRight.toFloat() &&
+                existing[4] == bottomRight.toFloat() &&
+                existing[6] == bottomLeft.toFloat()
+            ) {
+                return
             }
-            radii?.run {
-                if ((this[0] == topLeft.toFloat()) and (this[2] == topRight.toFloat()) and
-                    (this[4] == bottomLeft.toFloat()) and (this[6] == bottomRight.toFloat())
-                ) {
-                    return
-                }
-                this[0] = topLeft.toFloat()
-                this[1] = this[0]
-                this[2] = topRight.toFloat()
-                this[3] = this[2]
-                this[4] = bottomRight.toFloat()
-                this[5] = this[4]
-                this[6] = bottomLeft.toFloat()
-                this[7] = this[6]
-            }
+            val arr = existing ?: FloatArray(8).also { radii = it }
+            arr[0] = topLeft.toFloat()
+            arr[1] = arr[0]
+            arr[2] = topRight.toFloat()
+            arr[3] = arr[2]
+            arr[4] = bottomRight.toFloat()
+            arr[5] = arr[4]
+            arr[6] = bottomLeft.toFloat()
+            arr[7] = arr[6]
+            isUniformRadii = uniform
+            uniformRadius = if (uniform) topLeft.toFloat() else 0f
         }
+        updateOutlineClipping()
         if (isInvalidate) {
             newRadiusBorderPath()
             invalidate()
@@ -91,94 +126,72 @@ open class RoundedImageView @JvmOverloads constructor(
             return
         }
 
-        val stroke2 = (borderPaint.strokeWidth - 2) / 2
+        val stroke2 = borderPaint.strokeWidth / 2f
+        val left = paddingStart.toFloat()
+        val top = paddingTop.toFloat()
+        val right = width - paddingEnd.toFloat()
+        val bottom = height - paddingBottom.toFloat()
 
-        if (isOval) {//椭圆效果
-            val rx = (width - paddingStart - paddingEnd) / 2f
-            val ry = (height - paddingTop - paddingBottom) / 2f
-
-            radiusPath.reset()
-            radiusPath.addRoundRect(
-                RectF(
-                    paddingStart.toFloat(),
-                    paddingTop.toFloat(),
-                    width - paddingEnd.toFloat(),
-                    height - paddingBottom.toFloat()
-                ),
-                rx,
-                ry,
-                Path.Direction.CW
-            )
-
+        if (isOval) {
+            val rx = (right - left) / 2f
+            val ry = (bottom - top) / 2f
             borderPath.reset()
+            tempRectF.set(left + stroke2, top + stroke2, right - stroke2, bottom - stroke2)
             borderPath.addRoundRect(
-                RectF(
-                    paddingStart + stroke2,
-                    paddingTop + stroke2,
-                    width - paddingEnd - stroke2,
-                    height - paddingBottom - stroke2
-                ),
-                if (rx - stroke2 < 0) 0f else (rx - stroke2),
-                if (ry - stroke2 < 0) 0f else (ry - stroke2),
+                tempRectF,
+                max(0f, rx - stroke2),
+                max(0f, ry - stroke2),
                 Path.Direction.CW
             )
         } else {
-            radii?.run {
-                radiusPath.reset()
-                radiusPath.addRoundRect(
-                    RectF(
-                        paddingStart.toFloat(),
-                        paddingTop.toFloat(),
-                        width - paddingEnd.toFloat(),
-                        height - paddingBottom.toFloat()
-                    ),
-                    this,
-                    Path.Direction.CW
-                )
+            val currentRadii = radii
+            if (currentRadii != null) {
+                if (!isUniformRadii) {
+                    clipPath.reset()
+                    tempRectF.set(left, top, right, bottom)
+                    clipPath.addRoundRect(tempRectF, currentRadii, Path.Direction.CW)
+                }
 
                 borderPath.reset()
-                val topLeft = if (this[0] - stroke2 < 0) 0f else (this[0] - stroke2)
-                val topRight = if (this[2] - stroke2 < 0) 0f else (this[2] - stroke2)
-                val bottomLeft = if (this[4] - stroke2 < 0) 0f else (this[4] - stroke2)
-                val bottomRight = if (this[6] - stroke2 < 0) 0f else (this[6] - stroke2)
+                val tl = max(0f, currentRadii[0] - stroke2)
+                val tr = max(0f, currentRadii[2] - stroke2)
+                val br = max(0f, currentRadii[4] - stroke2)
+                val bl = max(0f, currentRadii[6] - stroke2)
+                tempRectF.set(left + stroke2, top + stroke2, right - stroke2, bottom - stroke2)
                 borderPath.addRoundRect(
-                    RectF(
-                        paddingStart + stroke2,
-                        paddingTop + stroke2,
-                        width - paddingEnd - stroke2,
-                        height - paddingBottom - stroke2
-                    ),
-                    floatArrayOf(
-                        topLeft,
-                        topLeft,
-                        topRight,
-                        topRight,
-                        bottomLeft,
-                        bottomLeft,
-                        bottomRight,
-                        bottomRight
-                    ),
+                    tempRectF,
+                    floatArrayOf(tl, tl, tr, tr, br, br, bl, bl),
                     Path.Direction.CW
                 )
+            } else {
+                borderPath.reset()
+                tempRectF.set(left + stroke2, top + stroke2, right - stroke2, bottom - stroke2)
+                borderPath.addRect(tempRectF, Path.Direction.CW)
             }
         }
     }
 
     override fun onDraw(canvas: Canvas) {
-        val saveCount = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-        super.onDraw(canvas)
-        if (isOval || radii != null) {
-            canvas.drawPath(radiusPath, radiusPaint)
+        if (!isOval && !isUniformRadii && radii != null) {
+            val saveCount = canvas.save()
+            canvas.clipPath(clipPath)
+            super.onDraw(canvas)
+            canvas.restoreToCount(saveCount)
+        } else {
+            super.onDraw(canvas)
         }
-        canvas.restoreToCount(saveCount)
-        if (borderPaint.strokeWidth > 0) {
+        if (borderPaint.strokeWidth > 0f && borderPaint.color != 0) {
             canvas.drawPath(borderPath, borderPaint)
         }
     }
 
     override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
+        if (left == paddingLeft && top == paddingTop && right == paddingRight && bottom == paddingBottom) {
+            return
+        }
         super.setPadding(left, top, right, bottom)
         newRadiusBorderPath()
+        invalidateOutline()
     }
 
     @Deprecated("设置false的效果也不好，并且会导致padding难以计算，所以暂不支持设置")
@@ -193,11 +206,15 @@ open class RoundedImageView @JvmOverloads constructor(
      * =0表示无描边
      */
     fun setBorderWidth(@Px @IntRange(from = 0) borderWidth: Int) {
-        borderPaint.strokeWidth = max(0f, borderWidth.toFloat())
+        val nextWidth = max(0f, borderWidth.toFloat())
+        if (borderPaint.strokeWidth == nextWidth) return
+        borderPaint.strokeWidth = nextWidth
+        newRadiusBorderPath()
         invalidate()
     }
 
     fun setBorderColor(@ColorInt borderColor: Int) {
+        if (borderPaint.color == borderColor) return
         borderPaint.color = borderColor
         invalidate()
     }
@@ -226,6 +243,7 @@ open class RoundedImageView @JvmOverloads constructor(
             return
         }
         this.isOval = isOval
+        updateOutlineClipping()
         newRadiusBorderPath()
         invalidate()
     }

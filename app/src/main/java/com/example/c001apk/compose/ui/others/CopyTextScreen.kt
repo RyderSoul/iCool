@@ -18,19 +18,26 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.Utils.richToString
+import com.example.c001apk.compose.util.copyText
 import com.example.c001apk.compose.util.decode
 import com.example.c001apk.compose.util.getAllLinkAndText
 
@@ -39,8 +46,18 @@ import com.example.c001apk.compose.util.getAllLinkAndText
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CopyTextScreen(text: String) {
+fun CopyTextScreen(
+    text: String,
+    onBackClick: (() -> Unit)? = null,
+) {
     val ios = LocalIosColors.current
+    val context = LocalContext.current
+    val plainText = remember(text) {
+        text.decode
+            .getAllLinkAndText
+            .replace("\n", "<br/>")
+            .richToString()
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -53,13 +70,34 @@ fun CopyTextScreen(text: String) {
             ) {
                 TopAppBar(
                     windowInsets = WindowInsets.systemBars
-                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                    navigationIcon = {
+                        if (onBackClick != null) {
+                            BackButton(onBackClick = onBackClick)
+                        }
+                    },
                     title = {
                         Text(
-                            text = "复制文本",
+                            text = "选择与复制文本",
                             style = MaterialTheme.typography.titleLarge,
                             color = ios.labelPrimary,
                         )
+                    },
+                    actions = {
+                        if (plainText.isNotEmpty()) {
+                            TextButton(
+                                onClick = { context.copyText(plainText) },
+                                modifier = Modifier.padding(end = 4.dp),
+                            ) {
+                                Text(
+                                    text = "复制全文",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                )
+                            }
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
@@ -81,27 +119,22 @@ fun CopyTextScreen(text: String) {
                 IosGroupedCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.Center),
-                    shape = RoundedCornerShape(20.dp),
+                        .align(Alignment.TopCenter),
+                    shape = RoundedCornerShape(IosRadii.Card),
                 ) {
                     Text(
-                        text = text
-                            .decode
-                            .getAllLinkAndText
-                            .replace("\n", "<br/>")
-                            .richToString(),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 18.sp,
-                            lineHeight = 32.sp,
+                        text = plainText,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 16.5.sp,
+                            lineHeight = 28.sp,
                         ),
                         color = ios.labelPrimary,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 20.dp),
+                            .padding(horizontal = 18.dp, vertical = 18.dp),
                     )
                 }
             }
         }
     }
-
 }

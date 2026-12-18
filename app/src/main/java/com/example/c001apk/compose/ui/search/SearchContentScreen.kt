@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.isVisible
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.ui.component.CommonScreen
 import com.example.c001apk.compose.util.ReportType
@@ -16,6 +14,7 @@ import com.example.c001apk.compose.util.makeToast
  */
 @Composable
 fun SearchContentScreen(
+    isActive: Boolean = true,
     searchType: SearchType,
     keyword: String,
     pageType: String?,
@@ -29,15 +28,9 @@ fun SearchContentScreen(
     onViewFeed: (String, Boolean) -> Unit,
     onOpenLink: (String, String?) -> Unit,
     onCopyText: (String?) -> Unit,
-    updateInitPage: () -> Unit,
     onReport: (String, ReportType) -> Unit,
 ) {
-
-    val view = LocalView.current
-    if (view.isVisible) {
-        updateInitPage()
-    }
-
+    val context = LocalContext.current
     val viewModel =
         hiltViewModel<SearchContentViewModel, SearchContentViewModel.ViewModelFactory>(key = keyword + searchType.name) { factory ->
             factory.create(
@@ -56,8 +49,7 @@ fun SearchContentScreen(
     if (searchType == SearchType.FEED) {
         LaunchedEffect(feedType) {
             if (feedType != viewModel.searchFeedType) {
-                viewModel.searchFeedType = feedType
-                viewModel.feedType = when (feedType) {
+                val apiFeedType = when (feedType) {
                     SearchFeedType.ALL -> "all"
                     SearchFeedType.FEED -> "feed"
                     SearchFeedType.ARTICLE -> "feedArticle"
@@ -68,25 +60,25 @@ fun SearchContentScreen(
                     SearchFeedType.QUESTION -> "question"
                     SearchFeedType.VOTE -> "vote"
                 }
-                viewModel.refresh()
+                viewModel.switchFeedType(feedType, apiFeedType)
             }
         }
 
         LaunchedEffect(orderType) {
             if (orderType != viewModel.sortType) {
-                viewModel.sortType = orderType
-                viewModel.sort = when (orderType) {
+                val apiSort = when (orderType) {
                     SearchOrderType.DATELINE -> "default"
                     SearchOrderType.HOT -> "hot"
                     SearchOrderType.REPLY -> "reply"
                 }
-                viewModel.refresh()
+                viewModel.switchOrderType(orderType, apiSort)
             }
         }
     }
 
     CommonScreen(
         viewModel = viewModel,
+        isActive = isActive,
         refreshState = refreshState,
         resetRefreshState = resetRefreshState,
         paddingValues = paddingValues,
@@ -97,10 +89,10 @@ fun SearchContentScreen(
         onReport = onReport,
     )
 
-    val context = LocalContext.current
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
-
 }

@@ -21,6 +21,13 @@ object LoginCookiesInterceptor : Interceptor {
     @Throws(IOException::class)
     override fun intercept(chain: Interceptor.Chain): Response {
         val builder: Request.Builder = chain.request().newBuilder()
+        val safeUa = HeaderSanitizer.safeUserAgent(CookieUtil.userAgent)
+        val safeSessId = HeaderSanitizer.sanitizeHeaderValue(SESSID)
+        val safeCookieWithForward = if (safeSessId.isNotEmpty()) {
+            "$safeSessId; forward=https://www.coolapk.com"
+        } else {
+            "forward=https://www.coolapk.com"
+        }
         builder.apply {
             if (isGetLoginParam) {
                 isGetLoginParam = false
@@ -32,14 +39,15 @@ object LoginCookiesInterceptor : Interceptor {
                 addHeader("sec-ch-ua-mobile", "?1")
                 addHeader("sec-ch-ua-platform", "Android")
                 addHeader("Upgrade-Insecure-Requests", "1")
-                addHeader("User-Agent", CookieUtil.userAgent)
+                addHeader("User-Agent", safeUa)
                 addHeader(
                     "Accept",
                     """text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"""
                 )
-                addHeader("User-Agent", CookieUtil.userAgent)
                 addHeader("X-Requested-With", APP_ID)
-                addHeader("Cookie", SESSID)
+                if (safeSessId.isNotEmpty()) {
+                    addHeader("Cookie", safeSessId)
+                }
             }
             if (isPreGetLoginParam) {
                 isPreGetLoginParam = false
@@ -51,35 +59,28 @@ object LoginCookiesInterceptor : Interceptor {
                 addHeader("sec-ch-ua-mobile", "?1")
                 addHeader("sec-ch-ua-platform", "Android")
                 addHeader("Upgrade-Insecure-Requests", "1")
-                addHeader("User-Agent", CookieUtil.userAgent)
+                addHeader("User-Agent", safeUa)
                 addHeader(
                     "Accept",
                     """text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"""
                 )
                 addHeader("X-Requested-With", APP_ID)
-                /*addHeader("Sec-Fetch-Site", "none")
-                addHeader("Sec-Fetch-Mode", "navigate")
-                addHeader("Sec-Fetch-User", "?1")
-                addHeader("Sec-Fetch-Dest", "document")
-                addHeader("Accept-Encoding", "gzip, deflate, br")
-                addHeader("Accept-Language", "zh-CM,zh;q=0.9,en-US;q=0.8,en;q=0.7")*/
             } else if (isTryLogin) {
                 isTryLogin = false
 
-                addHeader("User-Agent", CookieUtil.userAgent)
-                addHeader("Cookie", "$SESSID; forward=https://www.coolapk.com")
+                addHeader("User-Agent", safeUa)
+                addHeader("Cookie", safeCookieWithForward)
                 addHeader("X-Requested-With", REQUEST_WITH)
                 addHeader("Content-Type", "application/x-www-form-urlencoded")
             } else if (isGetCaptcha) {
                 isGetCaptcha = false
 
-                addHeader("User-Agent", CookieUtil.userAgent)
+                addHeader("User-Agent", safeUa)
                 addHeader(
                     "sec-ch-ua",
                     """"Android WebView";v="117", "Not;A=Brand";v="8", "Chromium";v="117""""
                 )
                 addHeader("sec-ch-ua-mobile", "?1")
-                addHeader("User-Agent", CookieUtil.userAgent)
                 addHeader("sec-ch-ua-platform", "Android")
                 addHeader(
                     "Accept",
@@ -90,7 +91,7 @@ object LoginCookiesInterceptor : Interceptor {
                 addHeader("Sec-Fetch-Mode", "no-cors")
                 addHeader("Sec-Fetch-Dest", "image")
                 addHeader("Referer", "https://account.coolapk.com/auth/loginByCoolapk")
-                addHeader("Cookie", "$SESSID; forward=https://www.coolapk.com")
+                addHeader("Cookie", safeCookieWithForward)
             } else if (isGetSmsToken) {
                 isGetSmsToken = false
                 addHeader(
@@ -100,7 +101,7 @@ object LoginCookiesInterceptor : Interceptor {
                 addHeader("Content-Type", "application/x-www-form-urlencoded")
                 addHeader("X-Requested-With", REQUEST_WITH)
                 addHeader("sec-ch-ua-mobile", "?1")
-                addHeader("User-Agent", CookieUtil.userAgent)
+                addHeader("User-Agent", safeUa)
                 addHeader("sec-ch-ua-platform", "Android")
                 addHeader("Accept", "*/*")
                 addHeader("Origin", "https://account.coolapk.com")
@@ -110,7 +111,7 @@ object LoginCookiesInterceptor : Interceptor {
                 addHeader("Referer", "https://account.coolapk.com/auth/login?type=mobile")
                 addHeader("Accept-Encoding", "gzip, deflate, br")
                 addHeader("Accept-Language", "zh-CM,zh;q=0.9,en-US;q=0.8,en;q=0.7")
-                addHeader("Cookie", "$SESSID; forward=https://www.coolapk.com")
+                addHeader("Cookie", safeCookieWithForward)
             } else if (isGetSmsLoginParam) {
                 isGetSmsLoginParam = false
                 addHeader(
@@ -119,8 +120,8 @@ object LoginCookiesInterceptor : Interceptor {
                 )
                 addHeader("sec-ch-ua-mobile", "?1")
                 addHeader("sec-ch-ua-platform", "Android")
-                addHeader("Upgrade=Insecure-Requests", "1")
-                addHeader("User-Agent", CookieUtil.userAgent)
+                addHeader("Upgrade-Insecure-Requests", "1")
+                addHeader("User-Agent", safeUa)
                 addHeader(
                     "Accept",
                     """text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"""

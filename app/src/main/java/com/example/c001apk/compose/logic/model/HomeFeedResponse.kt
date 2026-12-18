@@ -10,7 +10,7 @@ data class HomeFeedResponse(
     val status: Int?,
     val error: String?,
     val message: String?,
-    val messageStatus: Int?,
+    val messageStatus: String?,
     val data: List<Data>?,
 ) {
 

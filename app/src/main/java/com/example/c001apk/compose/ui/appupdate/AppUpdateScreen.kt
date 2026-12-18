@@ -18,10 +18,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,9 +35,11 @@ import com.example.c001apk.compose.ui.component.cards.AppUpdateCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.Utils.getBase64
 import com.example.c001apk.compose.util.downloadApk
+import com.example.c001apk.compose.util.makeToast
 import org.json.JSONObject
 
 /**
@@ -56,13 +54,14 @@ fun AppUpdateScreen(
 ) {
 
     val ios = LocalIosColors.current
+    val bottomBarHeight = LocalBottomBarHeight.current
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
     val viewModel =
         hiltViewModel<AppViewModel, AppViewModel.ViewModelFactory> { factory ->
             factory.create(EMPTY_STRING)
         }
-    var count by remember { mutableIntStateOf(0) }
+    val count = (viewModel.updateState as? LoadingState.Success)?.response?.size ?: 0
 
     fun checkUpdate() {
         data?.let { data ->
@@ -122,7 +121,7 @@ fun AppUpdateScreen(
                 start = IosSpacing.ScreenHorizontal,
                 end = IosSpacing.ScreenHorizontal,
                 top = 12.dp,
-                bottom = 12.dp + paddingValues.calculateBottomPadding(),
+                bottom = 12.dp + paddingValues.calculateBottomPadding() + bottomBarHeight,
             ),
             verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap),
         ) {
@@ -144,7 +143,6 @@ fun AppUpdateScreen(
 
                 is LoadingState.Success -> {
                     (viewModel.updateState as? LoadingState.Success)?.response?.let {
-                        count = it.size
                         itemsIndexed(it,
                             key = { _, item -> item.packageName + item.id }) { _, item ->
                             AppUpdateCard(
@@ -166,13 +164,19 @@ fun AppUpdateScreen(
         }
     }
 
-    when {
-        viewModel.downloadApk -> {
+    LaunchedEffect(viewModel.downloadApk) {
+        if (viewModel.downloadApk) {
+            val url = viewModel.downloadUrl
+            val fileName = "${viewModel.title}-${viewModel.versionName}-${viewModel.versionCode}.apk"
             viewModel.reset()
-            context.downloadApk(
-                viewModel.downloadUrl,
-                "${viewModel.title}-${viewModel.versionName}-${viewModel.versionCode}.apk"
-            )
+            context.downloadApk(url, fileName)
+        }
+    }
+
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
         }
     }
 

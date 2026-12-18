@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,7 @@ fun FeedReplySortCard(
     modifier: Modifier = Modifier,
     replyCount: String,
     selected: Int = 0,
+    showTopGap: Boolean = false,
     updateSortReply: (Int) -> Unit,
 ) {
     val ios = LocalIosColors.current
@@ -47,6 +50,16 @@ fun FeedReplySortCard(
             .fillMaxWidth()
             .background(ios.surfaceCard),
     ) {
+        if (showTopGap) {
+            IosHairlineDivider()
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(ios.bgGrouped)
+            )
+            IosHairlineDivider()
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

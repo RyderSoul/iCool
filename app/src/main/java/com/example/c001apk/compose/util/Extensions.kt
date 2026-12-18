@@ -16,12 +16,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
@@ -47,8 +48,11 @@ inline val Number.sp: Float
     )
 
 inline val String.http2https: String
-    get() = if (this.getOrElse(4) { 's' } == 's') this
-    else StringBuilder(this).insert(4, 's').toString()
+    get() = if (startsWith("http://", ignoreCase = true)) {
+        "https://${substring(7)}"
+    } else {
+        this
+    }
 
 fun Context.makeToast(text: String) {
     Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
@@ -155,24 +159,32 @@ inline fun composeClick(
 
 @Composable
 fun LazyListState.isScrollingUp(): Boolean {
-    var previousIndex by remember(this) { mutableIntStateOf(firstVisibleItemIndex) }
-    var previousScrollOffset by remember(this) { mutableIntStateOf(firstVisibleItemScrollOffset) }
-    return remember(this) {
-        derivedStateOf {
-            if (previousIndex != firstVisibleItemIndex) {
-                previousIndex > firstVisibleItemIndex
-            } else {
-                previousScrollOffset >= firstVisibleItemScrollOffset
-            }.also {
-                previousIndex = firstVisibleItemIndex
-                previousScrollOffset = firstVisibleItemScrollOffset
+    var scrollingUp by remember(this) { mutableStateOf(true) }
+    LaunchedEffect(this) {
+        var previousIndex = firstVisibleItemIndex
+        var previousScrollOffset = firstVisibleItemScrollOffset
+        snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }
+            .collect { (currentIndex, currentOffset) ->
+                val isUp = if (previousIndex != currentIndex) {
+                    previousIndex > currentIndex
+                } else {
+                    previousScrollOffset >= currentOffset
+                }
+                previousIndex = currentIndex
+                previousScrollOffset = currentOffset
+                if (scrollingUp != isUp) {
+                    scrollingUp = isUp
+                }
             }
-        }
-    }.value
+    }
+    return scrollingUp
 }
 
 inline val String?.encode: String
-    get() = URLEncoder.encode(this?.replace("%", "%25")?.replace("+", "%2B"), UTF8)
+    get() = URLEncoder.encode(
+        (this ?: EMPTY_STRING).replace("%", "%25").replace("+", "%2B"),
+        UTF8
+    )
 inline val String.decode: String
     get() = URLDecoder.decode(this, UTF8)
 

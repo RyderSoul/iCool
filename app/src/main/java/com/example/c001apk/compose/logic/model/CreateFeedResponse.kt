@@ -4,14 +4,14 @@ import com.google.gson.annotations.SerializedName
 
 data class CreateFeedResponse(
     val status: Int?,
-    val error: Int?,
+    val error: String?,
     val message: String?,
     val messageStatus: String?,
     val data: Data?
 ) {
     data class Data(
         val status: Int?,
-        val error: Int?,
+        val error: String?,
         val messageStatus: String?,
         val id: String?,
         val type: String?,

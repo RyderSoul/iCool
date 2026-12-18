@@ -1,7 +1,12 @@
 package com.example.c001apk.compose.ui.home.feed
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +45,6 @@ import com.example.c001apk.compose.ui.component.CommonScreen
 import com.example.c001apk.compose.ui.home.FollowedCirclesGridCard
 import com.example.c001apk.compose.ui.home.FollowedCirclesStrip
 import com.example.c001apk.compose.ui.home.TabType
-import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
@@ -94,6 +99,7 @@ private fun followOptionOf(followType: FollowType): FollowFilterOption =
 
 @Composable
 fun HomeFeedScreen(
+    isActive: Boolean = true,
     refreshState: Boolean,
     resetRefreshState: () -> Unit,
     type: TabType,
@@ -111,6 +117,8 @@ fun HomeFeedScreen(
     val ios = LocalIosColors.current
     val context = LocalContext.current
     val prefs = LocalUserPreferences.current
+    val lazyListState = rememberLazyListState()
+    val reserveFollowedSlot = type == TabType.FEED && prefs.isLogin
     var selectedFollowType by rememberSaveable(prefs.followType) {
         mutableStateOf(prefs.followType)
     }
@@ -161,12 +169,9 @@ fun HomeFeedScreen(
                     key = { it.type.name },
                 ) { option ->
                     val selected = selectedFollowType == option.type
-                    val chipShape = RoundedCornerShape(IosRadii.Thumb)
                     val bgColor by animateColorAsState(
                         targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary.copy(
-                                alpha = if (ios.isDark) 0.22f else 0.12f
-                            )
+                            MaterialTheme.colorScheme.primary
                         } else {
                             ios.surfaceCard
                         },
@@ -175,7 +180,7 @@ fun HomeFeedScreen(
                     )
                     val borderColor by animateColorAsState(
                         targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                            MaterialTheme.colorScheme.primary
                         } else {
                             ios.cardBorder
                         },
@@ -184,7 +189,7 @@ fun HomeFeedScreen(
                     )
                     val textColor by animateColorAsState(
                         targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onPrimary
                         } else {
                             ios.labelPrimary
                         },
@@ -194,13 +199,13 @@ fun HomeFeedScreen(
 
                     Box(
                         modifier = Modifier
-                            .clip(chipShape)
-                            .background(bgColor, chipShape)
-                            .border(if (selected) 1.dp else 0.5.dp, borderColor, chipShape)
+                            .clip(CircleShape)
+                            .background(bgColor, CircleShape)
+                            .border(0.5.dp, borderColor, CircleShape)
                             .clickable {
                                 selectedFollowType = option.type
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 13.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -219,6 +224,7 @@ fun HomeFeedScreen(
 
         CommonScreen(
             viewModel = viewModel,
+            isActive = isActive,
             refreshState = refreshState,
             resetRefreshState = resetRefreshState,
             onViewUser = onViewUser,
@@ -228,17 +234,25 @@ fun HomeFeedScreen(
             onReport = onReport,
             isHomeFeed = type == TabType.FEED,
             isScrollingUp = isScrollingUp,
+            lazyListState = lazyListState,
+            contentTopPadding = if (reserveFollowedSlot && followedCircles.isEmpty()) 0.dp else 12.dp,
             headerContent = {
-                if (type == TabType.FEED && prefs.isLogin && followedCircles.isNotEmpty()) {
-                    item(key = "home_followed_circles_strip") {
-                        FollowedCirclesStrip(
-                            items = followedCircles,
-                            onOpenLink = onOpenLink,
-                            onMoreClick = { onViewFollowAll?.invoke() },
-                        )
+                if (reserveFollowedSlot) {
+                    item(key = "home_followed_circles_strip", contentType = "followed_strip") {
+                        AnimatedVisibility(
+                            visible = followedCircles.isNotEmpty(),
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            FollowedCirclesStrip(
+                                items = followedCircles,
+                                onOpenLink = onOpenLink,
+                                onMoreClick = { onViewFollowAll?.invoke() },
+                            )
+                        }
                     }
                 } else if (type == TabType.FOLLOW && !prefs.isLogin && onLogin != null) {
-                    item(key = "follow_login_prompt") {
+                    item(key = "follow_login_prompt", contentType = "follow_login_prompt") {
                         FollowedCirclesGridCard(
                             title = "我的关注",
                             items = emptyList(),
@@ -255,9 +269,11 @@ fun HomeFeedScreen(
         )
     }
 
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 
 }

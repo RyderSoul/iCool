@@ -2,6 +2,7 @@ package com.example.c001apk.compose.logic.datastore
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import com.example.c001apk.compose.FollowType
 import com.example.c001apk.compose.ThemeMode
 import com.example.c001apk.compose.ThemeType
@@ -11,6 +12,7 @@ import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.constant.Constants.VERSION_CODE
 import com.example.c001apk.compose.constant.Constants.VERSION_NAME
 
+@Immutable
 data class UserPreferencesCompat(
     val themeMode: ThemeMode,
     val materialYou: Boolean,
@@ -53,6 +55,7 @@ data class UserPreferencesCompat(
     val themeType: ThemeType,
     val seedColor: String,
     val paletteStyle: Int,
+    val glassEffectMode: Int = 0,
 ) {
     constructor(original: UserPreferences) : this(
         themeMode = original.themeMode,
@@ -96,6 +99,7 @@ data class UserPreferencesCompat(
         themeType = original.themeType,
         seedColor = original.seedColor,
         paletteStyle = original.paletteStyle,
+        glassEffectMode = original.glassEffectMode,
     )
 
     @Composable
@@ -147,6 +151,7 @@ data class UserPreferencesCompat(
         .setThemeType(themeType)
         .setSeedColor(seedColor)
         .setPaletteStyle(paletteStyle)
+        .setGlassEffectMode(glassEffectMode)
         .build()
 
     companion object {
@@ -192,6 +197,7 @@ data class UserPreferencesCompat(
             themeType = ThemeType.Default,
             seedColor = EMPTY_STRING,
             paletteStyle = 0,
+            glassEffectMode = 0,
         )
     }
 }

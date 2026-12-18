@@ -1,7 +1,7 @@
 # iCool 跨设备项目交接与真机调试台账
 
 - **项目**：`RyderSoul/iCool`
-- **最后更新**：`2026-12-11`
+- **最后更新**：`2026-12-19`
 
 ---
 
@@ -11,8 +11,8 @@
 | --- | --- |
 | 仓库地址 | `https://github.com/RyderSoul/iCool`（Public，AGPL-3.0） |
 | 上游基线 | `bggRGjQaUbCoE/c001apk-compose` @ `d44c471` |
-| 已发布版本 | `v1.0.0`（commit `47b7593`） |
-| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.0.0` |
+| 已发布版本 | `v1.1.0`（前序版本 `v1.0.0` @ `47b7593`） |
+| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.1.0` |
 | 直链 APK（5.48 MB，R8 压缩优化） | `https://github.com/RyderSoul/iCool/releases/download/v1.0.0/c001apk-compose_47b7593.74.apk` |
 
 ### 本地设备状态
@@ -20,7 +20,7 @@
 - **Mac mini**：
   - 正式独立项目目录：`/Users/ryder/Code/iCool`（已注册为 AiHub-T3 独立项目 `iCool`，与 `AiHub-T3`、`flclash`、`AIInterviewAssistant` 平级）。
   - `gh 2.107.0` 已永久登录 `RyderSoul`。
-  - 本地 Android SDK / Gradle / JDK 17 缓存已清空腾回空间。
+  - 已补齐本地 Android SDK 35（`/Users/ryder/Library/Android/sdk`，含 Build-Tools 34/35、Emulator 37.3.10、`system-images;android-35;google_apis;arm64-v8a`）与可复用 AVD `iCool_API35_arm64`（1080×2400 420dpi，4GB RAM，host GPU）。本地未写入 `local.properties`，构建时通过 `ANDROID_HOME=/Users/ryder/Library/Android/sdk` 注入。
 - **MacBook**：
   - 推荐同路径克隆并在 AiHub-T3 中注册为独立项目 `iCool`，接手真机调试与 UI 细节精修：
     ```bash
@@ -55,25 +55,35 @@
   6. 平板双栏重开同贴卡加载
   7. 网格整除丢项
 
-### 已验证结果
+### 2026-12-19 `v1.1.0` 多模型联合重构、UI 深度打磨与成品验收（基于 `ff06afa`）
 
-- **Mac mini 本地构建**：`assembleDebug` + `assembleRelease`（含 `lintVitalRelease` / R8）**PASS**。
-- **云端 CI**：GitHub Actions `main` 与 `v1.0.0` 云端编译 **PASS**。
-- **真机实测状态**：真机实际渲染与手势体验**尚未实测**（待 MacBook 端验收）。
+- **渲染与流畅度重构**：
+  - `LocalUserPreferences` 改 `compositionLocalOf` + `@Immutable UserPreferencesCompat`，消除全树重组风暴。
+  - `RoundedImageView` 取消每帧 `saveLayer()` 改硬件 `ViewOutlineProvider`；`NineGridImageView` 复用子 View、支持 `+N` 上限 9 格、GPU 压暗滤镜；`LinkText` 补纯文本 Compose 快路径与 `LocalDensity` 像素对齐；`CoilLoader` 移除深浅色缓存污染键与 CPU 滤镜；`CarouselCard` 预加载降为 1 页。
+  - 新增三档 **液态玻璃效果**（`GlassEffectMode`：轻量模糊 `HazeInputScale.Auto` ~1/9 着色开销 / 精致实时模糊 `Fixed(0.62f)` / 纯半透明关闭 Haze 节点，`UserPreferences.proto` 字段 #42）；`SplitFloatingGlassDock` 与 `ImageViewerActivity` 动画读值下沉至 layout/draw 阶段。
+- **核心 Bug / 并发 / R8 彻底清零**：
+  - 修复酷安风控返回字符串 `"err_request_captcha_v2"` 导致的 `NumberFormatException`（8 个模型字段统一为 `String?` 并展示友好中文引导）。
+  - 修复 `HeaderSanitizer.safeUserAgent` 防止参数页非法中文/换行 Header 导致 OkHttp 崩溃；修复 `FeedApiCompatibility` 私密动态 `status=-1` 兼容；修复 `AuthSessionCoordinator` 与条件原子 DataStore 杜绝登录/退出竞态；修复 `OssUploadUtil` 多图并发提前发布与同步调度异常；修复 `FeedViewModel` 历史 UID/收藏快照/楼中楼 `frid`；修复 `BaseViewModel` 忽略大小写屏蔽、空页重试与游标推进；修复 `ReplyViewModel` 防连点重复提交与删除图片残留 `pic`；加固 `app/proguard-rules.pro`（移除危险 Kotlin `Intrinsics` `-assumenosideeffects`、补齐 `TypeAdapterFactory` 与 `retrofit2.http.*` 规则）。
+- **iOS 26 UI / 设置页 / 次级页全量精修**：
+  - 重构 `SettingsScreen`、`ParamsScreen`、`AboutScreen`（20 色亮度自适应选择器、液态玻璃三档切换、滑块实时预览与显式中文按钮、iCool 仓库与上游致谢拆分、异步缓存统计清理）。
+  - 全量 23 处组合期 `toastText` 副作用迁入 `LaunchedEffect`；7 个 Pager 透传 `isActive`；`UserScreen`/`CollectionScreen`/`HistoryScreen`/`AppUpdateScreen` 接入 `LocalBottomBarHeight`；`ReplyActivity`（+ XML）同步浅/深/纯黑 OLED 三主题与字号；`ChatEditText`/`CommentHelper` 在 `update` 块实时刷新主题色、字号与已有表情 Span；统一 `FeedReplyCard` 单枚置顶/楼主胶囊、话题 3 列等高网格与浅色 Dock 选中胶囊对比度。
+
+### 已验证结果（2026-12-19 最终复核）
+
+- **JVM 单元测试**：`testDebugUnitTest --rerun` **14 类 / 53 用例全绿**（0 失败 / 0 错误 / 0 跳过）。
+- **Mac mini 本地构建**：`clean` 后重跑 `assembleDebug`（26.5 MiB）+ `assembleRelease`（含 `lintVitalRelease` + R8，**5.5 MiB**，`apksigner verify` v2 签名有效）**PASS**。
+- **Android 15 arm64 模拟器（AVD `iCool_API35_arm64`）R8 Release 实包验收**：
+  - 冷启动 **`100ms`**（较 Debug 基线 `984ms` 提速 **9.8x**），全流程三主题（浅色/深色/纯黑 OLED）走查 App PID `logcat` **0 Crash / 0 ANR / 0 R8 异常**。
+  - `dumpsys gfxinfo` 滚动帧率（同脚本 5 下 + 4 上，基线 Debug → R8 Release + Haze `inputScale`）：轻量模糊 `4.78% → 3.85%`、精致实时模糊 `3.91% → 3.12%`、纯半透明 `3.11% (p99=32ms) → 1.99% (p50=16ms / p90=17ms / p95=17ms / p99=18ms)`。
+- **多模型交叉复审**：由 Gemini 4 Neon + Gemini 4 Carbon + Claude Opus 5.5 + GPT-6.3 Astra（共五轮审查复核）联合验收通过。
 
 ---
 
-## 3. MacBook 真机调试验收清单（Next Steps）
+## 3. 后续真机账号态抽检与发版清单（Next Steps）
 
-- [ ] 安装 `v1.0.0` Release APK 到安卓真机（或 MacBook 本地编译 Debug 包 `adb install`），确认冷启动与基本浏览无崩溃。
-- [ ] 视觉逐页走查（建议用 `adb exec-out screencap -p` 截屏给 AI 联合精修）：
-  - [ ] 浅色 / 深色 / 纯黑 OLED 三套模式切换（确认 `LinkText`、状态栏图标、卡片边框对比度）。
-  - [ ] 底部悬浮双瓣 Liquid Glass Dock 在首页、应用、话题、消息、设置页底部滚动无遮挡、无误触。
-  - [ ] 首页胶囊频道切换、动态流九宫格圆角与角标、转发/热评引用块层次。
-  - [ ] 动态详情页常驻毛玻璃底栏（评论/点赞/收藏/分享）与分段评论排序交互。
-  - [ ] 全屏看图器手势（双指缩放、平移边界与翻页冲突、双击放大、下拉关闭、原图/保存/分享）。
-  - [ ] 个人主页渐变封面顶栏可读性、消息中心分组卡、设置页 20 套主题色与弹窗。
-- [ ] 账号登录态实测：登录、发帖、评论回复（`ReplyActivity`）、点赞/收藏/屏蔽、通知未读角标。
+- [x] 模拟器 R8 Release 实包安装、三主题（浅色/深色/纯黑 OLED）视觉逐页走查、Dock 避让、设置 20 色与滑块、风控友好提示、帧率与 `logcat` 零崩溃验收（已完成）。
+- [x] 提交全部重构改动至 `origin/main` 并打 `v1.1.0` 标签触发 GitHub Release 自动打包发版。
+- [ ] 真机登录态实测：酷安账号登录、真实发帖/私密动态（`status=-1`）、多图上传（`ReplyActivity`）、私信收发与退出重登。
 - [ ] （可选）配置自有正式签名 Keystore 到 GitHub Secrets（`KEYSTORE_BASE64` 等），确保后续版本支持无损覆盖安装。
 
 ---

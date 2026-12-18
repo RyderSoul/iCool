@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -95,14 +94,17 @@ fun ImageSquareScrollCardItem(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0x0D000000), Color(0xA6000000))
+                        colors = listOf(
+                            ios.mediaViewerBackdrop.copy(alpha = 0.05f),
+                            ios.mediaViewerBackdrop.copy(alpha = 0.65f),
+                        )
                     )
                 )
         )
 
         Text(
             text = title,
-            color = Color.White,
+            color = ios.mediaOverlayContent,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,

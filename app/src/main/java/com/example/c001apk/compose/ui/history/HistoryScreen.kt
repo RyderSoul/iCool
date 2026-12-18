@@ -35,7 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +45,7 @@ import com.example.c001apk.compose.ui.component.cards.HistoryCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
 
@@ -68,6 +69,7 @@ fun HistoryScreen(
     onCopyText: (String?) -> Unit,
 ) {
     val ios = LocalIosColors.current
+    val bottomBarHeight = LocalBottomBarHeight.current
     val viewModel =
         hiltViewModel<HistoryViewModel, HistoryViewModel.ViewModelFactory>(key = type) { factory ->
             factory.create(HistoryType.valueOf(type))
@@ -142,7 +144,7 @@ fun HistoryScreen(
                 start = IosSpacing.ScreenHorizontal,
                 top = IosSpacing.CardGap,
                 end = IosSpacing.ScreenHorizontal,
-                bottom = IosSpacing.CardGap + paddingValues.calculateBottomPadding(),
+                bottom = IosSpacing.CardGap + paddingValues.calculateBottomPadding() + bottomBarHeight,
             ),
             verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap),
         ) {
@@ -188,8 +190,9 @@ fun HistoryScreen(
                         },
                     ) {
                         Text(
-                            text = stringResource(id = android.R.string.ok),
+                            text = "确定",
                             color = ios.accentRed,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 },
@@ -197,7 +200,10 @@ fun HistoryScreen(
                     TextButton(
                         onClick = { showClearDialog = false },
                     ) {
-                        Text(text = stringResource(id = android.R.string.cancel))
+                        Text(
+                            text = "取消",
+                            color = ios.labelSecondary,
+                        )
                     }
                 },
                 title = {

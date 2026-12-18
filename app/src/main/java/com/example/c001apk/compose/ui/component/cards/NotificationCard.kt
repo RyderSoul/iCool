@@ -149,20 +149,27 @@ fun NotificationCard(
                         onDismissRequest = {
                             dropdownMenuExpanded = false
                         },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = ios.surfaceCard,
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("屏蔽") },
-                            onClick = {
-                                dropdownMenuExpanded = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("举报") },
-                            onClick = {
-                                dropdownMenuExpanded = false
-                                onReport?.let { it(data.fromuid.orEmpty(), ReportType.USER) }
-                            }
-                        )
+                        if (onDeleteNotice != null) {
+                            DropdownMenuItem(
+                                text = { Text("删除通知", color = ios.accentRed) },
+                                onClick = {
+                                    dropdownMenuExpanded = false
+                                    onDeleteNotice(data.id.orEmpty())
+                                }
+                            )
+                        }
+                        if (onReport != null) {
+                            DropdownMenuItem(
+                                text = { Text("举报用户", color = ios.labelPrimary) },
+                                onClick = {
+                                    dropdownMenuExpanded = false
+                                    onReport(data.fromuid.orEmpty(), ReportType.USER)
+                                }
+                            )
+                        }
                     }
                 }
             }

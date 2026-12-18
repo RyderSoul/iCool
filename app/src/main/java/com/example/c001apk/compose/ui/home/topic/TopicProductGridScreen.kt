@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,6 +74,9 @@ fun TopicProductGridScreen(
     url: String,
     title: String,
     mode: GridVisualMode,
+    isActive: Boolean = true,
+    refreshState: Boolean = false,
+    resetRefreshState: () -> Unit = {},
     showRankBadges: Boolean = false,
     onViewUser: (String) -> Unit,
     onViewFeed: (String, Boolean) -> Unit,
@@ -91,13 +93,17 @@ fun TopicProductGridScreen(
             factory.create(isInit = false, url = url, title = title)
         }
 
-    val refreshState = rememberPullToRefreshState()
+    val pullRefreshState = rememberPullToRefreshState()
     val gridState = rememberLazyGridState()
     val bottomBarHeight = LocalBottomBarHeight.current
-    val navBottomPadding = if (bottomBarHeight > 0.dp) {
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    } else {
-        0.dp
+    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    LaunchedEffect(refreshState, isActive) {
+        if (refreshState && isActive) {
+            resetRefreshState()
+            viewModel.refresh()
+            gridState.scrollToItem(0)
+        }
     }
 
     val shouldLoadMore by remember {
@@ -123,14 +129,15 @@ fun TopicProductGridScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(ios.bgGrouped),
-        state = refreshState,
+        state = pullRefreshState,
         isRefreshing = viewModel.isRefreshing,
         onRefresh = viewModel::refresh,
         indicator = {
             PullToRefreshDefaults.Indicator(
                 modifier = Modifier.align(Alignment.TopCenter),
                 isRefreshing = viewModel.isRefreshing,
-                state = refreshState,
+                state = pullRefreshState,
+                containerColor = ios.surfaceElevated,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
@@ -139,16 +146,31 @@ fun TopicProductGridScreen(
         val itemGap = if (mode == GridVisualMode.PRODUCT) 10.dp else 8.dp
         val verticalGap = if (mode == GridVisualMode.PRODUCT) 10.dp else 12.dp
         val successItems = (viewModel.loadingState as? LoadingState.Success)?.response
+        val uniqueKeys = remember(successItems) {
+            if (successItems == null) {
+                emptyList()
+            } else {
+                val seen = HashMap<String, Int>(successItems.size)
+                successItems.mapIndexed { index, item ->
+                    val rawKey = item.entityId?.takeIf { it.isNotBlank() }
+                        ?: "${item.entityType}_${item.url}_$index"
+                    val count = seen[rawKey] ?: 0
+                    seen[rawKey] = count + 1
+                    if (count == 0) rawKey else "${rawKey}#$count"
+                }
+            }
+        }
         val rankMap = remember(successItems, showRankBadges, mode) {
             if (!showRankBadges || successItems == null) {
                 emptyMap()
             } else {
                 var rank = 0
-                buildMap {
-                    successItems.forEachIndexed { idx, item ->
-                        if (isGridCardEntity(item, mode)) {
+                buildMap(4) {
+                    for (idx in successItems.indices) {
+                        if (isGridCardEntity(successItems[idx], mode)) {
                             rank++
-                            if (rank <= 4) put(idx, rank)
+                            put(idx, rank)
+                            if (rank >= 4) break
                         }
                     }
                 }
@@ -196,8 +218,11 @@ fun TopicProductGridScreen(
                     itemsIndexed(
                         items = items,
                         key = { index, item ->
-                            item.entityId?.takeIf { it.isNotBlank() }
-                                ?: "${item.entityType}_${item.url}_${index}"
+                            uniqueKeys.getOrElse(index) { "${item.entityType}_${item.url}_$index" }
+                        },
+                        contentType = { _, item ->
+                            if (isGridCardEntity(item, mode)) "grid_${mode.name}"
+                            else "fallback_${item.entityType}_${item.entityTemplate}"
                         },
                         span = { _, item ->
                             if (isGridCardEntity(item, mode)) GridItemSpan(1)
@@ -250,9 +275,11 @@ fun TopicProductGridScreen(
         }
     }
 
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 }
 
@@ -306,26 +333,23 @@ private fun TopicGridTile(
                 fontWeight = FontWeight.Medium,
             ),
             color = ios.labelPrimary,
-            maxLines = 2,
-            minLines = 2,
+            maxLines = 1,
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )
-        if (statText.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = statText,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.5.sp,
-                    lineHeight = 13.sp,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = ios.labelSecondary,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = statText.ifEmpty { " " },
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.5.sp,
+                lineHeight = 13.sp,
+                fontFeatureSettings = "tnum",
+            ),
+            color = ios.labelSecondary,
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -347,9 +371,9 @@ private fun ProductGridTile(
     }
 
     val rankColor = when (rank) {
-        1 -> Color(0xFFFF3B30)
-        2 -> Color(0xFFFF6B00)
-        3 -> Color(0xFFFF9F0A)
+        1 -> ios.accentRed
+        2 -> ios.accentOrange
+        3 -> ios.accentOrange.copy(alpha = 0.82f)
         4 -> MaterialTheme.colorScheme.primary
         else -> null
     }
@@ -374,7 +398,7 @@ private fun ProductGridTile(
                     .size(64.dp)
                     .clip(thumbShape)
                     .background(
-                        if (ios.isDark) ios.surfaceElevated else Color.White,
+                        if (ios.isDark) ios.surfaceElevated else ios.surfaceCard,
                         thumbShape,
                     )
                     .border(0.5.dp, ios.artworkBorder, thumbShape),
@@ -388,26 +412,23 @@ private fun ProductGridTile(
                     fontWeight = FontWeight.SemiBold,
                 ),
                 color = ios.labelPrimary,
-                maxLines = 2,
-                minLines = 2,
+                maxLines = 1,
                 textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (statText.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = statText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = ios.labelSecondary,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = statText.ifEmpty { " " },
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = ios.labelSecondary,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         if (rank != null && rankColor != null) {
@@ -426,7 +447,7 @@ private fun ProductGridTile(
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum",
                     ),
-                    color = Color.White,
+                    color = ios.mediaOverlayContent,
                     maxLines = 1,
                 )
             }

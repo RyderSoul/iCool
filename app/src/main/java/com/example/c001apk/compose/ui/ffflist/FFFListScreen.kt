@@ -42,11 +42,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.carousel.CarouselContentScreen
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.ReportType
 import kotlinx.coroutines.launch
 
@@ -75,18 +75,16 @@ fun FFFListScreen(
 ) {
 
     val ios = LocalIosColors.current
+    val currentUid = LocalUserPreferences.current.uid
     val layoutDirection = LocalLayoutDirection.current
-    val isMe by lazy { uid == CookieUtil.uid }
-    val followList by lazy { listOf("用户", "话题", "数码", "应用") }
-    val replyList by lazy { listOf("我的回复", "我收到的回复") }
+    val isMe = uid == currentUid
+    val followList = remember { listOf("用户", "话题", "数码", "应用") }
+    val replyList = remember { listOf("我的回复", "我收到的回复") }
     val pagerState = rememberPagerState {
         if (type == FFFListType.FOLLOW.name) followList.size
         else replyList.size
     }
-    val tabList by lazy {
-        if (type == FFFListType.FOLLOW.name) followList
-        else replyList
-    }
+    val tabList = if (type == FFFListType.FOLLOW.name) followList else replyList
     var refreshState by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -236,6 +234,7 @@ fun FFFListScreen(
                         if (type == FFFListType.FOLLOW.name) {
                             when (index) {
                                 0, 3 -> FFFContentScreen(
+                                    isActive = pagerState.currentPage == index,
                                     id = id,
                                     uid = uid,
                                     type = if (index == 0) FFFListType.FOLLOW.name
@@ -255,11 +254,15 @@ fun FFFListScreen(
                                 )
 
                                 1, 2 -> CarouselContentScreen(
+                                    isActive = pagerState.currentPage == index,
                                     url = if (index == 1) "#/topic/userFollowTagList"
                                     else "#/product/followProductList",
                                     title = if (index == 1) "我关注的话题"
                                     else "我关注的数码吧",
-                                    paddingValues = paddingValues,
+                                    paddingValues = PaddingValues(
+                                        start = paddingValues.calculateLeftPadding(layoutDirection),
+                                        bottom = paddingValues.calculateBottomPadding(),
+                                    ),
                                     refreshState = refreshState,
                                     resetRefreshState = { refreshState = false },
                                     onViewUser = onViewUser,
@@ -271,6 +274,7 @@ fun FFFListScreen(
                             }
                         } else if (type == FFFListType.REPLY.name) {
                             FFFContentScreen(
+                                isActive = pagerState.currentPage == index,
                                 id = id,
                                 uid = uid,
                                 type = if (index == 0) FFFListType.REPLY.name else FFFListType.REPLYME.name,

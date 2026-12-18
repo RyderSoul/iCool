@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.example.c001apk.compose.ui.ffflist.FFFListType
 import com.example.c001apk.compose.ui.history.HistoryType
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
+import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 
@@ -50,7 +51,7 @@ fun MessageFFFCard(
 ) {
     IosGroupedCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(IosRadii.Card),
     ) {
         FFFCardRow(
             dataList = listOf(

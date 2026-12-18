@@ -62,7 +62,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -132,13 +132,16 @@ fun BlackListScreen(
     val backupSAFLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) backup@{ uri ->
             if (uri == null) return@backup
-            context.contentResolver.openOutputStream(uri).use { output ->
-                if (output == null)
-                    context.makeToast("导出失败")
-                else
+            try {
+                val success = context.contentResolver.openOutputStream(uri)?.use { output ->
                     output.write(Gson().toJson(blackList.map { it.data }).toByteArray())
+                    true
+                } ?: false
+                context.makeToast(if (success) "导出成功" else "导出失败")
+            } catch (e: Exception) {
+                context.makeToast("导出失败")
+                e.printStackTrace()
             }
-            context.makeToast("导出成功")
         }
 
     fun onBackup() {
@@ -163,18 +166,14 @@ fun BlackListScreen(
             if (uri == null) return@restore
             try {
                 val string = context.contentResolver
-                    .openInputStream(uri)?.reader().use { it?.readText() }
+                    .openInputStream(uri)?.reader()?.use { it.readText() }
                     ?: throw IOException("备份文件已损坏")
-                val dataList: List<String> =
-                    Gson().fromJson(string, Array<String>::class.java).toList()
-                val currentList: List<String> = blackList.map { it.data }
-                val newList: List<String> =
-                    if (currentList.isEmpty())
-                        dataList
-                    else
-                        dataList.filter { it !in currentList }
-                if (newList.isNotEmpty())
+                val dataList: List<String> = viewModel.parseImportJson(string).getOrThrow()
+                val currentSet = blackList.mapTo(HashSet()) { it.data }
+                val newList = dataList.filter { it !in currentSet }
+                if (newList.isNotEmpty()) {
                     viewModel.insertList(newList.map { StringEntity(it) })
+                }
                 context.makeToast("导入成功")
             } catch (e: Exception) {
                 context.makeToast(e.message ?: "导入失败")
@@ -322,6 +321,27 @@ fun BlackListScreen(
                         }
                     }
 
+                    AnimatedVisibility(
+                        visible = textInput.text.trim().isNotEmpty(),
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        TextButton(
+                            onClick = {
+                                val trimmed = textInput.text.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    viewModel.save(trimmed)
+                                    textInput = TextFieldValue(EMPTY_STRING)
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = "添加",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                     IconButton(onClick = { onBackup() }) {
                         Icon(
                             imageVector = Icons.Rounded.Upload,
@@ -421,8 +441,9 @@ fun BlackListScreen(
                         },
                     ) {
                         Text(
-                            text = stringResource(id = android.R.string.ok),
+                            text = "确定",
                             color = ios.accentRed,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 },
@@ -430,7 +451,10 @@ fun BlackListScreen(
                     TextButton(
                         onClick = { showClearDialog = false },
                     ) {
-                        Text(text = stringResource(id = android.R.string.cancel))
+                        Text(
+                            text = "取消",
+                            color = ios.labelSecondary,
+                        )
                     }
                 },
                 title = {
@@ -444,8 +468,10 @@ fun BlackListScreen(
         }
     }
 
-    viewModel.toastText?.let {
-        viewModel.reset()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.reset()
+            context.makeToast(it)
+        }
     }
 }

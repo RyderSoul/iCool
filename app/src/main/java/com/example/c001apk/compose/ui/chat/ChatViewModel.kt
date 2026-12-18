@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.logic.model.OSSUploadPrepareModel
 import com.example.c001apk.compose.logic.model.OSSUploadPrepareResponse
@@ -20,7 +21,9 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.MultipartBody
 
 /**
@@ -61,47 +64,57 @@ class ChatViewModel @AssistedInject constructor(
             networkRepo.getImageUrl(id)
                 .collect { result ->
                     val imageUrl = result.getOrNull()
-                    if (!imageUrl.isNullOrEmpty()) {
-                        var response = (loadingState as LoadingState.Success).response
-                        response = response.map { item ->
-                            if (item.id == id)
-                                item.copy(messagePic = imageUrl)
-                            else item
+                    withContext(Dispatchers.Main) {
+                        if (!imageUrl.isNullOrEmpty()) {
+                            val current = (loadingState as? LoadingState.Success)?.response
+                                ?: return@withContext
+                            val updated = current.map { item ->
+                                if (item.id == id)
+                                    item.copy(messagePic = imageUrl)
+                                else item
+                            }
+                            loadingState = LoadingState.Success(updated)
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                        loadingState = LoadingState.Success(response)
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
     }
 
     fun onDeleteMsg() {
+        val targetDeleteId = deleteId
+        if (targetDeleteId.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.deleteMessage("/v6/message/delete", ukey, deleteId)
+            networkRepo.deleteMessage("/v6/message/delete", ukey, targetDeleteId)
                 .collect { result ->
                     val data = result.getOrNull()
-                    if (data != null) {
-                        if (!data.message.isNullOrEmpty()) {
-                            toastText = data.message
-                        } else if (data.data?.count != null) {
-                            var response = (loadingState as LoadingState.Success).response
-                            response = response.filterNot { it.id == deleteId }
-                            loadingState = LoadingState.Success(response)
-                            toastText = data.data.count
+                    withContext(Dispatchers.Main) {
+                        if (data != null) {
+                            if (!data.message.isNullOrEmpty()) {
+                                toastText = data.message
+                            } else if (data.data?.count != null) {
+                                val current = (loadingState as? LoadingState.Success)?.response
+                                if (current != null) {
+                                    loadingState = LoadingState.Success(
+                                        current.filterNot { it.id == targetDeleteId }
+                                    )
+                                }
+                                toastText = data.data.count
+                            }
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
     }
 
-    lateinit var deleteId: String
-    lateinit var message: String
-    lateinit var pic: String
+    var deleteId: String = EMPTY_STRING
+    var message: String = EMPTY_STRING
+    var pic: String = EMPTY_STRING
     var scroll by mutableStateOf(false)
         private set
 
@@ -114,26 +127,33 @@ class ChatViewModel @AssistedInject constructor(
         val message = MultipartBody.Part.createFormData("message", text)
         val pic = MultipartBody.Part.createFormData("message_pic", url)
         viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.sendMessage(uid, message, pic)
-                .collect { result ->
-                    val data = result.getOrNull()
-                    if (data != null) {
-                        if (!data.message.isNullOrEmpty()) {
-                            toastText = data.message
-                        } else if (data.data != null) {
-                            val response =
-                                (loadingState as LoadingState.Success).response.toMutableList()
-                                    .also {
+            try {
+                networkRepo.sendMessage(uid, message, pic)
+                    .collect { result ->
+                        val data = result.getOrNull()
+                        withContext(Dispatchers.Main) {
+                            if (data != null) {
+                                if (!data.message.isNullOrEmpty()) {
+                                    toastText = data.message
+                                } else if (data.data != null) {
+                                    val current =
+                                        (loadingState as? LoadingState.Success)?.response.orEmpty()
+                                    val updated = current.toMutableList().also {
                                         it.addAll(0, data.data)
                                     }
-                            loadingState = LoadingState.Success(response)
-                            scroll = true
+                                    loadingState = LoadingState.Success(updated)
+                                    scroll = true
+                                }
+                            } else {
+                                toastText = result.exceptionOrNull()?.message ?: "failed to send message"
+                            }
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "failed to send message"
                     }
+            } finally {
+                withContext(Dispatchers.Main + NonCancellable) {
                     showUploadDialog = false
                 }
+            }
         }
     }
 
@@ -144,9 +164,9 @@ class ChatViewModel @AssistedInject constructor(
         uploadImage = null
     }
 
-    lateinit var uriList: List<Uri>
-    lateinit var typeList: List<String>
-    lateinit var md5List: List<ByteArray?>
+    var uriList: List<Uri> = emptyList()
+    var typeList: List<String> = emptyList()
+    var md5List: List<ByteArray?> = emptyList()
     var showUploadDialog by mutableStateOf(false)
 
     fun onPostOSSUploadPrepare(uid: String, imageList: List<OSSUploadPrepareModel>) {
@@ -155,23 +175,27 @@ class ChatViewModel @AssistedInject constructor(
             "uploadBucket" to "message",
             "uploadDir" to "message",
             "is_anonymous" to "0",
-            "uploadFileList" to Gson().toJson(imageList),
+            "uploadFileList" to SHARED_GSON.toJson(imageList),
             "toUid" to uid,
         )
         viewModelScope.launch(Dispatchers.IO) {
             networkRepo.postOSSUploadPrepare(ossUploadPrepareData)
                 .collect { result ->
                     val data = result.getOrNull()
-                    if (data != null) {
-                        if (!data.message.isNullOrEmpty()) {
-                            toastText = data.message
+                    withContext(Dispatchers.Main) {
+                        if (data != null) {
+                            if (!data.message.isNullOrEmpty()) {
+                                toastText = data.message
+                                showUploadDialog = false
+                            } else if (data.data != null) {
+                                uploadImage = data.data
+                            } else {
+                                showUploadDialog = false
+                            }
+                        } else {
                             showUploadDialog = false
-                        } else if (data.data != null) {
-                            uploadImage = data.data
+                            toastText = result.exceptionOrNull()?.message ?: "upload prepare failed"
                         }
-                    } else {
-                        showUploadDialog = false
-                        toastText = result.exceptionOrNull()?.message ?: "upload prepare failed"
                     }
                 }
         }
@@ -192,6 +216,10 @@ class ChatViewModel @AssistedInject constructor(
                     recentEmojiRepo.insertEmoji(StringEntity(data))
             }
         }
+    }
+
+    companion object {
+        private val SHARED_GSON = Gson()
     }
 
 }

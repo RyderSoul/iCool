@@ -13,6 +13,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/13
@@ -36,67 +37,70 @@ class NoticeViewModel @AssistedInject constructor(
     override suspend fun customFetchData() = networkRepo.getMessage(url, page, lastItem)
 
     var isTop = 0
-    lateinit var ukey: String
+    var ukey: String = EMPTY_STRING
 
     fun onHandleMessage(actionType: ActionType) {
-        val url = when (actionType) {
-            ActionType.TOP -> "/v6/message/${if (isTop == 1) "removeTop" else "addTop"}"
+        val targetUkey = ukey
+        val currentIsTop = isTop
+        if (targetUkey.isBlank()) return
+        val actionUrl = when (actionType) {
+            ActionType.TOP -> "/v6/message/${if (currentIsTop == 1) "removeTop" else "addTop"}"
             ActionType.DELETE -> "/v6/message/deleteChat"
             ActionType.DELETE_ALL -> EMPTY_STRING
         }
+        if (actionUrl.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.deleteMessage(url, ukey, null)
+            networkRepo.deleteMessage(actionUrl, targetUkey, null)
                 .collect { result ->
                     val data = result.getOrNull()
-                    if (data != null) {
-                        if (!data.message.isNullOrEmpty()) {
-                            toastText = data.message
-                        } else if (data.data?.count?.contains("成功") == true) {
-                            var response = (loadingState as LoadingState.Success).response
-                            response = when (actionType) {
-                                ActionType.TOP -> {
-                                    if (isTop == 0) {
-                                        val actionItem = response.find { it.ukey == ukey }
-                                        response.toMutableList().also {
-                                            it.remove(actionItem)
-                                            actionItem?.let { item ->
-                                                item.isTop = 1
-                                                it.add(0, item)
+                    withContext(Dispatchers.Main) {
+                        if (data != null) {
+                            if (!data.message.isNullOrEmpty()) {
+                                toastText = data.message
+                            } else if (data.data?.count?.contains("成功") == true) {
+                                val current = (loadingState as? LoadingState.Success)?.response
+                                if (current != null) {
+                                    val updated = when (actionType) {
+                                        ActionType.TOP -> {
+                                            if (currentIsTop == 0) {
+                                                val actionItem = current.find { it.ukey == targetUkey }
+                                                current.toMutableList().also { list ->
+                                                    if (actionItem != null) {
+                                                        list.remove(actionItem)
+                                                        list.add(0, actionItem.copy(isTop = 1))
+                                                    }
+                                                }
+                                            } else {
+                                                current.map {
+                                                    if (it.ukey == targetUkey) it.copy(isTop = 0)
+                                                    else it
+                                                }
                                             }
                                         }
-                                    } else {
-                                        response.map {
-                                            if (it.ukey == ukey) it.copy(isTop = 0)
-                                            else it
-                                        }
-                                    }
-                                }
 
-                                ActionType.DELETE -> response.filterNot { it.ukey == ukey }
-                                ActionType.DELETE_ALL -> response
+                                        ActionType.DELETE -> current.filterNot { it.ukey == targetUkey }
+                                        ActionType.DELETE_ALL -> current
+                                    }
+                                    loadingState = LoadingState.Success(updated)
+                                }
+                                toastText = data.data.count
                             }
-                            loadingState = LoadingState.Success(response)
-                            toastText = data.data.count
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
     }
 
     fun resetUnRead(ukey: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            var response = (loadingState as LoadingState.Success).response
-            response = response.map { item ->
-                if (item.ukey == ukey)
-                    item.copy(unreadNum = 0)
-                else
-                    item
-            }
-            loadingState = LoadingState.Success(response)
+        val current = (loadingState as? LoadingState.Success)?.response ?: return
+        val updated = current.map { item ->
+            if (item.ukey == ukey) item.copy(unreadNum = 0)
+            else item
         }
+        loadingState = LoadingState.Success(updated)
     }
 
 }

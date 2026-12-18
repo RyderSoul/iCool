@@ -1,5 +1,6 @@
 package com.example.c001apk.compose.ui.component.cards
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,12 +40,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.c001apk.compose.logic.model.FeedEntity
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.component.CoilLoader
 import com.example.c001apk.compose.ui.component.LinkText
 import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.DateUtils.fromToday
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
@@ -119,9 +120,10 @@ fun HistoryHeader(
     onBlockUser: (String) -> Unit,
 ) {
     val ios = LocalIosColors.current
+    val isLogin = LocalUserPreferences.current.isLogin
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val deviceText = data.device.richToString()
+    val deviceText = remember(data.device) { data.device.richToString() }
 
     Row(
         modifier = modifier
@@ -221,16 +223,19 @@ fun HistoryHeader(
                 onDismissRequest = {
                     dropdownMenuExpanded = false
                 },
+                shape = RoundedCornerShape(16.dp),
+                containerColor = ios.surfaceCard,
+                border = BorderStroke(0.5.dp, ios.cardBorder),
             ) {
                 DropdownMenuItem(
-                    text = { Text("复制") },
+                    text = { Text("复制链接", color = ios.labelPrimary) },
                     onClick = {
                         dropdownMenuExpanded = false
                         context.copyText(getShareText(ShareType.FEED, data.id))
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("屏蔽") },
+                    text = { Text("屏蔽用户", color = ios.labelPrimary) },
                     onClick = {
                         dropdownMenuExpanded = false
                         onBlockUser(data.uid)
@@ -238,7 +243,7 @@ fun HistoryHeader(
                 )
                 if (isLogin) {
                     DropdownMenuItem(
-                        text = { Text("举报") },
+                        text = { Text("举报", color = ios.accentRed) },
                         onClick = {
                             dropdownMenuExpanded = false
                             onReport(data.id, ReportType.FEED)
@@ -246,7 +251,7 @@ fun HistoryHeader(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("删除") },
+                    text = { Text("删除记录", color = ios.accentRed) },
                     onClick = {
                         dropdownMenuExpanded = false
                         onDelete(data.id)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
@@ -29,6 +30,7 @@ import com.example.c001apk.compose.ui.component.cards.TextCard
 import com.example.c001apk.compose.ui.component.cards.TitleCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.util.FeedItemKeys
 import com.example.c001apk.compose.util.ReportType
 import androidx.compose.ui.unit.dp
 
@@ -87,9 +89,19 @@ fun LazyListScope.ItemCard(
         }
 
         is LoadingState.Success -> {
+            val responseList = loadingState.response
+            val lastIndex = responseList.lastIndex
+            val uniqueKeys = FeedItemKeys.getCachedUniqueItemKeys(responseList)
             itemsIndexed(
-                items = loadingState.response,
-                key = { _, item -> item.entityId + item.dateline + item.fuid + item.likeUid },
+                items = responseList,
+                key = { index, _ -> uniqueKeys[index] },
+                contentType = { _, item ->
+                    when (item.entityType) {
+                        "card" -> "card:${item.entityTemplate.orEmpty()}"
+                        "feed_reply" -> if (item.likeUserInfo != null) "reply_like" else if (item.fetchType == "feed_reply") "reply_inline" else "reply_card"
+                        else -> item.entityType.orEmpty()
+                    }
+                },
             ) { index, item ->
                 when (val type = item.entityType) {
                     "card" -> when (item.entityTemplate) {
@@ -224,8 +236,10 @@ fun LazyListScope.ItemCard(
                     )
                 }
 
-                if (index == loadingState.response.lastIndex && !isEnd) {
-                    loadMore()
+                if (index == lastIndex && !isEnd) {
+                    LaunchedEffect(lastIndex, isEnd) {
+                        loadMore()
+                    }
                 }
             }
         }

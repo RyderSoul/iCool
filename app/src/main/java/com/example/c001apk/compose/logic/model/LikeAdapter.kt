@@ -18,20 +18,30 @@ object LikeAdapterFactory : TypeAdapterFactory {
 class LikeAdapter(private val gson: Gson) : TypeAdapter<LikeResponse.Data?>() {
     @Throws(IOException::class)
     override fun write(jsonWriter: JsonWriter, feed: LikeResponse.Data?) {
-        throw RuntimeException("Not implemented")
+        if (feed == null) {
+            jsonWriter.nullValue()
+        } else {
+            gson.toJson(feed, LikeResponse.Data::class.java, jsonWriter)
+        }
     }
 
     @Throws(IOException::class)
     override fun read(jsonReader: JsonReader): LikeResponse.Data? {
         return when (jsonReader.peek()) {
-            JsonToken.NUMBER -> LikeResponse.Data(count = jsonReader.nextInt().toString())
+            JsonToken.NULL -> {
+                jsonReader.nextNull()
+                null
+            }
 
-            JsonToken.STRING -> LikeResponse.Data(count = jsonReader.nextString())
+            JsonToken.NUMBER, JsonToken.STRING -> LikeResponse.Data(count = jsonReader.nextString())
 
             JsonToken.BEGIN_OBJECT ->
                 gson.fromJson(jsonReader, LikeResponse.Data::class.java)
 
-            else -> throw RuntimeException("Expected object or int, not " + jsonReader.peek())
+            else -> {
+                jsonReader.skipValue()
+                null
+            }
         }
     }
 }

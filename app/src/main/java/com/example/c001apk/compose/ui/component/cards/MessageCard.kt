@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -160,7 +159,7 @@ fun MessageCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = Color.White,
+                                color = ios.mediaOverlayContent,
                                 maxLines = 1,
                             )
                         }

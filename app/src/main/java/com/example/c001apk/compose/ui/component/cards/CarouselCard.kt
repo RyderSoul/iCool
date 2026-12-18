@@ -14,11 +14,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
@@ -40,10 +40,24 @@ fun CarouselCard(
     val cardShape = RoundedCornerShape(IosRadii.Card)
 
     entities?.takeIf { it.isNotEmpty() }?.let { list ->
-        val dataList = list.toMutableList()
-        if (list.size > 1) {
-            dataList.add(0, list.last())
-            dataList.add(dataList[1])
+        val dataList = remember(list) {
+            if (list.size > 1) {
+                buildList(list.size + 2) {
+                    add(list.last())
+                    addAll(list)
+                    add(list.first())
+                }
+            } else {
+                list
+            }
+        }
+        val scrimBrush = remember(ios.mediaViewerBackdrop) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    ios.mediaViewerBackdrop.copy(alpha = 0f),
+                    ios.mediaViewerBackdrop.copy(alpha = 0.34f),
+                )
+            )
         }
 
         val pagerState =
@@ -72,7 +86,7 @@ fun CarouselCard(
             HorizontalPager(
                 modifier = Modifier.fillMaxWidth(),
                 state = pagerState,
-                beyondViewportPageCount = if (list.size > 1) list.size else 0,
+                beyondViewportPageCount = if (list.size > 1) 1 else 0,
             ) { index ->
                 val item = dataList[index]
                 CoilLoader(
@@ -97,11 +111,7 @@ fun CarouselCard(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(44.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color(0x55000000))
-                            )
-                        )
+                        .background(scrimBrush)
                 )
                 CardIndicator(
                     modifier = Modifier
@@ -109,8 +119,8 @@ fun CarouselCard(
                         .padding(bottom = 10.dp, end = 12.dp),
                     pagerState = pagerState,
                     isCarousel = true,
-                    defColor = Color.White.copy(alpha = 0.45f),
-                    selectedColor = Color.White,
+                    defColor = ios.mediaOverlayContent.copy(alpha = 0.45f),
+                    selectedColor = ios.mediaOverlayContent,
                 )
             }
         }

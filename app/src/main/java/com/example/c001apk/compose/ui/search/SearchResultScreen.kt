@@ -1,8 +1,11 @@
 package com.example.c001apk.compose.ui.search
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -142,6 +146,10 @@ fun SearchResultScreen(
     var feedType by rememberSaveable { mutableStateOf(SearchFeedType.ALL) }
     var orderType by rememberSaveable { mutableStateOf(SearchOrderType.DATELINE) }
 
+    LaunchedEffect(pagerState.currentPage) {
+        updateInitPage(pagerState.currentPage)
+    }
+
     val pillBg = if (ios.isDark) ios.surfaceElevated else ios.surfaceCard
     val pillShape = RoundedCornerShape(IosRadii.SearchField)
 
@@ -225,6 +233,7 @@ fun SearchResultScreen(
                                 onDismissRequest = { dropdownMenuExpanded = false },
                                 shape = RoundedCornerShape(16.dp),
                                 containerColor = ios.surfaceCard,
+                                border = BorderStroke(0.5.dp, ios.cardBorder),
                             ) {
                                 listOf(
                                     "类型 · ${feedType.displayLabel()}",
@@ -267,18 +276,28 @@ fun SearchResultScreen(
                     ) {
                         itemsIndexed(tabList) { index, tab ->
                             val selected = pagerState.currentPage == index
+                            val tabPillBg by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else ios.surfaceCard,
+                                animationSpec = tween(180),
+                                label = "searchTabBg",
+                            )
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(
-                                        color = if (selected) MaterialTheme.colorScheme.primary else ios.surfaceSecondaryFill,
+                                        color = tabPillBg,
                                         shape = CircleShape,
+                                    )
+                                    .then(
+                                        if (selected) Modifier
+                                        else Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
                                     )
                                     .clickable {
                                         if (pagerState.currentPage == index) {
                                             refreshState = true
+                                        } else {
+                                            scope.launch { pagerState.animateScrollToPage(index) }
                                         }
-                                        scope.launch { pagerState.animateScrollToPage(index) }
                                     }
                                     .padding(horizontal = 14.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center,
@@ -316,6 +335,7 @@ fun SearchResultScreen(
                                 onDismissRequest = { typeMenuExpanded = false },
                                 shape = RoundedCornerShape(16.dp),
                                 containerColor = ios.surfaceCard,
+                                border = BorderStroke(0.5.dp, ios.cardBorder),
                             ) {
                                 SearchFeedType.entries.forEach { feed ->
                                     val isSelected = feedType == feed
@@ -361,6 +381,7 @@ fun SearchResultScreen(
                                 onDismissRequest = { orderMenuExpanded = false },
                                 shape = RoundedCornerShape(16.dp),
                                 containerColor = ios.surfaceCard,
+                                border = BorderStroke(0.5.dp, ios.cardBorder),
                             ) {
                                 SearchOrderType.entries.forEach { order ->
                                     val isSelected = orderType == order
@@ -408,6 +429,7 @@ fun SearchResultScreen(
                 .padding(top = paddingValues.calculateTopPadding()),
         ) { index ->
             SearchContentScreen(
+                isActive = pagerState.currentPage == index,
                 searchType = SearchType.valueOf(SearchType.entries[index].name),
                 keyword = keyword.decode,
                 pageType = pageType,
@@ -424,7 +446,6 @@ fun SearchResultScreen(
                 onViewFeed = onViewFeed,
                 onOpenLink = onOpenLink,
                 onCopyText = onCopyText,
-                updateInitPage = { updateInitPage(pagerState.currentPage) },
                 onReport = onReport,
             )
         }

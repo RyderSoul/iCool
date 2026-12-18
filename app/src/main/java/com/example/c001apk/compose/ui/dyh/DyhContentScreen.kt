@@ -2,6 +2,7 @@ package com.example.c001apk.compose.ui.dyh
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.ui.component.CommonScreen
@@ -13,6 +14,7 @@ import com.example.c001apk.compose.util.makeToast
  */
 @Composable
 fun DyhContentScreen(
+    isActive: Boolean = true,
     id: String,
     type: String,
     refreshState: Boolean,
@@ -24,7 +26,7 @@ fun DyhContentScreen(
     onCopyText: (String?) -> Unit,
     onReport: (String, ReportType) -> Unit,
 ) {
-
+    val context = LocalContext.current
     val viewModel =
         hiltViewModel<DyhContentViewModel, DyhContentViewModel.ViewModelFactory>(key = id + type) { factory ->
             factory.create(id, type)
@@ -32,6 +34,7 @@ fun DyhContentScreen(
 
     CommonScreen(
         viewModel = viewModel,
+        isActive = isActive,
         refreshState = refreshState,
         resetRefreshState = resetRefreshState,
         paddingValues = paddingValues,
@@ -42,10 +45,10 @@ fun DyhContentScreen(
         onReport = onReport,
     )
 
-    val context = LocalContext.current
-    viewModel.toastText?.let{
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
-
 }

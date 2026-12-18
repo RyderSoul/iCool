@@ -9,7 +9,8 @@ object Constants {
     const val REQUEST_WITH = "XMLHttpRequest"
     const val LOCALE = "zh-CN"
     const val APP_ID = "com.coolapk.market"
-    var DARK_MODE = if (isDarkMode) "1" else "0"
+    val DARK_MODE: String
+        get() = if (isDarkMode) "1" else "0"
     const val CHANNEL = "coolapk"
     const val MODE = "universal"
     const val APP_LABEL = "token://com.coolapk.market/dcf01e569c1e3db93a3d0fcf191a622c"
@@ -38,7 +39,10 @@ object Constants {
     const val LOADING_FAILED = "FAILED"
     const val WEB_LOGIN_FAILED = "网页登录失败"
     const val URL_LOGIN = "https://account.coolapk.com/auth/login?type=mobile"
-    const val URL_SOURCE_CODE = "https://github.com/bggRGjQaUbCoE/c001apk-compose"
+    const val ICOOL_REPO_URL = "https://github.com/RyderSoul/iCool"
+    const val ICOOL_ISSUES_URL = "https://github.com/RyderSoul/iCool/issues"
+    const val UPSTREAM_REPO_URL = "https://github.com/bggRGjQaUbCoE/c001apk-compose"
+    const val URL_SOURCE_CODE = ICOOL_REPO_URL
 
     val entityTypeList =
         listOf(

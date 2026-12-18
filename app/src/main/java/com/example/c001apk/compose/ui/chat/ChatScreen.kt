@@ -3,6 +3,9 @@ package com.example.c001apk.compose.ui.chat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -55,7 +57,6 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,6 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.OSSUploadPrepareModel
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.ChatEditText
@@ -93,11 +96,10 @@ import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.EmojiUtils
 import com.example.c001apk.compose.util.EmojiUtils.coolBList
 import com.example.c001apk.compose.util.EmojiUtils.emojiList
-import com.example.c001apk.compose.util.OSSUtil.getImageDimensionsAndMD5
+import com.example.c001apk.compose.util.OSSUtil
 import com.example.c001apk.compose.util.OSSUtil.toHex
 import com.example.c001apk.compose.util.OssUploadUtil.ossUpload
 import com.example.c001apk.compose.util.ReportType
@@ -107,6 +109,7 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
@@ -129,6 +132,7 @@ fun ChatScreen(
         }
 
     val ios = LocalIosColors.current
+    val currentUid = LocalUserPreferences.current.uid
     val context = LocalContext.current
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
@@ -154,32 +158,35 @@ fun ChatScreen(
     val pickVisualMedia =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             uri?.let { uri1 ->
-                try {
-                    val result = getImageDimensionsAndMD5(context.contentResolver, uri1)
-                    val md5Byte = result.second
-                    val md5 = md5Byte?.toHex() ?: ""
-                    val width = result.first?.first ?: 0
-                    val height = result.first?.second ?: 0
-                    val type = result.first?.third ?: ""
+                scope.launch {
+                    try {
+                        val prepared = OSSUtil.prepareImagesForUpload(
+                            context.contentResolver,
+                            listOf(uri1),
+                        ).firstOrNull()
+                        if (prepared == null) {
+                            context.makeToast("无法读取图片信息")
+                            return@launch
+                        }
+                        val md5 = prepared.md5.toHex()
+                        val type = prepared.mimeType
 
-                    viewModel.uriList = listOf(uri)
-                    viewModel.md5List = listOf(md5Byte)
-                    viewModel.typeList = listOf(type)
-                    val list = listOf(
-                        OSSUploadPrepareModel(
-                            name = "${
-                                UUID.randomUUID().toString().replace("-", "")
-                            }.${if (type.startsWith("image/")) type.substring(6) else type}",
-                            resolution = "${width}x${height}",
-                            md5 = md5,
+                        viewModel.uriList = listOf(prepared.uri)
+                        viewModel.md5List = listOf(prepared.md5)
+                        viewModel.typeList = listOf(type)
+                        val ext = if (type.startsWith("image/")) type.substring(6) else "jpg"
+                        val list = listOf(
+                            OSSUploadPrepareModel(
+                                name = "${UUID.randomUUID().toString().replace("-", "")}.$ext",
+                                resolution = "${prepared.width}x${prepared.height}",
+                                md5 = md5,
+                            )
                         )
-                    )
-                    viewModel.onPostOSSUploadPrepare(uid, list)
-                } catch (e: Exception) {
-                    e.message?.let {
-                        context.makeToast(it)
+                        viewModel.onPostOSSUploadPrepare(uid, list)
+                    } catch (e: Exception) {
+                        context.makeToast(e.message ?: "读取图片失败")
+                        e.printStackTrace()
                     }
-                    e.printStackTrace()
                 }
             }
         }
@@ -225,6 +232,7 @@ fun ChatScreen(
                                 onDismissRequest = { dropdownMenuExpanded = false },
                                 shape = RoundedCornerShape(16.dp),
                                 containerColor = ios.surfaceCard,
+                                border = BorderStroke(0.5.dp, ios.cardBorder),
                             ) {
                                 listOf("查看主页", "屏蔽", "举报").forEachIndexed { index, menu ->
                                     DropdownMenuItem(
@@ -301,13 +309,14 @@ fun ChatScreen(
                     }
 
                     is LoadingState.Success -> {
+                        val chatList = (viewModel.loadingState as LoadingState.Success).response
                         itemsIndexed(
-                            items = (viewModel.loadingState as LoadingState.Success).response,
-                            key = { _, item -> item.entityId + item.dateline },
+                            items = chatList,
+                            key = { idx, item -> "${item.entityId}_${item.dateline}_$idx" },
                         ) { index, item ->
                             when (item.entityType) {
                                 "message" -> when (item.fromuid) {
-                                    CookieUtil.uid ->
+                                    currentUid ->
                                         ChatRightCard(
                                             data = item,
                                             onGetImageUrl = viewModel::onGetImageUrl,
@@ -318,9 +327,9 @@ fun ChatScreen(
                                                 viewModel.pic = url
                                                 showDialog = true
                                             },
-                                            onViewUser = { uid ->
+                                            onViewUser = { targetUid ->
                                                 onClearFocus()
-                                                onViewUser(uid)
+                                                onViewUser(targetUid)
                                             },
                                             onClearFocus = ::onClearFocus
                                         )
@@ -336,9 +345,9 @@ fun ChatScreen(
                                                 viewModel.pic = url
                                                 showDialog = true
                                             },
-                                            onViewUser = { uid ->
+                                            onViewUser = { targetUid ->
                                                 onClearFocus()
-                                                onViewUser(uid)
+                                                onViewUser(targetUid)
                                             },
                                             onClearFocus = ::onClearFocus
                                         )
@@ -347,8 +356,12 @@ fun ChatScreen(
                                 "messageExtra" -> ChatTimeCard(title = item.title.orEmpty())
                             }
 
-                            if (index == (viewModel.loadingState as LoadingState.Success).response.lastIndex && !viewModel.isEnd) {
-                                viewModel.loadMore()
+                            if (index == chatList.lastIndex && !viewModel.isEnd) {
+                                LaunchedEffect(chatList.size, viewModel.isEnd) {
+                                    if (!viewModel.isEnd) {
+                                        viewModel.loadMore()
+                                    }
+                                }
                             }
                         }
                     }
@@ -440,13 +453,18 @@ fun ChatScreen(
         }
     }
 
-    viewModel.toastText?.let {
-        context.makeToast(it)
-        viewModel.resetToastText()
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 
-    viewModel.uploadImage?.let { responseData ->
-        scope.launch(Dispatchers.IO) {
+    val pendingUpload = viewModel.uploadImage
+    LaunchedEffect(pendingUpload) {
+        val responseData = pendingUpload ?: return@LaunchedEffect
+        viewModel.resetUploadImage()
+        withContext(Dispatchers.IO) {
             ossUpload(
                 context = context,
                 responseData = responseData,
@@ -454,21 +472,26 @@ fun ChatScreen(
                 typeList = viewModel.typeList,
                 md5List = viewModel.md5List,
                 iOnSuccess = {
-                    viewModel.onSendMessage(
-                        uid,
-                        EMPTY_STRING,
-                        "/${responseData.fileInfo.getOrNull(0)?.uploadFileName}"
-                    )
+                    scope.launch(Dispatchers.Main) {
+                        viewModel.onSendMessage(
+                            uid,
+                            EMPTY_STRING,
+                            "/${responseData.fileInfo.getOrNull(0)?.uploadFileName}"
+                        )
+                    }
                 },
                 iOnFailure = {
-                    viewModel.showUploadDialog = false
-                    context.makeToast("图片上传失败")
+                    scope.launch(Dispatchers.Main) {
+                        viewModel.showUploadDialog = false
+                        context.makeToast("图片上传失败")
+                    }
                 },
                 closeDialog = {
-                    viewModel.showUploadDialog = false
+                    scope.launch(Dispatchers.Main) {
+                        viewModel.showUploadDialog = false
+                    }
                 }
             )
-            viewModel.resetUploadImage()
         }
     }
 
@@ -618,7 +641,7 @@ fun ChatBottom(
                                 }
                                 val emojiRes = when (index) {
                                     0 -> emojiName?.let { name ->
-                                        EmojiUtils.emojiMap.getValue(name)
+                                        EmojiUtils.emojiMap[name]
                                     }
 
                                     1 -> emojiList.getOrNull(index0)?.getOrNull(it)?.second
@@ -659,8 +682,9 @@ fun ChatBottom(
                                     } else if (it == 27) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(28.dp)
+                                            contentDescription = "退格",
+                                            tint = ios.labelSecondary,
+                                            modifier = Modifier.size(24.dp),
                                         )
                                     }
                                 }
@@ -681,20 +705,23 @@ fun ChatBottom(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(CircleShape)
+                    .background(ios.surfaceElevated, CircleShape)
+                    .border(0.5.dp, ios.cardBorder, CircleShape)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 TextIndicator(
                     index = 0,
                     title = "最近",
                     pagerState = pagerState,
                 )
-                VerticalDivider()
                 TextIndicator(
                     index = 1,
                     title = "默认",
                     pagerState = pagerState,
                 )
-                VerticalDivider()
                 TextIndicator(
                     index = 2,
                     title = "酷币",
@@ -712,30 +739,36 @@ fun RowScope.TextIndicator(
     title: String,
     pagerState: PagerState,
 ) {
+    val ios = LocalIosColors.current
     val scope = rememberCoroutineScope()
+    val selected = pagerState.currentPage == index
+    val pillBg by animateColorAsState(
+        targetValue = if (selected) ios.surfaceCard else Color.Transparent,
+        animationSpec = tween(180),
+        label = "chatEmojiSegBg",
+    )
     Text(
         text = title,
         modifier = modifier
             .weight(1f)
-            .background(
-                if (pagerState.currentPage == index)
-                    MaterialTheme.colorScheme.primary
-                else
-                    Color.Transparent
+            .clip(CircleShape)
+            .background(pillBg, CircleShape)
+            .then(
+                if (selected) Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
+                else Modifier
             )
             .clickable {
                 scope.launch {
-                    pagerState.scrollToPage(index)
+                    pagerState.animateScrollToPage(index)
                 }
             }
-            .padding(vertical = 10.dp),
-        color = if (pagerState.currentPage == index)
-            MaterialTheme.colorScheme.onPrimary
-        else
-            MaterialTheme.colorScheme.onSurfaceVariant,
+            .padding(vertical = 7.dp),
+        color = if (selected) ios.labelPrimary else ios.labelSecondary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        ),
         textAlign = TextAlign.Center,
     )
 }

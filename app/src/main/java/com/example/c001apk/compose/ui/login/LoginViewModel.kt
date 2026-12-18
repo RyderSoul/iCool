@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.LoginResponse
+import com.example.c001apk.compose.logic.repository.AuthSessionCoordinator
 import com.example.c001apk.compose.logic.repository.NetworkRepo
 import com.example.c001apk.compose.logic.repository.UserPreferencesRepository
 import com.example.c001apk.compose.util.CookieUtil.SESSID
@@ -20,7 +21,10 @@ import com.example.c001apk.compose.util.createRequestHash
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import javax.inject.Inject
 
@@ -30,7 +34,8 @@ import javax.inject.Inject
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val networkRepo: NetworkRepo,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val authSessionCoordinator: AuthSessionCoordinator,
 ) : ViewModel() {
 
     var requestHash by mutableStateOf(EMPTY_STRING)
@@ -38,6 +43,11 @@ class LoginViewModel @Inject constructor(
         private set
     var toastText by mutableStateOf<String?>(null)
         private set
+    var isSubmitting by mutableStateOf(false)
+        private set
+
+    private var captchaJob: Job? = null
+    private var loginJob: Job? = null
 
     private val urlPreGetParam = "/auth/login?type=mobile"
     private val urlGetParam = "/auth/loginByCoolApk"
@@ -55,8 +65,13 @@ class LoginViewModel @Inject constructor(
                 val response = result.getOrNull()
                 if (response != null) {
                     if (url == urlGetParam) {
-                        response.body()?.string()?.let {
-                            requestHash = Jsoup.parse(it).createRequestHash()
+                        val parsedHash = response.body()?.use { body ->
+                            Jsoup.parse(body.string()).createRequestHash()
+                        }
+                        if (parsedHash != null) {
+                            withContext(Dispatchers.Main) {
+                                requestHash = parsedHash
+                            }
                         }
                     }
                     val session = response.headers().values("Set-Cookie")
@@ -66,7 +81,9 @@ class LoginViewModel @Inject constructor(
                     if (session != null) {
                         SESSID = session
                     } else {
-                        toastText = "无法获取Cookie"
+                        withContext(Dispatchers.Main) {
+                            toastText = "无法获取Cookie"
+                        }
                         return@collect
                     }
                     if (url == urlPreGetParam) {
@@ -74,23 +91,33 @@ class LoginViewModel @Inject constructor(
                         onGetLoginParam(urlGetParam)
                     }
                 } else {
-                    toastText = result.exceptionOrNull()?.message ?: "response is null"
+                    withContext(Dispatchers.Main) {
+                        toastText = result.exceptionOrNull()?.message ?: "response is null"
+                    }
                     result.exceptionOrNull()?.printStackTrace()
                 }
             }
     }
 
     fun onGetCaptcha() {
+        captchaJob?.cancel()
         isGetCaptcha = true
         val timeStamp = System.currentTimeMillis().toString()
-        viewModelScope.launch(Dispatchers.IO) {
+        captchaJob = viewModelScope.launch(Dispatchers.IO) {
             networkRepo.getCaptcha("/auth/showCaptchaImage?$timeStamp")
                 .collect { result ->
                     val response = result.getOrNull()
                     if (response != null) {
-                        captchaImg = BitmapFactory.decodeStream(response.body()?.byteStream())
+                        val bitmap = response.body()?.use { body ->
+                            BitmapFactory.decodeStream(body.byteStream())
+                        }
+                        withContext(Dispatchers.Main) {
+                            captchaImg = bitmap
+                        }
                     } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
+                        withContext(Dispatchers.Main) {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                        }
                         result.exceptionOrNull()?.printStackTrace()
                     }
                 }
@@ -98,55 +125,86 @@ class LoginViewModel @Inject constructor(
     }
 
     var loginData = HashMap<String, String?>()
-    fun onLogin() {
+
+    fun onLogin(snapshot: Map<String, String?>? = null) {
+        if (isSubmitting) return
+        val payload = HashMap<String, String?>(snapshot ?: loginData)
+        val effectiveHash = payload["requestHash"]?.takeIf { it.isNotBlank() } ?: requestHash
+        if (effectiveHash.isBlank()) {
+            toastText = "登录参数初始化中，请稍后重试"
+            return
+        }
+        payload["requestHash"] = effectiveHash
+
+        isSubmitting = true
         isTryLogin = true
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.tryLogin(loginData)
-                .collect { result ->
-                    val response = result.getOrNull()
-                    response?.body()?.let {
-                        val login: LoginResponse = Gson().fromJson(
-                            response.body()?.string(),
-                            LoginResponse::class.java
-                        )
-                        if (login.status == 1) {
-                            val cookies = response.headers().values("Set-Cookie")
-                            val uid =
-                                cookies.find { it.startsWith("uid=") }?.split(";")
-                                    ?.getOrNull(0)
-                                    ?.replace("uid=", EMPTY_STRING)?.trim()
-                            val username =
-                                cookies.find { it.startsWith("username=") }?.split(";")
-                                    ?.getOrNull(0)?.replace("username=", EMPTY_STRING)?.trim()
-                            val token =
-                                cookies.findLast { it.startsWith("token=") }?.split(";")
-                                    ?.getOrNull(0)
-                                    ?.replace("token=", EMPTY_STRING)?.trim()
-                            if (!uid.isNullOrEmpty() && !username.isNullOrEmpty() && !token.isNullOrEmpty()) {
-                                userPreferencesRepository.apply {
-                                    setIsLogin(true)
-                                    setUid(uid)
-                                    setUsername(username)
-                                    setToken(token)
+        loginJob?.cancel()
+        loginJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                networkRepo.tryLogin(payload)
+                    .collect { result ->
+                        val response = result.getOrNull()
+                        val rawBody = response?.body()?.use { it.string() }
+                        val login = rawBody?.let {
+                            runCatching { SHARED_GSON.fromJson(it, LoginResponse::class.java) }.getOrNull()
+                        }
+                        if (response != null && login != null) {
+                            if (login.status == 1) {
+                                val cookies = response.headers().values("Set-Cookie")
+                                val uid =
+                                    cookies.find { it.startsWith("uid=") }?.split(";")
+                                        ?.getOrNull(0)
+                                        ?.replace("uid=", EMPTY_STRING)?.trim()
+                                val username =
+                                    cookies.find { it.startsWith("username=") }?.split(";")
+                                        ?.getOrNull(0)?.replace("username=", EMPTY_STRING)?.trim()
+                                val token =
+                                    cookies.findLast { it.startsWith("token=") }?.split(";")
+                                        ?.getOrNull(0)
+                                        ?.replace("token=", EMPTY_STRING)?.trim()
+                                if (!uid.isNullOrEmpty() && !username.isNullOrEmpty() && !token.isNullOrEmpty()) {
+                                    authSessionCoordinator.nextEpoch()
+                                    userPreferencesRepository.updateLoginSession(
+                                        uid = uid,
+                                        username = username,
+                                        token = token,
+                                    )
+                                } else {
+                                    withContext(Dispatchers.Main) {
+                                        toastText = "登录凭证解析失败，请重试"
+                                    }
+                                }
+                            } else {
+                                login.message?.let { message ->
+                                    withContext(Dispatchers.Main) {
+                                        toastText = message
+                                        when (message) {
+                                            "图形验证码不能为空", "图形验证码错误" -> onGetCaptcha()
+                                            "密码错误" -> if (captchaImg != null) onGetCaptcha()
+                                        }
+                                    }
                                 }
                             }
                         } else {
-                            login.message?.let {
-                                toastText = login.message
-                                when (login.message) {
-                                    "图形验证码不能为空", "图形验证码错误" -> onGetCaptcha()
-
-                                    "密码错误" -> if (captchaImg != null) onGetCaptcha()
-                                }
+                            withContext(Dispatchers.Main) {
+                                toastText = result.exceptionOrNull()?.message ?: "登录响应解析失败，请重试"
                             }
                         }
                     }
+            } finally {
+                withContext(Dispatchers.Main + NonCancellable) {
+                    isSubmitting = false
                 }
+            }
         }
     }
 
     fun reset() {
         toastText = null
+    }
+
+    companion object {
+        private val SHARED_GSON = Gson()
     }
 
 }

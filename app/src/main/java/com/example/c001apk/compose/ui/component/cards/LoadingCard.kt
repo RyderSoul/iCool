@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.logic.state.FooterState
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.logic.state.State
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/5
@@ -39,6 +40,7 @@ fun LoadingCard(
     onClick: (() -> Unit)? = null,
     isFeed: Boolean = false
 ) {
+    val ios = LocalIosColors.current
     when (state) {
         FooterState.Success, is LoadingState.Success<*> -> {
             Spacer(modifier = modifier.height(0.dp))
@@ -56,15 +58,15 @@ fun LoadingCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.2.dp,
                         strokeCap = StrokeCap.Round,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = "加载中…",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ios.labelSecondary,
                     )
                 }
             }
@@ -80,7 +82,7 @@ fun LoadingCard(
                 Text(
                     text = "— 已经到底啦 —",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = ios.labelTertiary,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -102,7 +104,7 @@ fun LoadingCard(
                     Text(
                         text = state.errMsg.ifBlank { "加载失败" },
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ios.labelSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -122,14 +124,14 @@ fun LoadingCard(
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.5.dp,
+                        strokeWidth = 2.4.dp,
                         strokeCap = StrokeCap.Round,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = "加载中…",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ios.labelSecondary,
                     )
                 }
             }
@@ -149,13 +151,13 @@ fun LoadingCard(
                     Icon(
                         imageVector = Icons.Outlined.Inbox,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        tint = ios.labelTertiary,
                         modifier = Modifier.size(36.dp),
                     )
                     Text(
                         text = "暂无内容",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ios.labelSecondary,
                         textAlign = TextAlign.Center,
                     )
                     if (onClick != null) {
@@ -182,13 +184,13 @@ fun LoadingCard(
                     Icon(
                         imageVector = Icons.Outlined.ErrorOutline,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                        tint = ios.accentRed.copy(alpha = 0.85f),
                         modifier = Modifier.size(32.dp),
                     )
                     Text(
                         text = state.errMsg.ifBlank { "加载失败" },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ios.labelSecondary,
                         textAlign = TextAlign.Center,
                     )
                     if (onClick != null) {

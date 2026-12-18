@@ -73,30 +73,41 @@ object CacheDataManager {
     }
 
     /**
-     * 清空方法
+     * 清空方法（按缓存所有者安全清理：Coil 内存/磁盘缓存 + 应用内部/外部缓存目录，跳过活跃的 image_cache 目录避免破坏 Coil Journal）。
      *
      * @param context
+     * @return 清理失败的条目数（0 表示全部成功）
      */
     @OptIn(ExperimentalCoilApi::class)
-    fun clearAllCache(context: Context) {
-        deleteDir(context.cacheDir)
+    fun clearAllCache(context: Context): Int {
+        val appContext = context.applicationContext
+        var failedCount = 0
+        val imageLoader = Coil.imageLoader(appContext)
+        imageLoader.memoryCache?.clear()
+        val coilDiskDir = imageLoader.diskCache?.directory?.toFile()?.canonicalFile
+        runCatching { imageLoader.diskCache?.clear() }
+            .onFailure { failedCount++ }
+        failedCount += clearDirContents(appContext.cacheDir, skipDir = coilDiskDir)
         if (Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED) {
-            deleteDir(context.externalCacheDir)
+            failedCount += clearDirContents(appContext.externalCacheDir, skipDir = coilDiskDir)
         }
-        Coil.imageLoader(context).memoryCache?.clear()
-        Coil.imageLoader(context).diskCache?.clear()
+        return failedCount
     }
 
-    private fun deleteDir(dir: File?): Boolean {
-        if (dir != null && dir.isDirectory()) {
-            dir.list()?.forEach { child ->
-                val success = deleteDir(File(dir, child))
-                if (!success) {
-                    return false
-                }
+    private fun clearDirContents(dir: File?, skipDir: File? = null): Int {
+        val children = dir?.listFiles() ?: return 0
+        var failedCount = 0
+        for (child in children) {
+            val canonical = runCatching { child.canonicalFile }.getOrNull()
+            if (skipDir != null && canonical == skipDir) continue
+            if (child.isDirectory) {
+                failedCount += clearDirContents(child, skipDir)
+            }
+            val deleted = runCatching { child.delete() }.getOrDefault(false)
+            if (!deleted && child.exists()) {
+                failedCount++
             }
         }
-        assert(dir != null)
-        return dir?.delete() ?: false
+        return failedCount
     }
 }

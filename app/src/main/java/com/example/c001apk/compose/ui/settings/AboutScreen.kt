@@ -40,11 +40,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.c001apk.compose.BuildConfig
 import com.example.c001apk.compose.R
-import com.example.c001apk.compose.constant.Constants.URL_SOURCE_CODE
+import com.example.c001apk.compose.constant.Constants.ICOOL_REPO_URL
+import com.example.c001apk.compose.constant.Constants.UPSTREAM_REPO_URL
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.settings.BasicListItem
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.IosSquircleIcon
 import com.example.c001apk.compose.ui.theme.LocalIosColors
@@ -110,7 +112,7 @@ fun AboutScreen(
                 modifier = Modifier
                     .size(88.dp)
                     .shadow(
-                        elevation = if (ios.isDark) 12.dp else 10.dp,
+                        elevation = if (ios.isPureBlack) 0.dp else if (ios.isDark) 12.dp else 10.dp,
                         shape = iconShape,
                         ambientColor = ios.accentGreen.copy(alpha = 0.28f),
                         spotColor = ios.accentGreen.copy(alpha = 0.34f),
@@ -136,25 +138,23 @@ fun AboutScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                style = MaterialTheme.typography.bodySmall,
+                text = "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = ios.labelSecondary,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "第三方酷安客户端 · 仅供学习与技术交流",
+                style = MaterialTheme.typography.labelMedium,
+                color = ios.labelTertiary,
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            IosGroupedCard(modifier = Modifier.fillMaxWidth()) {
-                BasicListItem(
-                    headlineText = stringResource(id = R.string.app_name),
-                    trailingText = "仅供学习测试",
-                    leadingIcon = {
-                        IosSquircleIcon(
-                            imageVector = Icons.Rounded.AllInclusive,
-                            backgroundColor = ios.accentGreen,
-                        )
-                    },
-                )
-                IosHairlineDivider(insetStart = 58.dp)
+            IosGroupedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(IosRadii.Card),
+            ) {
                 BasicListItem(
                     headlineText = "版本号",
                     trailingText = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})",
@@ -167,8 +167,8 @@ fun AboutScreen(
                 )
                 IosHairlineDivider(insetStart = 58.dp)
                 BasicListItem(
-                    headlineText = "源代码",
-                    supportingText = URL_SOURCE_CODE,
+                    headlineText = "源代码仓库",
+                    supportingText = ICOOL_REPO_URL,
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -177,11 +177,26 @@ fun AboutScreen(
                         )
                     },
                 ) {
-                    context.openInBrowser(URL_SOURCE_CODE)
+                    context.openInBrowser(ICOOL_REPO_URL)
+                }
+                IosHairlineDivider(insetStart = 58.dp)
+                BasicListItem(
+                    headlineText = "上游项目致谢",
+                    supportingText = UPSTREAM_REPO_URL,
+                    showChevron = true,
+                    leadingIcon = {
+                        IosSquircleIcon(
+                            imageVector = Icons.Rounded.AllInclusive,
+                            backgroundColor = ios.accentTeal,
+                        )
+                    },
+                ) {
+                    context.openInBrowser(UPSTREAM_REPO_URL)
                 }
                 IosHairlineDivider(insetStart = 58.dp)
                 BasicListItem(
                     headlineText = "开源许可",
+                    trailingText = "AGPL-3.0",
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(

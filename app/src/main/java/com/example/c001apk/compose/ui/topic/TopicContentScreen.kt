@@ -14,6 +14,7 @@ import com.example.c001apk.compose.util.makeToast
  */
 @Composable
 fun TopicContentScreen(
+    isActive: Boolean = true,
     refreshState: Boolean,
     resetRefreshState: () -> Unit,
     entityType: String,
@@ -29,7 +30,7 @@ fun TopicContentScreen(
     onReport: (String, ReportType) -> Unit,
     isScrollingUp: ((Boolean) -> Unit)? = null,
 ) {
-
+    val context = LocalContext.current
     val viewModel =
         hiltViewModel<TopicContentViewModel, TopicContentViewModel.ViewModelFactory>(key = title) { factory ->
             factory.create(url, title)
@@ -38,24 +39,24 @@ fun TopicContentScreen(
     if (entityType == "product" && title == "讨论") {
         LaunchedEffect(sortType) {
             if (sortType != viewModel.sortType) {
-                viewModel.sortType = sortType
-                viewModel.title = when (sortType) {
+                val newTitle = when (sortType) {
                     ProductSortType.REPLY -> "最近回复"
                     ProductSortType.HOT -> "热度排序"
                     ProductSortType.DATELINE -> "最新发布"
                 }
-                viewModel.url = "/page?url=/product/feedList?type=feed&id=$id&" + when (sortType) {
+                val newUrl = "/page?url=/product/feedList?type=feed&id=$id&" + when (sortType) {
                     ProductSortType.REPLY -> "ignoreEntityById=1"
                     ProductSortType.HOT -> "listType=rank_score"
                     ProductSortType.DATELINE -> "ignoreEntityById=1&listType=dateline_desc"
                 }
-                viewModel.refresh()
+                viewModel.switchProductSort(sortType, newTitle, newUrl)
             }
         }
     }
 
     CommonScreen(
         viewModel = viewModel,
+        isActive = isActive,
         refreshState = refreshState,
         resetRefreshState = resetRefreshState,
         paddingValues = paddingValues,
@@ -67,10 +68,10 @@ fun TopicContentScreen(
         isScrollingUp = isScrollingUp,
     )
 
-    val context = LocalContext.current
-    viewModel.toastText?.let{
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
-
 }

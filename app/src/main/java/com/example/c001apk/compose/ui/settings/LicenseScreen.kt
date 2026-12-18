@@ -76,8 +76,10 @@ fun LicenseScreen(
                     end = paddingValues.calculateRightPadding(layoutDirection),
                 ),
             contentPadding = PaddingValues(
-                horizontal = IosSpacing.ScreenHorizontal,
-                vertical = 16.dp + paddingValues.calculateBottomPadding().coerceAtLeast(0.dp),
+                start = IosSpacing.ScreenHorizontal,
+                end = IosSpacing.ScreenHorizontal,
+                top = 16.dp,
+                bottom = 16.dp + paddingValues.calculateBottomPadding().coerceAtLeast(0.dp),
             ),
         ) {
             item(key = "license_group") {
@@ -138,9 +140,9 @@ private val licenseList = listOf(
         LicenseType.Apache2
     ),
     LicenseItem(
-        "mikaelzero",
-        "mojito",
-        "https://github.com/mikaelzero/mojito",
+        "chrisbanes",
+        "haze",
+        "https://github.com/chrisbanes/haze",
         LicenseType.Apache2
     ),
     LicenseItem(

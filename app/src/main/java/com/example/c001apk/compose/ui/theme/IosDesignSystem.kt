@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -59,11 +62,21 @@ data class IosColors(
     val cardBorder: Color,
     val artworkBorder: Color,
     val artworkPlaceholder: Color,
+    val imageScrim: Color,
+    val swatchBorder: Color,
+    val mediaViewerBackdrop: Color,
+    val mediaViewerSurface: Color,
+    val mediaOverlayScrim: Color,
+    val mediaOverlayContent: Color,
     val glassTintBar: Color,
     val glassTintSurface: Color,
+    val hazeTintBar: Color,
+    val hazeTintSurface: Color,
     val glassBorderOuter: Color,
     val glassHighlightTop: Color,
     val glassHighlightBottom: Color,
+    val dockLensFill: Color,
+    val dockLensBorder: Color,
     val accentBlue: Color,
     val accentGreen: Color,
     val accentRed: Color,
@@ -89,11 +102,21 @@ val LightIosColors = IosColors(
     cardBorder = Color(0x0F000000),
     artworkBorder = Color(0x14000000),
     artworkPlaceholder = Color(0xFFE5E5EA),
+    imageScrim = Color.Transparent,
+    swatchBorder = Color(0x1F000000),
+    mediaViewerBackdrop = Color(0xFF000000),
+    mediaViewerSurface = Color(0xC71A1A1E),
+    mediaOverlayScrim = Color(0x99000000),
+    mediaOverlayContent = Color(0xFFFFFFFF),
     glassTintBar = Color(0xF2FAFAFC),
     glassTintSurface = Color(0xDBFFFFFF),
+    hazeTintBar = Color(0xA8FAFAFC),
+    hazeTintSurface = Color(0x8CFFFFFF),
     glassBorderOuter = Color(0x14000000),
     glassHighlightTop = Color(0xCCFFFFFF),
     glassHighlightBottom = Color(0x38FFFFFF),
+    dockLensFill = Color(0xEBFFFFFF),
+    dockLensBorder = Color(0x1C000000),
     accentBlue = Color(0xFF007AFF),
     accentGreen = Color(0xFF0F9D58),
     accentRed = Color(0xFFFF3B30),
@@ -119,11 +142,21 @@ val DarkIosColors = IosColors(
     cardBorder = Color(0x1CFFFFFF),
     artworkBorder = Color(0x1FFFFFFF),
     artworkPlaceholder = Color(0xFF2C2C2E),
+    imageScrim = Color(0x2D000000),
+    swatchBorder = Color(0x2EFFFFFF),
+    mediaViewerBackdrop = Color(0xFF000000),
+    mediaViewerSurface = Color(0xC71A1A1E),
+    mediaOverlayScrim = Color(0xA6000000),
+    mediaOverlayContent = Color(0xFFFFFFFF),
     glassTintBar = Color(0xEB1C1C1E),
     glassTintSurface = Color(0xEB242426),
+    hazeTintBar = Color(0xB31C1C1E),
+    hazeTintSurface = Color(0x991C1C1E),
     glassBorderOuter = Color(0x24FFFFFF),
     glassHighlightTop = Color(0x3DFFFFFF),
     glassHighlightBottom = Color(0x12FFFFFF),
+    dockLensFill = Color(0x26FFFFFF),
+    dockLensBorder = Color(0x38FFFFFF),
     accentBlue = Color(0xFF0A84FF),
     accentGreen = Color(0xFF30D158),
     accentRed = Color(0xFFFF453A),
@@ -142,18 +175,28 @@ val PureBlackIosColors = IosColors(
     surfaceCard = Color(0xFF0C0C0E),
     surfaceElevated = Color(0xFF16161A),
     surfaceSecondaryFill = Color(0xFF1E1E22),
-    labelPrimary = Color(0xFFF5FFFFFF),
+    labelPrimary = Color(0xF5FFFFFF),
     labelSecondary = Color(0x94EBEBF5),
     labelTertiary = Color(0x4AEBEBF5),
     separatorHairline = Color(0x2EFFFFFF),
     cardBorder = Color(0x26FFFFFF),
     artworkBorder = Color(0x1FFFFFFF),
     artworkPlaceholder = Color(0xFF16161A),
+    imageScrim = Color(0x33000000),
+    swatchBorder = Color(0x33FFFFFF),
+    mediaViewerBackdrop = Color(0xFF000000),
+    mediaViewerSurface = Color(0xCC121216),
+    mediaOverlayScrim = Color(0xB3000000),
+    mediaOverlayContent = Color(0xF5FFFFFF),
     glassTintBar = Color(0xF00C0C0E),
     glassTintSurface = Color(0xEE141416),
+    hazeTintBar = Color(0xBF0A0A0C),
+    hazeTintSurface = Color(0xB30A0A0C),
     glassBorderOuter = Color(0x24FFFFFF),
     glassHighlightTop = Color(0x2EFFFFFF),
     glassHighlightBottom = Color(0x0EFFFFFF),
+    dockLensFill = Color(0x24FFFFFF),
+    dockLensBorder = Color(0x38FFFFFF),
     accentBlue = Color(0xFF0A84FF),
     accentGreen = Color(0xFF30D158),
     accentRed = Color(0xFFFF453A),
@@ -164,11 +207,27 @@ val PureBlackIosColors = IosColors(
     accentIndigo = Color(0xFF5E5CE6),
 )
 
+enum class GlassEffectMode(val value: Int) {
+    LIGHTWEIGHT(0),
+    REALTIME(1),
+    OFF(2);
+
+    val isBlurEnabled: Boolean
+        get() = this != OFF
+
+    companion object {
+        fun fromValue(value: Int): GlassEffectMode =
+            entries.firstOrNull { it.value == value } ?: LIGHTWEIGHT
+    }
+}
+
 val LocalIosColors = staticCompositionLocalOf { LightIosColors }
 
 val LocalBottomBarHeight = compositionLocalOf { 0.dp }
 
 val LocalHazeState = compositionLocalOf<HazeState?> { null }
+
+val LocalGlassEffectMode = compositionLocalOf { GlassEffectMode.LIGHTWEIGHT }
 
 object IosRadii {
     val Badge = 6.dp
@@ -222,6 +281,23 @@ fun IosGroupedCard(
     }
 }
 
+@OptIn(ExperimentalHazeApi::class)
+fun Modifier.iosHazeChild(
+    state: HazeState,
+    style: HazeStyle,
+    glassMode: GlassEffectMode,
+): Modifier = this.hazeChild(
+    state = state,
+    style = style,
+) {
+    blurEnabled = glassMode.isBlurEnabled
+    inputScale = when (glassMode) {
+        GlassEffectMode.LIGHTWEIGHT -> HazeInputScale.Auto
+        GlassEffectMode.REALTIME -> HazeInputScale.Fixed(0.62f)
+        GlassEffectMode.OFF -> HazeInputScale.None
+    }
+}
+
 @Composable
 fun IosGlassSurface(
     modifier: Modifier = Modifier,
@@ -233,33 +309,42 @@ fun IosGlassSurface(
 ) {
     val ios = LocalIosColors.current
     val hazeState = LocalHazeState.current
-    val specularRimBrush = Brush.linearGradient(
-        colors = listOf(
-            if (ios.isDark) Color(0x4DFFFFFF) else Color(0xF2FFFFFF),
-            if (ios.isDark) Color(0x0DFFFFFF) else Color(0x26FFFFFF),
-            if (ios.isDark) Color(0x24FFFFFF) else Color(0x88FFFFFF),
+    val glassMode = LocalGlassEffectMode.current
+
+    val specularRimBrush = remember(ios.isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                if (ios.isDark) Color(0x4DFFFFFF) else Color(0xF2FFFFFF),
+                if (ios.isDark) Color(0x0DFFFFFF) else Color(0x26FFFFFF),
+                if (ios.isDark) Color(0x24FFFFFF) else Color(0x88FFFFFF),
+            )
         )
-    )
-    val surfaceSheenBrush = Brush.linearGradient(
-        colors = if (ios.isDark) {
-            listOf(Color(0x16FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF))
-        } else {
-            listOf(Color(0x30FFFFFF), Color(0x06FFFFFF), Color(0x16FFFFFF))
-        }
-    )
-    val hazeStyle = HazeStyle(
-        backgroundColor = ios.bgGrouped,
-        tint = HazeTint(
-            when {
-                ios.isPureBlack -> Color(0xA60A0A0C)
-                ios.isDark -> Color(0x8C1C1C1E)
-                else -> Color(0x7DFFFFFF)
+    }
+    val surfaceSheenBrush = remember(ios.isDark) {
+        Brush.linearGradient(
+            colors = if (ios.isDark) {
+                listOf(Color(0x16FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF))
+            } else {
+                listOf(Color(0x30FFFFFF), Color(0x06FFFFFF), Color(0x16FFFFFF))
             }
-        ),
-        blurRadius = blurRadius,
-        noiseFactor = 0.05f,
-        fallbackTint = HazeTint(containerColor),
-    )
+        )
+    }
+    val effectiveBlurRadius = remember(glassMode, blurRadius) {
+        when (glassMode) {
+            GlassEffectMode.LIGHTWEIGHT -> (blurRadius * 0.58f).coerceIn(10.dp, 15.dp)
+            GlassEffectMode.REALTIME -> blurRadius.coerceAtMost(22.dp)
+            GlassEffectMode.OFF -> 0.dp
+        }
+    }
+    val hazeStyle = remember(ios.bgGrouped, ios.hazeTintSurface, containerColor, effectiveBlurRadius, glassMode) {
+        HazeStyle(
+            backgroundColor = ios.bgGrouped,
+            tint = HazeTint(ios.hazeTintSurface),
+            blurRadius = effectiveBlurRadius,
+            noiseFactor = if (glassMode == GlassEffectMode.REALTIME) 0.025f else 0f,
+            fallbackTint = HazeTint(containerColor),
+        )
+    }
     val effectiveShadow = if (ios.isPureBlack) 0.dp else shadowElevation
 
     CompositionLocalProvider(LocalContentColor provides ios.labelPrimary) {
@@ -280,10 +365,11 @@ fun IosGlassSurface(
                 )
                 .clip(shape)
                 .then(
-                    if (hazeState != null) {
-                        Modifier.hazeChild(
+                    if (hazeState != null && glassMode.isBlurEnabled) {
+                        Modifier.iosHazeChild(
                             state = hazeState,
                             style = hazeStyle,
+                            glassMode = glassMode,
                         )
                     } else {
                         Modifier.background(containerColor, shape)

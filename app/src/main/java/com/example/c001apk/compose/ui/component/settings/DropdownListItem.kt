@@ -1,5 +1,6 @@
 package com.example.c001apk.compose.ui.component.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ fun <T> DropdownListItem(
     value: T?,
     leadingImageVector: ImageVector? = null,
     headlineText: String,
+    supportingText: String? = null,
     selections: List<SelectionItem<T>>,
     leadingIcon: (@Composable () -> Unit)? = null,
     onValueChanged: (index: Int, value: T) -> Unit,
@@ -54,6 +56,7 @@ fun <T> DropdownListItem(
 
     BasicListItem(
         headlineText = headlineText,
+        supportingText = supportingText,
         leadingImageVector = leadingImageVector,
         leadingIcon = leadingIcon,
         onClick = { dropdownMenuExpanded = true },
@@ -90,6 +93,7 @@ fun <T> DropdownListItem(
                     onDismissRequest = { dropdownMenuExpanded = false },
                     shape = RoundedCornerShape(16.dp),
                     containerColor = ios.surfaceCard,
+                    border = BorderStroke(0.5.dp, ios.cardBorder),
                 ) {
                     selections.forEachIndexed { index, selection ->
                         val isSelected = selection.value == value

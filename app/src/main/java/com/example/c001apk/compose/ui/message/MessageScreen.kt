@@ -2,8 +2,11 @@ package com.example.c001apk.compose.ui.message
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +47,7 @@ import com.example.c001apk.compose.ui.notification.NoticeType
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSectionHeader
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.ui.theme.LocalIosColors
@@ -110,11 +113,16 @@ fun MessageScreen(
                 )
             }
         ) {
+            val navBottomPadding = if (paddingValues.calculateBottomPadding() == 0.dp) {
+                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            } else {
+                0.dp
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = 8.dp,
-                    bottom = 16.dp + paddingValues.calculateBottomPadding() + LocalBottomBarHeight.current,
+                    bottom = 16.dp + paddingValues.calculateBottomPadding() + LocalBottomBarHeight.current + navBottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -149,19 +157,30 @@ fun MessageScreen(
                     )
                 }
 
-                item(key = "fff") {
-                    MessageFFFCard(
-                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
-                        fffList = viewModel.fffList,
-                        onViewFFFList = onViewFFFList,
-                    )
+                if (prefs.isLogin) {
+                    item(key = "fff") {
+                        MessageFFFCard(
+                            modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                            fffList = viewModel.fffList,
+                            onViewFFFList = onViewFFFList,
+                        )
+                    }
                 }
 
                 item(key = "widget") {
                     MessageWidgetCard(
                         modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                        isLogin = prefs.isLogin,
+                        onLogin = onLogin,
                         onViewFFFList = onViewFFFList,
                         onViewHistory = onViewHistory,
+                    )
+                }
+
+                item(key = "noticeSectionTitle") {
+                    IosSectionHeader(
+                        title = "互动通知",
+                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
                     )
                 }
 
@@ -170,17 +189,21 @@ fun MessageScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = IosSpacing.ScreenHorizontal),
-                        shape = RoundedCornerShape(IosRadii.GroupedCard),
+                        shape = RoundedCornerShape(IosRadii.Card),
                     ) {
                         repeat(5) { index ->
                             MessageListCard(
                                 background = backgroundList[index],
                                 imageVector = iconList[index],
                                 title = titleList[index],
-                                count = viewModel.badgeList.getOrNull(index),
+                                count = if (prefs.isLogin) viewModel.badgeList.getOrNull(index) else null,
                                 onViewNotice = {
-                                    viewModel.clearBadge(index)
-                                    onViewNotice(NoticeType.entries[index].name)
+                                    if (prefs.isLogin) {
+                                        viewModel.clearBadge(index)
+                                        onViewNotice(NoticeType.entries[index].name)
+                                    } else {
+                                        onLogin()
+                                    }
                                 },
                                 inGroup = true,
                             )
@@ -238,7 +261,7 @@ fun MessageScreen(
                         }
                     ) {
                         Text(
-                            text = stringResource(id = android.R.string.ok),
+                            text = "确定",
                             color = ios.accentRed,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -249,7 +272,7 @@ fun MessageScreen(
                         onClick = { showLogoutDialog = false }
                     ) {
                         Text(
-                            text = stringResource(id = android.R.string.cancel),
+                            text = "取消",
                             color = ios.labelSecondary,
                         )
                     }
@@ -278,7 +301,7 @@ fun MessageScreen(
                         }
                     ) {
                         Text(
-                            text = stringResource(id = android.R.string.ok),
+                            text = "确定",
                             color = ios.accentRed,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -289,7 +312,7 @@ fun MessageScreen(
                         onClick = { showDeleteDialog = false }
                     ) {
                         Text(
-                            text = stringResource(id = android.R.string.cancel),
+                            text = "取消",
                             color = ios.labelSecondary,
                         )
                     }
@@ -306,9 +329,11 @@ fun MessageScreen(
         }
     }
 
-    viewModel.toastText?.let {
-        context.makeToast(it)
-        viewModel.resetToastText()
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            context.makeToast(it)
+            viewModel.resetToastText()
+        }
     }
 
 }

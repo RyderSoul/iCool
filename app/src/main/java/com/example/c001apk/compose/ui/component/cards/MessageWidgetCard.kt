@@ -27,6 +27,7 @@ import com.example.c001apk.compose.ui.ffflist.FFFListType
 import com.example.c001apk.compose.ui.history.HistoryType
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSquircleIcon
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
@@ -44,6 +45,8 @@ private data class WidgetShortcut(
 @Composable
 fun MessageWidgetCard(
     modifier: Modifier = Modifier,
+    isLogin: Boolean = CookieUtil.isLogin,
+    onLogin: () -> Unit = {},
     onViewFFFList: (String?, String) -> Unit,
     onViewHistory: (String) -> Unit,
 ) {
@@ -67,8 +70,10 @@ fun MessageWidgetCard(
             imageVector = Icons.Outlined.MyLocation,
             accentColor = ios.accentTeal,
             onClick = {
-                if (CookieUtil.isLogin) {
+                if (isLogin) {
                     onViewFFFList(CookieUtil.uid, FFFListType.RECENT.name)
+                } else {
+                    onLogin()
                 }
             },
         ),
@@ -76,12 +81,14 @@ fun MessageWidgetCard(
 
     val bottomRow = listOf(
         WidgetShortcut(
-            title = "我的收藏",
+            title = "云端收藏",
             imageVector = Icons.Outlined.StarOutline,
             accentColor = ios.accentPurple,
             onClick = {
-                if (CookieUtil.isLogin) {
+                if (isLogin) {
                     onViewFFFList(null, FFFListType.COLLECTION.name)
+                } else {
+                    onLogin()
                 }
             },
         ),
@@ -90,8 +97,10 @@ fun MessageWidgetCard(
             imageVector = Icons.Outlined.FavoriteBorder,
             accentColor = ios.accentRed,
             onClick = {
-                if (CookieUtil.isLogin) {
+                if (isLogin) {
                     onViewFFFList(CookieUtil.uid, FFFListType.LIKE.name)
+                } else {
+                    onLogin()
                 }
             },
         ),
@@ -100,8 +109,10 @@ fun MessageWidgetCard(
             imageVector = Icons.Outlined.ChatBubbleOutline,
             accentColor = ios.accentGreen,
             onClick = {
-                if (CookieUtil.isLogin) {
+                if (isLogin) {
                     onViewFFFList(CookieUtil.uid, FFFListType.REPLY.name)
+                } else {
+                    onLogin()
                 }
             },
         ),
@@ -109,7 +120,7 @@ fun MessageWidgetCard(
 
     IosGroupedCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(IosRadii.Card),
     ) {
         WidgetShortcutRow(items = topRow)
         IosHairlineDivider(insetStart = 16.dp, insetEnd = 16.dp)

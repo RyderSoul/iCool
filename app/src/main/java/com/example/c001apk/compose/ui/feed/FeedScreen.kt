@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -101,10 +102,13 @@ import com.example.c001apk.compose.ui.component.cards.FeedReplyCard
 import com.example.c001apk.compose.ui.component.cards.FeedReplySortCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
+import com.example.c001apk.compose.ui.theme.GlassEffectMode
 import com.example.c001apk.compose.ui.theme.IosGlassSurface
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
 import com.example.c001apk.compose.ui.theme.LocalHazeState
 import com.example.c001apk.compose.ui.theme.LocalIosColors
+import com.example.c001apk.compose.ui.theme.iosHazeChild
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
 import com.example.c001apk.compose.util.Utils.richToString
@@ -118,7 +122,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.launch
 
 /**
@@ -146,6 +149,7 @@ fun FeedScreen(
         }
 
     val ios = LocalIosColors.current
+    val glassMode = LocalGlassEffectMode.current
     val prefs = LocalUserPreferences.current
     val isLogin = prefs.isLogin
     val context = LocalContext.current
@@ -169,11 +173,7 @@ fun FeedScreen(
 
     fun onShowTotalReply(id: String, uid: String, frid: String?) {
         openBottomSheet = true
-        viewModel.replyId = id
-        viewModel.replyUid = uid
-        viewModel.frid = frid
-        viewModel.resetReplyState()
-        viewModel.fetchTotalReply()
+        viewModel.openReplyThread(id, uid, frid)
     }
 
     fun setReplyType(index: Int) {
@@ -195,7 +195,14 @@ fun FeedScreen(
         }
     }
 
-    val articleList = remember(key1 = viewModel.feedState) { viewModel.articleList }
+    val articleList = viewModel.articleList
+
+    LaunchedEffect(viewModel.feedState, viewModel.isViewReply, viewModel.itemSize) {
+        if (viewModel.feedState is LoadingState.Success && viewModel.isViewReply) {
+            viewModel.isViewReply = false
+            lazyListState.scrollToItem(viewModel.itemSize)
+        }
+    }
 
     val replyLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
@@ -216,6 +223,9 @@ fun FeedScreen(
                     }
                 }
             }
+            if (!openBottomSheet) {
+                viewModel.isSheet = false
+            }
         }
 
     fun launchReply() {
@@ -229,19 +239,27 @@ fun FeedScreen(
         replyLauncher.launch(intent, options)
     }
 
-    val topBarHazeStyle = HazeStyle(
-        backgroundColor = ios.bgGrouped,
-        tint = HazeTint(
-            when {
-                ios.isPureBlack -> Color(0xB80A0A0C)
-                ios.isDark -> Color(0xA61C1C1E)
-                else -> Color(0x9EFAFAFC)
-            }
-        ),
-        blurRadius = 24.dp,
-        noiseFactor = 0.04f,
-        fallbackTint = HazeTint(ios.glassTintBar),
-    )
+    val topBarHazeStyle = remember(ios.bgGrouped, ios.hazeTintBar, ios.glassTintBar, glassMode) {
+        HazeStyle(
+            backgroundColor = ios.bgGrouped,
+            tint = HazeTint(ios.hazeTintBar),
+            blurRadius = when (glassMode) {
+                GlassEffectMode.LIGHTWEIGHT -> 15.dp
+                GlassEffectMode.REALTIME -> 22.dp
+                GlassEffectMode.OFF -> 0.dp
+            },
+            noiseFactor = if (glassMode == GlassEffectMode.REALTIME) 0.025f else 0f,
+            fallbackTint = HazeTint(ios.glassTintBar),
+        )
+    }
+    val bottomScrimBrush = remember(ios.bgGrouped, ios.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                ios.bgGrouped.copy(alpha = if (ios.isDark) 0.78f else 0.86f),
+            )
+        )
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -250,9 +268,16 @@ fun FeedScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .hazeChild(
-                        state = detailHazeState,
-                        style = topBarHazeStyle,
+                    .then(
+                        if (glassMode.isBlurEnabled) {
+                            Modifier.iosHazeChild(
+                                state = detailHazeState,
+                                style = topBarHazeStyle,
+                                glassMode = glassMode,
+                            )
+                        } else {
+                            Modifier.background(ios.glassTintBar)
+                        }
                     )
             ) {
                 TopAppBar(
@@ -402,16 +427,11 @@ fun FeedScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    ios.bgGrouped.copy(alpha = if (ios.isDark) 0.78f else 0.86f),
-                                )
-                            )
-                        )
+                        .background(bottomScrimBrush)
                 ) {
-                    CompositionLocalProvider(LocalHazeState provides detailHazeState) {
+                    CompositionLocalProvider(
+                        LocalHazeState provides if (glassMode.isBlurEnabled) detailHazeState else null
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -428,6 +448,7 @@ fun FeedScreen(
                             IosGlassSurface(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .widthIn(min = 96.dp)
                                     .height(54.dp),
                                 shape = CircleShape,
                                 containerColor = ios.glassTintSurface,
@@ -536,7 +557,10 @@ fun FeedScreen(
         PullToRefreshBox(
             modifier = Modifier
                 .fillMaxSize()
-                .haze(state = detailHazeState)
+                .then(
+                    if (glassMode.isBlurEnabled) Modifier.haze(state = detailHazeState)
+                    else Modifier
+                )
                 .padding(
                     end = paddingValues.calculateRightPadding(layoutDirection),
                     start = if (isCompat) paddingValues.calculateLeftPadding(layoutDirection) else 0.dp
@@ -636,6 +660,7 @@ fun FeedScreen(
                             FeedReplySortCard(
                                 replyCount = viewModel.replyCount,
                                 selected = selected,
+                                showTopGap = true,
                                 updateSortReply = { index ->
                                     setReplyType(index)
                                     if (shouldShowSortCard)
@@ -712,12 +737,6 @@ fun FeedScreen(
                                 }
                             }
                         }
-                        if (viewModel.isViewReply) {
-                            viewModel.isViewReply = false
-                            scope.launch {
-                                lazyListState.scrollToItem(viewModel.itemSize)
-                            }
-                        }
                     }
                 }
 
@@ -784,7 +803,7 @@ fun FeedScreen(
 
     fun resetBottomSheet() {
         openBottomSheet = false
-        viewModel.resetReplyState()
+        viewModel.resetReplyState(clearTarget = true)
     }
 
     if (openBottomSheet) {
@@ -834,11 +853,7 @@ fun FeedScreen(
                     },
                     isReply2Reply = !viewModel.frid.isNullOrEmpty(),
                     onShowTotalReply = { id, uid, frid ->
-                        viewModel.replyId = id
-                        viewModel.replyUid = uid
-                        viewModel.frid = frid
-                        viewModel.resetReplyState()
-                        viewModel.fetchTotalReply()
+                        viewModel.openReplyThread(id, uid, frid)
                     },
                     onReply = { rid, uid, username, _ ->
                         viewModel.isSheet = true
@@ -860,9 +875,11 @@ fun FeedScreen(
         }
     }
 
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 
 }
@@ -880,7 +897,7 @@ private fun FeedBottomPillAction(
             .height(44.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -12,7 +12,7 @@ data class CheckResponse(
     data class Data(
         val id: String?,
         val status: Int,
-        @SerializedName("message_status") val messageStatus: Int?,
+        @SerializedName("message_status") val messageStatus: String?,
         val uid: String,
         val username: String,
         val token: String,

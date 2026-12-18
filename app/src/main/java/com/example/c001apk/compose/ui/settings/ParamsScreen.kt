@@ -8,37 +8,43 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.c001apk.compose.constant.Constants
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.settings.BasicListItem
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSectionHeader
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.IosSquircleIcon
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.TokenDeviceUtils.encode
-import com.example.c001apk.compose.util.Utils.randomMacAddress
+import com.example.c001apk.compose.util.copyText
+import com.example.c001apk.compose.util.makeToast
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/1
@@ -50,9 +56,12 @@ fun ParamsScreen(
     onBackClick: () -> Unit
 ) {
     val ios = LocalIosColors.current
+    val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
-    val rememberScrollState = rememberScrollState()
+    val scrollState = rememberScrollState()
     val prefs = LocalUserPreferences.current
+    val cardShape = remember { RoundedCornerShape(IosRadii.Card) }
+    var showRegenerateDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -69,7 +78,7 @@ fun ParamsScreen(
                     },
                     title = {
                         Text(
-                            text = "设备参数",
+                            text = "设备伪装参数",
                             style = MaterialTheme.typography.titleLarge,
                             color = ios.labelPrimary,
                         )
@@ -86,7 +95,7 @@ fun ParamsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState)
+                .verticalScroll(scrollState)
                 .padding(
                     top = paddingValues.calculateTopPadding() + 14.dp,
                     start = paddingValues.calculateLeftPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
@@ -94,127 +103,106 @@ fun ParamsScreen(
                     bottom = paddingValues.calculateBottomPadding() + 24.dp,
                 ),
         ) {
-            IosSectionHeader(title = "版本信息")
-            IosGroupedCard(modifier = Modifier.fillMaxWidth()) {
+            IosSectionHeader(title = "客户端版本信息")
+            IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 ParamsItem(
-                    title = "Version Name",
+                    title = "客户端版本名（Version Name）",
                     data = prefs.versionName.ifEmpty { null },
                 ) {
-                    viewModel.setVersionName(it)
-                    viewModel.setUserAgent(
-                        "Dalvik/2.1.0 (Linux; U; Android ${prefs.androidVersion}; ${prefs.model} ${prefs.buildNumber}) (#Build; ${prefs.brand}; ${prefs.model}; ${prefs.buildNumber}; ${prefs.androidVersion}) +CoolMarket/$it-${prefs.versionCode}-${Constants.MODE}"
-                    )
+                    viewModel.updateDeviceParam(versionName = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "Api Version",
+                    title = "接口版本（API Version）",
                     data = prefs.apiVersion.ifEmpty { null },
                 ) {
-                    viewModel.setApiVersion(it)
+                    viewModel.updateDeviceParam(apiVersion = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "Version Code",
+                    title = "构建版本号（Version Code）",
                     data = prefs.versionCode.ifEmpty { null },
                 ) {
-                    viewModel.setVersionCode(it)
-                    viewModel.setUserAgent(
-                        "Dalvik/2.1.0 (Linux; U; Android ${prefs.androidVersion}; ${prefs.model} ${prefs.buildNumber}) (#Build; ${prefs.brand}; ${prefs.model}; ${prefs.buildNumber}; ${prefs.androidVersion}) +CoolMarket/${prefs.versionName}-$it-${Constants.MODE}"
-                    )
+                    viewModel.updateDeviceParam(versionCode = it)
                 }
             }
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
             IosSectionHeader(title = "设备硬件与系统")
-            IosGroupedCard(modifier = Modifier.fillMaxWidth()) {
+            IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 ParamsItem(
-                    title = "Manufacturer",
+                    title = "制造商（Manufacturer）",
                     data = prefs.manufacturer.ifEmpty { null },
                 ) {
-                    viewModel.setManufacturer(it)
-                    viewModel.setXAppDevice(
-                        encode("${prefs.szlmId}; ; ; ${randomMacAddress()}; $it; ${prefs.brand}; ${prefs.model}; ${prefs.buildNumber}; null")
-                    )
+                    viewModel.updateDeviceParam(manufacturer = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "Brand",
+                    title = "品牌（Brand）",
                     data = prefs.brand.ifEmpty { null },
                 ) {
-                    viewModel.setBrand(it)
-                    viewModel.setXAppDevice(
-                        encode("${prefs.szlmId}; ; ; ${randomMacAddress()}; ${prefs.manufacturer}; $it; ${prefs.model}; ${prefs.buildNumber}; null")
-                    )
-                    viewModel.setUserAgent(
-                        "Dalvik/2.1.0 (Linux; U; Android ${prefs.androidVersion}; ${prefs.model} ${prefs.buildNumber}) (#Build; $it; ${prefs.model}; ${prefs.buildNumber}; ${prefs.androidVersion}) +CoolMarket/${prefs.versionName}-${prefs.versionCode}-${Constants.MODE}"
-                    )
+                    viewModel.updateDeviceParam(brand = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "Model",
+                    title = "设备型号（Model）",
                     data = prefs.model.ifEmpty { null },
                 ) {
-                    viewModel.setModel(it)
-                    viewModel.setXAppDevice(
-                        encode("${prefs.szlmId}; ; ; ${randomMacAddress()}; ${prefs.manufacturer}; ${prefs.brand}; $it; ${prefs.buildNumber}; null")
-                    )
-                    viewModel.setUserAgent(
-                        "Dalvik/2.1.0 (Linux; U; Android ${prefs.androidVersion}; $it ${prefs.buildNumber}) (#Build; ${prefs.brand}; $it; ${prefs.buildNumber}; ${prefs.androidVersion}) +CoolMarket/${prefs.versionName}-${prefs.versionCode}-${Constants.MODE}"
-                    )
+                    viewModel.updateDeviceParam(model = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "BuildNumber",
+                    title = "系统构建号（Build Number）",
                     data = prefs.buildNumber.ifEmpty { null },
                 ) {
-                    viewModel.setBuildNumber(it)
-                    viewModel.setXAppDevice(
-                        encode("${prefs.szlmId}; ; ; ${randomMacAddress()}; ${prefs.manufacturer}; ${prefs.brand}; ${prefs.model}; $it; null")
-                    )
-                    viewModel.setUserAgent(
-                        "Dalvik/2.1.0 (Linux; U; Android ${prefs.androidVersion}; ${prefs.model} ${prefs.buildNumber}) (#Build; ${prefs.brand}; ${prefs.model}; $it; ${prefs.androidVersion}) +CoolMarket/${prefs.versionName}-${prefs.versionCode}-${Constants.MODE}"
-                    )
+                    viewModel.updateDeviceParam(buildNumber = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "SDK INT",
+                    title = "系统 API 级别（SDK INT）",
                     data = prefs.sdkInt.ifEmpty { null },
                 ) {
-                    viewModel.setSdkInt(it)
+                    viewModel.updateDeviceParam(sdkInt = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "Android Version",
+                    title = "Android 版本",
                     data = prefs.androidVersion.ifEmpty { null },
                 ) {
-                    viewModel.setAndroidVersion(it)
-                    viewModel.setUserAgent(
-                        "Dalvik/2.1.0 (Linux; U; Android $it; ${prefs.model} ${prefs.buildNumber}) (#Build; ${prefs.brand}; ${prefs.model}; ${prefs.buildNumber}; $it) +CoolMarket/${prefs.versionName}-${prefs.versionCode}-${Constants.MODE}"
-                    )
+                    viewModel.updateDeviceParam(androidVersion = it)
                 }
             }
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
-            IosSectionHeader(title = "请求标识")
-            IosGroupedCard(modifier = Modifier.fillMaxWidth()) {
-                ParamsItem(
-                    title = "User Agent",
-                    data = prefs.userAgent.ifEmpty { null },
-                )
+            IosSectionHeader(title = "生成请求标识（点击复制）")
+            IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                BasicListItem(
+                    headlineText = "User-Agent",
+                    supportingText = prefs.userAgent.ifEmpty { "尚未生成" },
+                ) {
+                    if (prefs.userAgent.isNotEmpty()) {
+                        context.copyText(prefs.userAgent)
+                    }
+                }
                 IosHairlineDivider(insetStart = 16.dp)
-                ParamsItem(
-                    title = "X-App-Device",
-                    data = prefs.xAppDevice.ifEmpty { null },
-                )
+                BasicListItem(
+                    headlineText = "X-App-Device",
+                    supportingText = prefs.xAppDevice.ifEmpty { "尚未生成" },
+                ) {
+                    if (prefs.xAppDevice.isNotEmpty()) {
+                        context.copyText(prefs.xAppDevice)
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
-            IosGroupedCard(modifier = Modifier.fillMaxWidth()) {
+            IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 BasicListItem(
-                    headlineText = "重新生成参数",
+                    headlineText = "重新随机生成设备参数",
+                    supportingText = "重置机型、构建号与随机设备指纹，保留已填 SZLM ID",
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -223,9 +211,53 @@ fun ParamsScreen(
                         )
                     },
                 ) {
-                    viewModel.regenerateParams()
+                    showRegenerateDialog = true
                 }
             }
+        }
+    }
+
+    if (showRegenerateDialog) {
+        AlertDialog(
+            shape = RoundedCornerShape(26.dp),
+            containerColor = ios.surfaceCard,
+            onDismissRequest = { showRegenerateDialog = false },
+            dismissButton = {
+                TextButton(onClick = { showRegenerateDialog = false }) {
+                    Text(text = "取消", color = ios.labelSecondary)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRegenerateDialog = false
+                        viewModel.regenerateParams()
+                        context.makeToast("已重新生成设备参数")
+                    }
+                ) {
+                    Text(
+                        text = "确认重置",
+                        color = ios.accentRed,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            title = {
+                Text(text = "重新生成设备参数？", color = ios.labelPrimary)
+            },
+            text = {
+                Text(
+                    text = "这会随机替换当前伪装机型与设备指纹，可能触发酷安重新校验登录状态。",
+                    color = ios.labelSecondary,
+                )
+            },
+        )
+    }
+
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
         }
     }
 }
@@ -240,7 +272,7 @@ fun ParamsItem(
 
     BasicListItem(
         headlineText = title,
-        supportingText = data,
+        supportingText = data ?: "未设置",
         showChevron = setData != null,
     ) {
         setData?.let {
@@ -248,18 +280,14 @@ fun ParamsItem(
         }
     }
 
-    when {
-        showDialog -> {
-            EditTextDialog(
-                data = data.orEmpty(),
-                title = title,
-                onDismiss = { showDialog = false },
-                setData = {
-                    if (setData != null) {
-                        setData(it)
-                    }
-                },
-            )
-        }
+    if (showDialog) {
+        EditTextDialog(
+            data = data.orEmpty(),
+            title = title,
+            onDismiss = { showDialog = false },
+            setData = {
+                setData?.invoke(it)
+            },
+        )
     }
 }

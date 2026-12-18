@@ -2,9 +2,13 @@ package com.example.c001apk.compose.ui.app
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +66,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.cards.AppInfoCard
@@ -69,7 +75,6 @@ import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.downloadApk
 import com.example.c001apk.compose.util.makeToast
@@ -96,6 +101,7 @@ fun AppScreen(
     onReport: (String, ReportType) -> Unit,
 ) {
     val ios = LocalIosColors.current
+    val isLogin = LocalUserPreferences.current.isLogin
     val viewModel =
         hiltViewModel<AppViewModel, AppViewModel.ViewModelFactory>(key = packageName) { factory ->
             factory.create(packageName)
@@ -114,6 +120,9 @@ fun AppScreen(
     var refreshState by remember { mutableStateOf(false) }
 
     val state = rememberCollapsingToolbarScaffoldState()
+    val isToolbarCollapsed by remember {
+        androidx.compose.runtime.derivedStateOf { state.toolbarState.progress < 0.25f }
+    }
 
     val windowInsets = WindowInsets.systemBars
     var isScrollingUp by remember { mutableStateOf(false) }
@@ -127,7 +136,7 @@ fun AppScreen(
         toolbar = {
             TopAppBar(
                 windowInsets = WindowInsets.systemBars
-                    .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                    .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                 navigationIcon = {
                     BackButton { onBackClick() }
                 },
@@ -146,7 +155,36 @@ fun AppScreen(
                 },
                 actions = {
                     if (viewModel.appState is LoadingState.Success) {
-                        Row(Modifier.wrapContentSize(Alignment.TopEnd)) {
+                        Row(
+                            modifier = Modifier.wrapContentSize(Alignment.TopEnd),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (isLogin) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 2.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (viewModel.isFollowed) ios.surfaceSecondaryFill
+                                            else MaterialTheme.colorScheme.primary
+                                        )
+                                        .clickable {
+                                            viewModel.onGetFollowApk()
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (viewModel.isFollowed) "已关注" else "+ 关注",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = if (viewModel.isFollowed) ios.labelSecondary
+                                        else MaterialTheme.colorScheme.onPrimary,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = {
                                     onSearch(viewModel.title, "apk", viewModel.id)
@@ -171,6 +209,7 @@ fun AppScreen(
                                     onDismissRequest = { dropdownMenuExpanded = false },
                                     shape = RoundedCornerShape(16.dp),
                                     containerColor = ios.surfaceCard,
+                                    border = BorderStroke(0.5.dp, ios.cardBorder),
                                 ) {
                                     if (isLogin) {
                                         DropdownMenuItem(
@@ -204,7 +243,7 @@ fun AppScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (state.toolbarState.progress < 0.25f) ios.glassTintBar else Color.Transparent,
+                    containerColor = if (isToolbarCollapsed) ios.glassTintBar else Color.Transparent,
                     scrolledContainerColor = ios.glassTintBar,
                 ),
             )
@@ -255,18 +294,28 @@ fun AppScreen(
                             ) {
                                 itemsIndexed(tabList) { index, tab ->
                                     val selected = pagerState.currentPage == index
+                                    val pillBg by animateColorAsState(
+                                        targetValue = if (selected) MaterialTheme.colorScheme.primary else ios.surfaceCard,
+                                        animationSpec = tween(180),
+                                        label = "appTabBg",
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .background(
-                                                color = if (selected) MaterialTheme.colorScheme.primary else ios.surfaceSecondaryFill,
+                                                color = pillBg,
                                                 shape = CircleShape,
+                                            )
+                                            .then(
+                                                if (selected) Modifier
+                                                else Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
                                             )
                                             .clickable {
                                                 if (pagerState.currentPage == index) {
                                                     refreshState = true
+                                                } else {
+                                                    scope.launch { pagerState.animateScrollToPage(index) }
                                                 }
-                                                scope.launch { pagerState.animateScrollToPage(index) }
                                             }
                                             .padding(horizontal = 14.dp, vertical = 6.dp),
                                         contentAlignment = Alignment.Center,
@@ -289,6 +338,7 @@ fun AppScreen(
                             state = pagerState,
                         ) { index ->
                             AppContentScreen(
+                                isActive = pagerState.currentPage == index,
                                 refreshState = refreshState,
                                 resetRefreshState = {
                                     refreshState = false
@@ -377,18 +427,19 @@ fun AppScreen(
         }
     }
 
-    when {
-        viewModel.downloadApk -> {
+    LaunchedEffect(viewModel.downloadApk) {
+        if (viewModel.downloadApk) {
+            val url = viewModel.downloadUrl
+            val fileName = "${viewModel.title}-${viewModel.versionName}-${viewModel.versionCode}.apk"
             viewModel.reset()
-            context.downloadApk(
-                viewModel.downloadUrl,
-                "${viewModel.title}-${viewModel.versionName}-${viewModel.versionCode}.apk",
-            )
+            context.downloadApk(url, fileName)
         }
     }
 
-    viewModel.toastText?.let {
-        context.makeToast(it)
-        viewModel.resetToastText()
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 }

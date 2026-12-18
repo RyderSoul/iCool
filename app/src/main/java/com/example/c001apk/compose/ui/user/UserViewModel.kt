@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.logic.repository.BlackListRepo
 import com.example.c001apk.compose.logic.repository.NetworkRepo
@@ -14,8 +15,10 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/4
@@ -35,29 +38,49 @@ class UserViewModel @AssistedInject constructor(
     var userState by mutableStateOf<LoadingState<HomeFeedResponse.Data>>(LoadingState.Loading)
         private set
 
+    private var profileJob: Job? = null
+    private var profileGeneration = 0L
+
     init {
         fetchUserProfile()
     }
 
-    lateinit var username: String
+    var username: String = EMPTY_STRING
     var isBlocked by mutableStateOf(false)
 
     private fun fetchUserProfile() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.getUserSpace(uid)
+        profileJob?.cancel()
+        val generation = ++profileGeneration
+        val requestUid = uid
+        profileJob = viewModelScope.launch(Dispatchers.IO) {
+            networkRepo.getUserSpace(requestUid)
                 .collect { state ->
-                    userState = state
+                    if (generation != profileGeneration) return@collect
                     if (state is LoadingState.Success) {
                         val response = state.response
-                        uid = response.uid.orEmpty()
-                        username = response.username.orEmpty()
-                        isBlocked = blackListRepo.checkUid(uid)
-                        if (isBlocked)
-                            loadingState = LoadingState.Error("$username is blocked")
-                        else
-                            fetchData()
+                        val nextUid = response.uid.orEmpty()
+                        val nextUsername = response.username.orEmpty()
+                        val blocked = if (nextUid.isNotEmpty()) blackListRepo.checkUid(nextUid) else false
+                        withContext(Dispatchers.Main) {
+                            if (generation != profileGeneration) return@withContext
+                            uid = nextUid
+                            username = nextUsername
+                            isBlocked = blocked
+                            userState = state
+                            isRefreshing = false
+                            if (blocked) {
+                                loadingState = LoadingState.Error("$nextUsername is blocked")
+                            } else {
+                                fetchData()
+                            }
+                        }
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            if (generation != profileGeneration) return@withContext
+                            userState = state
+                            isRefreshing = false
+                        }
                     }
-                    isRefreshing = false
                 }
         }
     }
@@ -112,23 +135,32 @@ class UserViewModel @AssistedInject constructor(
     }
 
     override fun handleFollowResponse(follow: Int): Boolean {
-        val response = (userState as LoadingState.Success).response.copy(isFollow = follow)
-        userState = LoadingState.Success(response)
+        val current = (userState as? LoadingState.Success)?.response ?: return true
+        userState = LoadingState.Success(current.copy(isFollow = follow))
         return true
     }
 
-    override fun handleResponse(response: List<HomeFeedResponse.Data>): List<HomeFeedResponse.Data>? {
-        isEnd = response.lastOrNull()?.entityTemplate == "noMoreDataCard"
+    override fun handleLoadMore(response: List<HomeFeedResponse.Data>): List<HomeFeedResponse.Data>? {
+        if (response.lastOrNull()?.entityTemplate == "noMoreDataCard") {
+            isEnd = true
+        }
         return null
     }
 
     override fun onBlockUser(uid: String) {
+        val wasBlocked = isBlocked
+        val targetUid = uid.ifBlank { this.uid }
+        if (targetUid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            if (isBlocked)
-                blackListRepo.deleteUid(uid)
+            if (wasBlocked)
+                blackListRepo.deleteUid(targetUid)
             else
-                blackListRepo.saveUid(uid)
-            isBlocked = !isBlocked
+                blackListRepo.saveUid(targetUid)
+            withContext(Dispatchers.Main) {
+                if (this@UserViewModel.uid == targetUid) {
+                    isBlocked = !wasBlocked
+                }
+            }
         }
     }
 

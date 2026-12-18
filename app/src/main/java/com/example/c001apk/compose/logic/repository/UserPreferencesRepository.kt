@@ -98,6 +98,76 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setPaletteStyle(value: Int) = userPreferencesDataSource.setPaletteStyle(value)
 
+    suspend fun setGlassEffectMode(value: Int) = userPreferencesDataSource.setGlassEffectMode(value)
+
+    suspend fun updateLoginSession(
+        uid: String,
+        username: String,
+        token: String,
+        userAvatar: String? = null,
+    ) = userPreferencesDataSource.updateLoginSession(
+        uid = uid,
+        username = username,
+        token = token,
+        userAvatar = userAvatar,
+    )
+
+    suspend fun updateLoginSessionIfMatches(
+        expectedUid: String,
+        expectedToken: String,
+        uid: String,
+        username: String,
+        token: String,
+        userAvatar: String? = null,
+        epochCheck: () -> Boolean,
+    ): Boolean = userPreferencesDataSource.updateLoginSessionIfMatches(
+        expectedUid = expectedUid,
+        expectedToken = expectedToken,
+        uid = uid,
+        username = username,
+        token = token,
+        userAvatar = userAvatar,
+        epochCheck = epochCheck,
+    )
+
+    suspend fun clearLoginSessionIfMatches(
+        expectedUid: String,
+        expectedToken: String,
+        epochCheck: () -> Boolean,
+    ): Boolean = userPreferencesDataSource.clearLoginSessionIfMatches(
+        expectedUid = expectedUid,
+        expectedToken = expectedToken,
+        epochCheck = epochCheck,
+    )
+
+    suspend fun clearLoginSession() = userPreferencesDataSource.clearLoginSession()
+
+    suspend fun updateProfileInfo(
+        userAvatar: String,
+        username: String,
+        level: String,
+        experience: String,
+        nextLevelExperience: String,
+    ) = userPreferencesDataSource.updateProfileInfo(
+        userAvatar = userAvatar,
+        username = username,
+        level = level,
+        experience = experience,
+        nextLevelExperience = nextLevelExperience,
+    )
+
+    suspend fun updateSZLMIdAndDevice(
+        szlmId: String,
+        xAppDevice: String?,
+    ) = userPreferencesDataSource.updateSZLMIdAndDevice(
+        szlmId = szlmId,
+        xAppDevice = xAppDevice,
+    )
+
+    suspend fun updateCustom(
+        transform: (com.example.c001apk.compose.logic.datastore.UserPreferencesCompat) -> com.example.c001apk.compose.logic.datastore.UserPreferencesCompat
+    ) = userPreferencesDataSource.updateCustom(transform)
+
     suspend fun updateDeviceParams(
         versionName: String,
         versionCode: String,

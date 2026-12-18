@@ -17,7 +17,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebSettingsCompat
@@ -25,7 +28,10 @@ import androidx.webkit.WebViewFeature
 import com.example.c001apk.compose.constant.Constants.APP_ID
 import com.example.c001apk.compose.constant.Constants.UTF8
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.ui.webview.ActionType
+import com.example.c001apk.compose.util.HeaderSanitizer
+import com.example.c001apk.compose.util.WebCookieCleaner
 import com.example.c001apk.compose.util.copyText
 import com.example.c001apk.compose.util.decode
 import com.example.c001apk.compose.util.makeToast
@@ -53,8 +59,35 @@ fun WebView(
     onShowSnackbar: (String) -> Unit,
 ) {
 
+    val ios = LocalIosColors.current
     val prefs = LocalUserPreferences.current
-    val isDarkMode = prefs.isDarkMode()
+    val isDarkMode = ios.isDark
+    val canvasColorArgb = ios.bgCanvas.toArgb()
+    val sanitizedUserAgent = HeaderSanitizer.safeUserAgent(
+        userAgent = prefs.userAgent,
+        versionName = prefs.versionName,
+        versionCode = prefs.versionCode,
+    )
+    val latestOnFinishLogin by rememberUpdatedState(onFinishLogin)
+    val latestOnFinish by rememberUpdatedState(onFinish)
+    val latestOnUpdateProgress by rememberUpdatedState(onUpdateProgress)
+    val latestOnUpdateTitle by rememberUpdatedState(onUpdateTitle)
+    val latestOnShowSnackbar by rememberUpdatedState(onShowSnackbar)
+
+    fun syncWebViewTheme(webView: WebView) {
+        webView.setBackgroundColor(canvasColorArgb)
+        runCatching {
+            if (SDK_INT >= 32 && WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, isDarkMode)
+            }
+            if (SDK_INT < 33 && WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+                WebSettingsCompat.setForceDark(
+                    webView.settings,
+                    if (isDarkMode) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF
+                )
+            }
+        }
+    }
 
     AndroidView(
         modifier = modifier.fillMaxSize(),
@@ -68,7 +101,7 @@ fun WebView(
                 settings.apply {
                     javaScriptEnabled = true
                     blockNetworkImage = false
-                    mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                     domStorageEnabled = true
                     setSupportZoom(true)
                     builtInZoomControls = true
@@ -81,55 +114,57 @@ fun WebView(
                     javaScriptCanOpenWindowsAutomatically = true
                     loadsImagesAutomatically = true
                     allowFileAccess = false
-                    userAgentString = prefs.userAgent
-                    if (SDK_INT >= 32) {
-                        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-                            WebSettingsCompat.setAlgorithmicDarkeningAllowed(this, true)
+                    userAgentString = sanitizedUserAgent
+                }
+                syncWebViewTheme(this)
+
+                var isReleased = false
+
+                val applyCookiesAndLoad: () -> Unit = {
+                    if (!isReleased) {
+                        val cm = CookieManager.getInstance()
+                        if (prefs.isLogin) {
+                            cm.setCookie(".coolapk.com", "DID=${prefs.szlmId}")
+                            cm.setCookie(".coolapk.com", "forward=https://www.coolapk.com")
+                            cm.setCookie(".coolapk.com", "displayVersion=v14")
+                            cm.setCookie(".coolapk.com", "uid=${prefs.uid}")
+                            cm.setCookie(".coolapk.com", "username=${prefs.username}")
+                            cm.setCookie(".coolapk.com", "token=${prefs.token}")
+                        } else {
+                            WebCookieCleaner.clearCoolapkCookies()
                         }
-                    } else {
-                        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
-                            if (isDarkMode) {
-                                WebSettingsCompat.setForceDark(
-                                    this,
-                                    WebSettingsCompat.FORCE_DARK_ON
-                                )
-                            }
-                        }
+                        loadUrl(url, mapOf("X-Requested-With" to APP_ID))
                     }
                 }
 
-                CookieManager.getInstance().let {
-                    it.setAcceptCookie(true)
-                    it.setAcceptThirdPartyCookies(this@apply, true)
-                    if (prefs.isLogin) {
-                        it.removeAllCookies { }
-                        it.setCookie(".coolapk.com", "DID=${prefs.szlmId}")
-                        it.setCookie(".coolapk.com", "forward=https://www.coolapk.com")
-                        it.setCookie(".coolapk.com", "displayVersion=v14")
-                        it.setCookie(".coolapk.com", "uid=${prefs.uid}")
-                        it.setCookie(".coolapk.com", "username=${prefs.username}")
-                        it.setCookie(".coolapk.com", "token=${prefs.token}")
-                    }
+                CookieManager.getInstance().let { cm ->
+                    cm.setAcceptCookie(true)
+                    cm.setAcceptThirdPartyCookies(this@apply, true)
                 }
 
-                setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
-                    val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype).decode
+                setDownloadListener { downloadUrl, userAgent, contentDisposition, mimetype, _ ->
+                    if (isReleased) return@setDownloadListener
+                    val fileName = URLUtil.guessFileName(downloadUrl, contentDisposition, mimetype).decode
                     MaterialAlertDialogBuilder(context).apply {
                         setTitle("确定下载文件吗？")
                         setMessage(fileName)
                         setNeutralButton("外部打开") { _, _ ->
-                            context.openInBrowser(url)
+                            context.openInBrowser(downloadUrl)
                         }
-                        setNegativeButton(android.R.string.cancel, null)
-                        setPositiveButton(android.R.string.ok) { _, _ ->
+                        setNegativeButton("取消", null)
+                        setPositiveButton("确定") { _, _ ->
                             try {
-                                val request = DownloadManager.Request(Uri.parse(url))
+                                val cookieHeader = CookieManager.getInstance().getCookie(downloadUrl)
+                                    ?.let { HeaderSanitizer.sanitizeHeaderValue(it) }
+                                val safeDownloadUa = HeaderSanitizer.safeUserAgent(userAgent)
+                                val request = DownloadManager.Request(Uri.parse(downloadUrl))
                                     .setMimeType(mimetype)
-                                    .addRequestHeader(
-                                        "cookie",
-                                        CookieManager.getInstance().getCookie(url)
-                                    )
-                                    .addRequestHeader("User-Agent", userAgent)
+                                    .apply {
+                                        if (!cookieHeader.isNullOrEmpty()) {
+                                            addRequestHeader("cookie", cookieHeader)
+                                        }
+                                    }
+                                    .addRequestHeader("User-Agent", safeDownloadUa)
                                     .setTitle(fileName)
                                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                     .setDestinationInExternalPublicDir(
@@ -141,7 +176,7 @@ fun WebView(
                                 downloadManager.enqueue(request)
                             } catch (e: Exception) {
                                 context.makeToast("下载失败")
-                                context.copyText(url)
+                                context.copyText(downloadUrl)
                                 e.printStackTrace()
                             }
                         }
@@ -153,13 +188,14 @@ fun WebView(
                     override fun shouldOverrideUrlLoading(
                         webView: WebView?, request: WebResourceRequest?
                     ): Boolean {
+                        if (isReleased) return true
 
                         request?.let {
                             val requestUrl = request.url.toString()
 
                             if (isLogin && requestUrl == "https://www.coolapk.com/") {
-                                val cookie = CookieManager.getInstance().getCookie(requestUrl)
-                                onFinishLogin(cookie)
+                                val cookie = CookieManager.getInstance().getCookie(requestUrl).orEmpty()
+                                latestOnFinishLogin(cookie)
                             }
 
                             try {
@@ -187,7 +223,7 @@ fun WebView(
                                 }
                                 // 处理自定义scheme协议
                                 if (!requestUrl.startsWith("http")) {
-                                    onShowSnackbar(requestUrl)
+                                    latestOnShowSnackbar(requestUrl)
                                     return true
                                 }
                             } catch (e: Exception) {
@@ -201,23 +237,37 @@ fun WebView(
                 webChromeClient = object : WebChromeClient() {
                     override fun onCloseWindow(window: WebView?) {
                         super.onCloseWindow(window)
-                        onFinish()
+                        if (!isReleased) latestOnFinish()
                     }
 
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                        onUpdateProgress(newProgress / 100f)
+                        if (!isReleased) latestOnUpdateProgress(newProgress / 100f)
                     }
 
                     override fun onReceivedTitle(view: WebView, title: String) {
                         super.onReceivedTitle(view, title)
-                        onUpdateTitle(title)
+                        if (!isReleased) latestOnUpdateTitle(title)
                     }
                 }
 
-                loadUrl(url, mapOf("X-Requested-With" to APP_ID))
+                tag = { isReleased = true }
+                applyCookiesAndLoad()
             }
         },
+        onRelease = { webView ->
+            (webView.tag as? Function0<*>)?.invoke()
+            webView.tag = null
+            webView.setDownloadListener(null)
+            webView.stopLoading()
+            webView.webChromeClient = null
+            webView.webViewClient = WebViewClient()
+            webView.destroy()
+        },
         update = { webView ->
+            syncWebViewTheme(webView)
+            if (webView.settings.userAgentString != sanitizedUserAgent) {
+                webView.settings.userAgentString = sanitizedUserAgent
+            }
 
             when (actionType) {
                 ActionType.REFRESH -> {

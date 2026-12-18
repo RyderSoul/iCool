@@ -15,8 +15,10 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/21
@@ -35,6 +37,9 @@ class CollectionViewModel @AssistedInject constructor(
 
     override suspend fun customFetchData() =
         networkRepo.getFollowList("/v6/collection/itemList", null, id, null, page, lastItem)
+
+    private var infoJob: Job? = null
+    private var infoGeneration = 0L
 
     init {
         fetchInfo()
@@ -72,15 +77,22 @@ class CollectionViewModel @AssistedInject constructor(
     }
 
     private fun fetchInfo() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.getFeedContent("/v6/collection/detail?id=$id")
+        infoJob?.cancel()
+        val generation = ++infoGeneration
+        val requestId = id
+        infoJob = viewModelScope.launch(Dispatchers.IO) {
+            networkRepo.getFeedContent("/v6/collection/detail?id=$requestId")
                 .collect { state ->
-                    collectionState = state
-                    if (state is LoadingState.Success) {
-                        title = state.response.title.orEmpty()
-                        fetchData()
+                    if (generation != infoGeneration) return@collect
+                    withContext(Dispatchers.Main) {
+                        if (generation != infoGeneration) return@withContext
+                        collectionState = state
+                        if (state is LoadingState.Success) {
+                            title = state.response.title.orEmpty()
+                            fetchData()
+                        }
+                        isRefreshing = false
                     }
-                    isRefreshing = false
                 }
         }
     }

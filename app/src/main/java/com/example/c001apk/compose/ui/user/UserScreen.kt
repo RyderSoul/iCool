@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,11 +53,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.component.FooterCard
 import com.example.c001apk.compose.ui.component.ItemCard
@@ -64,8 +66,8 @@ import com.example.c001apk.compose.ui.component.cards.UserInfoCard
 import com.example.c001apk.compose.ui.theme.IosGlassIconButton
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.DateUtils.timeStamp2Date
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
@@ -94,6 +96,8 @@ fun UserScreen(
 ) {
 
     val ios = LocalIosColors.current
+    val bottomBarHeight = LocalBottomBarHeight.current
+    val isLogin = LocalUserPreferences.current.isLogin
     val layoutDirection = LocalLayoutDirection.current
     val context = LocalContext.current
     val state = rememberPullToRefreshState()
@@ -119,7 +123,7 @@ fun UserScreen(
             Column {
                 TopAppBar(
                     windowInsets = WindowInsets.systemBars
-                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     navigationIcon = {
                         Box(modifier = Modifier.padding(start = 8.dp)) {
                             IosGlassIconButton(
@@ -189,12 +193,13 @@ fun UserScreen(
                                         expanded = dropdownMenuExpanded,
                                         onDismissRequest = { dropdownMenuExpanded = false },
                                         containerColor = ios.surfaceCard,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(0.5.dp, ios.cardBorder),
                                     ) {
                                         listOf("复制主页链接", "分享主页", "详细资料")
                                             .forEachIndexed { index, menu ->
                                                 DropdownMenuItem(
-                                                    text = { Text(menu) },
+                                                    text = { Text(menu, color = ios.labelPrimary) },
                                                     onClick = {
                                                         dropdownMenuExpanded = false
                                                         when (index) {
@@ -214,7 +219,8 @@ fun UserScreen(
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    if (viewModel.isBlocked) "取消屏蔽" else "屏蔽用户"
+                                                    text = if (viewModel.isBlocked) "取消屏蔽" else "屏蔽用户",
+                                                    color = ios.labelPrimary,
                                                 )
                                             },
                                             onClick = {
@@ -268,6 +274,7 @@ fun UserScreen(
                     modifier = Modifier.align(Alignment.TopCenter),
                     isRefreshing = viewModel.isRefreshing,
                     state = state,
+                    containerColor = ios.surfaceElevated,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -276,7 +283,9 @@ fun UserScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(bottom = 16.dp + paddingValues.calculateBottomPadding()),
+                contentPadding = PaddingValues(
+                    bottom = 16.dp + paddingValues.calculateBottomPadding() + bottomBarHeight
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 state = lazyListState
             ) {
@@ -364,7 +373,7 @@ fun UserScreen(
                     onClick = { showUserInfoDialog = false }
                 ) {
                     Text(
-                        text = stringResource(id = android.R.string.ok),
+                        text = "确定",
                         color = ios.accentBlue,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -414,9 +423,11 @@ fun UserScreen(
         )
     }
 
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 
 }

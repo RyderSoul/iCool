@@ -60,6 +60,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,10 +74,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -92,7 +94,9 @@ import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import coil.request.ImageRequest
+import com.example.c001apk.compose.ui.theme.PureBlackIosColors
 import com.example.c001apk.compose.util.CookieUtil
+import com.example.c001apk.compose.util.HeaderSanitizer
 import com.example.c001apk.compose.util.ImageShowUtil
 import com.example.c001apk.compose.util.NetWorkUtil
 import kotlinx.coroutines.Job
@@ -148,7 +152,11 @@ class ImageViewerActivity : ComponentActivity() {
         val initialPosition = intent.getIntExtra(EXTRA_INITIAL_POSITION, 0)
             .coerceIn(0, items.lastIndex)
         val cookie = intent.getStringExtra(EXTRA_COOKIE)
+            ?.let { HeaderSanitizer.sanitizeHeaderValue(it) }
+            ?.takeIf { it.isNotEmpty() }
         val userAgent = intent.getStringExtra(EXTRA_USER_AGENT)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { HeaderSanitizer.safeUserAgent(it) }
 
         val autoLoadOrigin = when (CookieUtil.imageQuality) {
             0 -> NetWorkUtil.isWifiConnected()
@@ -228,12 +236,12 @@ private fun ImageViewerScreen(
 
     var showChrome by remember { mutableStateOf(true) }
     var isPagerScrollEnabled by remember { mutableStateOf(true) }
-    var backgroundAlpha by remember { mutableFloatStateOf(1f) }
+    val backgroundAlphaState = remember { mutableFloatStateOf(1f) }
     var isDraggingDismiss by remember { mutableStateOf(false) }
 
     LaunchedEffect(pagerState.currentPage) {
         isPagerScrollEnabled = true
-        backgroundAlpha = 1f
+        backgroundAlphaState.floatValue = 1f
         isDraggingDismiss = false
     }
 
@@ -246,7 +254,13 @@ private fun ImageViewerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = backgroundAlpha)),
+            .drawBehind {
+                drawRect(
+                    PureBlackIosColors.mediaViewerBackdrop.copy(
+                        alpha = backgroundAlphaState.floatValue.coerceIn(0f, 1f)
+                    )
+                )
+            },
     ) {
         HorizontalPager(
             state = pagerState,
@@ -266,11 +280,11 @@ private fun ImageViewerScreen(
                 hasDistinctOrigin = item.hasDistinctOrigin,
                 cookie = cookie,
                 userAgent = userAgent,
+                backgroundAlphaState = backgroundAlphaState,
                 onLoadOrigin = { originOverrideMap[page] = true },
                 onToggleChrome = { showChrome = !showChrome },
-                onGestureStateChanged = { canScrollPager, alpha, draggingDismiss ->
+                onGestureDiscreteStateChanged = { canScrollPager, draggingDismiss ->
                     isPagerScrollEnabled = canScrollPager
-                    backgroundAlpha = alpha
                     isDraggingDismiss = draggingDismiss
                 },
                 onDismiss = onClose,
@@ -328,9 +342,10 @@ private fun ZoomableImagePage(
     hasDistinctOrigin: Boolean,
     cookie: String?,
     userAgent: String?,
+    backgroundAlphaState: MutableFloatState,
     onLoadOrigin: () -> Unit,
     onToggleChrome: () -> Unit,
-    onGestureStateChanged: (canScrollPager: Boolean, backgroundAlpha: Float, draggingDismiss: Boolean) -> Unit,
+    onGestureDiscreteStateChanged: (canScrollPager: Boolean, draggingDismiss: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -345,6 +360,7 @@ private fun ZoomableImagePage(
     var animJob by remember { mutableStateOf<Job?>(null) }
     var retryTrigger by remember { mutableIntStateOf(0) }
 
+    val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val latestOnToggleChrome by rememberUpdatedState(onToggleChrome)
     val latestOnDismiss by rememberUpdatedState(onDismiss)
 
@@ -387,32 +403,42 @@ private fun ZoomableImagePage(
         }
     }
 
-    val dismissFraction = if (containerSize.height > 0) {
-        (dismissOffsetY / (containerSize.height * 0.45f)).coerceIn(0f, 1f)
-    } else {
-        0f
+    val canScrollPager by remember {
+        derivedStateOf { scale <= 1.01f && dismissOffsetY <= 1f }
     }
-    val dismissScale = 1f - dismissFraction * 0.18f
+    val draggingDismiss by remember {
+        derivedStateOf { dismissOffsetY > 1f }
+    }
 
-    LaunchedEffect(isCurrentPage, scale, dismissOffsetY, dismissFraction) {
+    LaunchedEffect(isCurrentPage, canScrollPager, draggingDismiss) {
         if (isCurrentPage) {
-            onGestureStateChanged(
-                scale <= 1.01f && dismissOffsetY <= 1f,
-                1f - dismissFraction,
-                dismissOffsetY > 1f,
-            )
+            onGestureDiscreteStateChanged(canScrollPager, draggingDismiss)
+        }
+    }
+
+    fun updateDismissOffset(nextY: Float) {
+        dismissOffsetY = nextY
+        if (latestIsCurrentPage) {
+            val fraction = if (containerSize.height > 0) {
+                (nextY / (containerSize.height * 0.45f)).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            backgroundAlphaState.floatValue = 1f - fraction
         }
     }
 
     val imageRequest = remember(displayUrl, cookie, userAgent, retryTrigger) {
+        val safeUa = userAgent?.takeIf { it.isNotBlank() }?.let { HeaderSanitizer.safeUserAgent(it) }
+        val safeCookie = cookie?.let { HeaderSanitizer.sanitizeHeaderValue(it) }?.takeIf { it.isNotEmpty() }
         ImageRequest.Builder(context)
             .data(displayUrl)
             .apply {
-                if (!userAgent.isNullOrBlank()) {
-                    addHeader("User-Agent", userAgent)
+                if (!safeUa.isNullOrBlank()) {
+                    addHeader("User-Agent", safeUa)
                 }
-                if (!cookie.isNullOrBlank()) {
-                    addHeader("Cookie", cookie)
+                if (!safeCookie.isNullOrBlank()) {
+                    addHeader("Cookie", safeCookie)
                 }
                 if (retryTrigger > 0) {
                     setParameter("retry_trigger", retryTrigger, memoryCacheKey = null)
@@ -464,7 +490,7 @@ private fun ZoomableImagePage(
                                 panChange
                             scale = newScale
                             offset = clampOffset(rawOffset, newScale)
-                            dismissOffsetY = 0f
+                            updateDismissOffset(0f)
                             event.changes.forEach { it.consume() }
                         } else if (scale > 1.01f || mode == GestureMode.TRANSFORM) {
                             val panChange = event.calculatePan()
@@ -490,7 +516,7 @@ private fun ZoomableImagePage(
                             }
                             if (mode == GestureMode.DISMISS) {
                                 change.consume()
-                                dismissOffsetY = (dismissOffsetY + delta.y).coerceAtLeast(0f)
+                                updateDismissOffset((dismissOffsetY + delta.y).coerceAtLeast(0f))
                             }
                         }
                     } while (event.changes.any { it.pressed })
@@ -509,7 +535,7 @@ private fun ZoomableImagePage(
                                         stiffness = Spring.StiffnessMedium,
                                     ),
                                 ) {
-                                    dismissOffsetY = value
+                                    updateDismissOffset(value)
                                 }
                             }
                         }
@@ -585,12 +611,20 @@ private fun ZoomableImagePage(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    val fraction = if (containerSize.height > 0) {
+                        (dismissOffsetY / (containerSize.height * 0.45f)).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    val dismissScale = 1f - fraction * 0.18f
                     scaleX = scale * dismissScale
                     scaleY = scale * dismissScale
                     translationX = offset.x
                     translationY = offset.y + dismissOffsetY
                 },
         ) {
+            val viewerContent = PureBlackIosColors.mediaOverlayContent
+            val viewerBackdrop = PureBlackIosColors.mediaViewerBackdrop
             when (painter.state) {
                 is AsyncImagePainter.State.Loading -> {
                     Box(
@@ -598,8 +632,8 @@ private fun ZoomableImagePage(
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(
-                            color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.2f),
+                            color = viewerContent,
+                            trackColor = viewerContent.copy(alpha = 0.2f),
                             strokeWidth = 3.dp,
                             modifier = Modifier.size(38.dp),
                         )
@@ -616,10 +650,10 @@ private fun ZoomableImagePage(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Color.Black.copy(alpha = 0.6f))
+                                .background(viewerBackdrop.copy(alpha = 0.6f))
                                 .border(
                                     width = 1.dp,
-                                    color = Color.White.copy(alpha = 0.14f),
+                                    color = viewerContent.copy(alpha = 0.14f),
                                     shape = RoundedCornerShape(20.dp),
                                 )
                                 .padding(horizontal = 24.dp, vertical = 20.dp),
@@ -627,12 +661,12 @@ private fun ZoomableImagePage(
                             Icon(
                                 imageVector = Icons.Rounded.BrokenImage,
                                 contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.8f),
+                                tint = viewerContent.copy(alpha = 0.8f),
                                 modifier = Modifier.size(34.dp),
                             )
                             Text(
                                 text = "图片加载失败",
-                                color = Color.White.copy(alpha = 0.88f),
+                                color = viewerContent.copy(alpha = 0.88f),
                                 fontSize = 14.sp,
                             )
                             Row(
@@ -641,7 +675,7 @@ private fun ZoomableImagePage(
                                 Surface(
                                     onClick = { retryTrigger++ },
                                     shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.16f),
+                                    color = viewerContent.copy(alpha = 0.16f),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(
@@ -654,12 +688,12 @@ private fun ZoomableImagePage(
                                         Icon(
                                             imageVector = Icons.Rounded.Refresh,
                                             contentDescription = null,
-                                            tint = Color.White,
+                                            tint = viewerContent,
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Text(
                                             text = "重试",
-                                            color = Color.White,
+                                            color = viewerContent,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                         )
@@ -669,11 +703,11 @@ private fun ZoomableImagePage(
                                     Surface(
                                         onClick = onLoadOrigin,
                                         shape = CircleShape,
-                                        color = Color.White.copy(alpha = 0.24f),
+                                        color = viewerContent.copy(alpha = 0.24f),
                                     ) {
                                         Text(
                                             text = "加载原图",
-                                            color = Color.White,
+                                            color = viewerContent,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             modifier = Modifier.padding(
@@ -703,6 +737,9 @@ private fun ViewerTopBar(
     showOriginBadge: Boolean,
     onClose: () -> Unit,
 ) {
+    val viewerContent = PureBlackIosColors.mediaOverlayContent
+    val viewerPillFill = PureBlackIosColors.mediaViewerBackdrop.copy(alpha = 0.48f)
+    val viewerPillBorder = viewerContent.copy(alpha = 0.14f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -712,17 +749,17 @@ private fun ViewerTopBar(
         Surface(
             onClick = onClose,
             shape = CircleShape,
-            color = Color.Black.copy(alpha = 0.48f),
+            color = viewerPillFill,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .size(40.dp)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                .border(1.dp, viewerPillBorder, CircleShape),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "关闭",
-                    tint = Color.White,
+                    tint = viewerContent,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -733,13 +770,13 @@ private fun ViewerTopBar(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.48f))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                    .background(viewerPillFill)
+                    .border(1.dp, viewerPillBorder, CircleShape)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(
                     text = "${currentIndex + 1} / $totalCount",
-                    color = Color.White,
+                    color = viewerContent,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -751,13 +788,13 @@ private fun ViewerTopBar(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.48f))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                    .background(viewerPillFill)
+                    .border(1.dp, viewerPillBorder, CircleShape)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
                     text = "原图",
-                    color = Color.White.copy(alpha = 0.92f),
+                    color = viewerContent.copy(alpha = 0.92f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -776,6 +813,7 @@ private fun ViewerBottomBar(
     onShare: () -> Unit,
     onCopyUrl: () -> Unit,
 ) {
+    val viewerContent = PureBlackIosColors.mediaOverlayContent
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -788,10 +826,10 @@ private fun ViewerBottomBar(
             Surface(
                 onClick = onViewOrigin,
                 shape = CircleShape,
-                color = Color(0xFF1A1A1E).copy(alpha = 0.78f),
+                color = PureBlackIosColors.mediaViewerSurface,
                 modifier = Modifier.border(
                     width = 1.dp,
-                    color = Color.White.copy(alpha = 0.18f),
+                    color = viewerContent.copy(alpha = 0.18f),
                     shape = CircleShape,
                 ),
             ) {
@@ -803,12 +841,12 @@ private fun ViewerBottomBar(
                     Icon(
                         imageVector = Icons.Rounded.HighQuality,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = viewerContent,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
                         text = "查看原图",
-                        color = Color.White,
+                        color = viewerContent,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -822,10 +860,10 @@ private fun ViewerBottomBar(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF1A1A1E).copy(alpha = 0.78f))
+                .background(PureBlackIosColors.mediaViewerSurface)
                 .border(
                     width = 1.dp,
-                    color = Color.White.copy(alpha = 0.14f),
+                    color = viewerContent.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(28.dp),
                 )
                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -862,6 +900,7 @@ private fun ViewerActionItem(
     label: String,
     onClick: () -> Unit,
 ) {
+    val viewerContent = PureBlackIosColors.mediaOverlayContent
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -873,13 +912,13 @@ private fun ViewerActionItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = Color.White,
+            tint = viewerContent,
             modifier = Modifier.size(20.dp),
         )
         Spacer(modifier = Modifier.size(3.dp))
         Text(
             text = label,
-            color = Color.White.copy(alpha = 0.9f),
+            color = viewerContent.copy(alpha = 0.9f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
         )

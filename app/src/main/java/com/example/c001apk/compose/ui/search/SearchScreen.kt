@@ -57,7 +57,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -298,8 +297,9 @@ fun SearchScreen(
                         },
                     ) {
                         Text(
-                            text = stringResource(id = android.R.string.ok),
+                            text = "确定",
                             color = ios.accentRed,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 },
@@ -307,7 +307,10 @@ fun SearchScreen(
                     TextButton(
                         onClick = { showClearDialog = false },
                     ) {
-                        Text(text = stringResource(id = android.R.string.cancel))
+                        Text(
+                            text = "取消",
+                            color = ios.labelSecondary,
+                        )
                     }
                 },
                 title = {

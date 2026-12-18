@@ -11,17 +11,69 @@ import com.alibaba.sdk.android.oss.ServiceException
 import com.alibaba.sdk.android.oss.callback.OSSCompletedCallback
 import com.alibaba.sdk.android.oss.common.OSSLog
 import com.alibaba.sdk.android.oss.common.auth.OSSStsTokenCredentialProvider
+import com.alibaba.sdk.android.oss.internal.OSSAsyncTask
 import com.alibaba.sdk.android.oss.model.ObjectMetadata
 import com.alibaba.sdk.android.oss.model.PutObjectRequest
 import com.alibaba.sdk.android.oss.model.PutObjectResult
 import com.example.c001apk.compose.logic.model.OSSUploadPrepareResponse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Created by bggRGjQaUbCoE on 2024/5/7
  */
 object OssUploadUtil {
+
+    internal fun dispatchBatchUploads(
+        totalCount: Int,
+        onAllSuccess: (Int) -> Unit,
+        onFailureOnce: () -> Unit,
+        onDispatchError: (Throwable) -> Unit = {},
+        startTask: (index: Int, onTaskSuccess: () -> Unit, onTaskFailure: () -> Unit) -> (() -> Unit)?,
+    ) {
+        if (totalCount <= 0) {
+            onFailureOnce()
+            return
+        }
+        val completedCount = AtomicInteger(0)
+        val hasFailed = AtomicBoolean(false)
+        val notifyFailureOnce: () -> Unit = {
+            if (hasFailed.compareAndSet(false, true)) {
+                onFailureOnce()
+            }
+        }
+        val cancelHandles = ArrayList<() -> Unit>(totalCount)
+        try {
+            for (index in 0 until totalCount) {
+                if (hasFailed.get()) return
+                val cancelHandle = startTask(
+                    index,
+                    {
+                        if (!hasFailed.get() && completedCount.incrementAndGet() == totalCount) {
+                            onAllSuccess(totalCount - 1)
+                        }
+                    },
+                    {
+                        notifyFailureOnce()
+                    },
+                )
+                if (cancelHandle != null) {
+                    cancelHandles.add(cancelHandle)
+                }
+            }
+        } catch (e: CancellationException) {
+            cancelHandles.forEach { runCatching { it() } }
+            throw e
+        } catch (e: Throwable) {
+            cancelHandles.forEach { runCatching { it() } }
+            notifyFailureOnce()
+            onDispatchError(e)
+        }
+    }
+
     suspend fun ossUpload(
         context: Context,
         responseData: OSSUploadPrepareResponse.Data,
@@ -32,7 +84,22 @@ object OssUploadUtil {
         iOnFailure: () -> Unit,
         closeDialog: () -> Unit,
     ) {
+        val hasFailed = AtomicBoolean(false)
+        val notifyFailureOnce: () -> Unit = {
+            if (hasFailed.compareAndSet(false, true)) {
+                iOnFailure()
+            }
+        }
         try {
+            val totalCount = minOf(uriList.size, responseData.fileInfo.size, typeList.size, md5List.size)
+            if (totalCount <= 0 || md5List.take(totalCount).any { it == null }) {
+                withContext(Dispatchers.Main) {
+                    closeDialog()
+                }
+                notifyFailureOnce()
+                return
+            }
+
             val accessKeyId = responseData.uploadPrepareInfo.accessKeyId
             val accessKeySecret = responseData.uploadPrepareInfo.accessKeySecret
             val securityToken = responseData.uploadPrepareInfo.securityToken
@@ -52,17 +119,27 @@ object OssUploadUtil {
                 accessKeySecret,
                 securityToken
             )
-            val oss = OSSClient(context, endPoint, credentialProvider, conf)
+            val oss = OSSClient(context.applicationContext, endPoint, credentialProvider, conf)
 
-            uriList.forEachIndexed { index, uri ->
+            var dispatchFailure: Throwable? = null
+            dispatchBatchUploads(
+                totalCount = totalCount,
+                onAllSuccess = iOnSuccess,
+                onFailureOnce = notifyFailureOnce,
+                onDispatchError = { dispatchFailure = it },
+            ) { index, onTaskSuccess, onTaskFailure ->
+                val uri = uriList[index]
+                val fileInfo = responseData.fileInfo[index]
+                val mimeType = typeList[index]
+                val md5Bytes = md5List[index]!!
                 val put = PutObjectRequest(
                     bucket,
-                    responseData.fileInfo[index].uploadFileName,
+                    fileInfo.uploadFileName,
                     uri
                 )
                 val metadata = ObjectMetadata()
-                metadata.contentType = typeList[index]
-                metadata.contentMD5 = Base64.encodeToString(md5List[index], Base64.DEFAULT).trim()
+                metadata.contentType = mimeType
+                metadata.contentMD5 = Base64.encodeToString(md5Bytes, Base64.DEFAULT).trim()
                 metadata.setHeader(
                     "x-oss-callback",
                     "eyJjYWxsYmFja0JvZHlUeXBlIjoiYXBwbGljYXRpb25cL2pzb24iLCJjYWxsYmFja0hvc3QiOiJhcGkuY29vbGFway5jb20iLCJjYWxsYmFja1VybCI6Imh0dHBzOlwvXC9hcGkuY29vbGFway5jb21cL3Y2XC9jYWxsYmFja1wvbW9iaWxlT3NzVXBsb2FkU3VjY2Vzc0NhbGxiYWNrP2NoZWNrQXJ0aWNsZUNvdmVyUmVzb2x1dGlvbj0wJnZlcnNpb25Db2RlPTIxMDIwMzEiLCJjYWxsYmFja0JvZHkiOiJ7XCJidWNrZXRcIjoke2J1Y2tldH0sXCJvYmplY3RcIjoke29iamVjdH0sXCJoYXNQcm9jZXNzXCI6JHt4OnZhcjF9fSJ9"
@@ -74,24 +151,32 @@ object OssUploadUtil {
                         put("callbackUrl", callbackUrl)
                         put("callbackHost", Uri.parse(callbackUrl).host ?: "developer.coolapk.com")
                         put("callbackBodyType", "application/json")
-                        put("callbackBody", "filename=${responseData.fileInfo[index].name}")
+                        put("callbackBody", "filename=${fileInfo.name}")
                     }
                 }
-                oss.asyncPutObject(put, OSSCallBack(
-                    iOnSuccess = {
-                        iOnSuccess(index)
-                    },
-                    iOnFailure = {
-                        iOnFailure()
-                    }
-                ))
+                val task: OSSAsyncTask<PutObjectResult>? = oss.asyncPutObject(
+                    put,
+                    OSSCallBack(
+                        iOnSuccess = onTaskSuccess,
+                        iOnFailure = onTaskFailure,
+                    )
+                )
+                task?.let { { it.cancel() } }
             }
-        } catch (e: Exception) {
-            closeDialog()
-            e.message?.let {
+            dispatchFailure?.let { e ->
                 withContext(Dispatchers.Main) {
-                    context.makeToast(it)
+                    closeDialog()
+                    e.message?.let { context.makeToast(it) }
                 }
+                e.printStackTrace()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            notifyFailureOnce()
+            withContext(Dispatchers.Main) {
+                closeDialog()
+                e.message?.let { context.makeToast(it) }
             }
             e.printStackTrace()
         }

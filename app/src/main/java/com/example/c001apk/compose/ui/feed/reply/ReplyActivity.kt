@@ -4,12 +4,16 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -17,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.View.OnTouchListener
 import android.view.View.VISIBLE
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
@@ -30,12 +35,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -43,17 +51,27 @@ import androidx.viewpager2.widget.ViewPager2
 import coil.load
 import com.example.c001apk.compose.BuildConfig
 import com.example.c001apk.compose.R
+import com.example.c001apk.compose.ThemeMode
+import com.example.c001apk.compose.ThemeType
+import com.example.c001apk.compose.constant.Constants
 import com.example.c001apk.compose.databinding.ActivityReplyBinding
 import com.example.c001apk.compose.databinding.ItemCaptchaBinding
+import com.example.c001apk.compose.logic.datastore.UserPreferencesCompat
 import com.example.c001apk.compose.logic.model.OSSUploadPrepareModel
+import com.example.c001apk.compose.logic.repository.UserPreferencesRepository
 import com.example.c001apk.compose.ui.feed.reply.emoji.EmojiPagerAdapter
+import com.example.c001apk.compose.ui.theme.DarkIosColors
+import com.example.c001apk.compose.ui.theme.IosColors
+import com.example.c001apk.compose.ui.theme.LightIosColors
+import com.example.c001apk.compose.ui.theme.PureBlackIosColors
+import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.CookieUtil.materialYou
 import com.example.c001apk.compose.util.EmojiTextWatcher
 import com.example.c001apk.compose.util.EmojiUtils
 import com.example.c001apk.compose.util.EmojiUtils.coolBList
 import com.example.c001apk.compose.util.EmojiUtils.emojiList
 import com.example.c001apk.compose.util.FastDeleteAtUserKeyListener
-import com.example.c001apk.compose.util.OSSUtil.getImageDimensionsAndMD5
+import com.example.c001apk.compose.util.OSSUtil
 import com.example.c001apk.compose.util.OSSUtil.toHex
 import com.example.c001apk.compose.util.OnTextInputListener
 import com.example.c001apk.compose.util.OssUploadUtil.ossUpload
@@ -63,12 +81,13 @@ import com.example.c001apk.compose.view.SmoothInputLayout
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.elevation.SurfaceColors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
+import kotlin.math.abs
 
 
 /*
@@ -94,6 +113,9 @@ class ReplyActivity : AppCompatActivity(),
     View.OnClickListener, OnTouchListener, SmoothInputLayout.OnVisibilityChangeListener,
     SmoothInputLayout.OnKeyboardChangeListener {
 
+    @Inject
+    lateinit var userPreferencesRepository: UserPreferencesRepository
+
     private lateinit var binding: ActivityReplyBinding
     private val viewModel by viewModels<ReplyViewModel>()
     private val type: String? by lazy { intent.getStringExtra("type") }
@@ -107,7 +129,9 @@ class ReplyActivity : AppCompatActivity(),
     private val imm by lazy {
         getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
     }
-    private val color by lazy { SurfaceColors.SURFACE_1.getColor(this) }
+    private var currentIos: IosColors = if (CookieUtil.isDarkMode) DarkIosColors else LightIosColors
+    private var currentAccentArgb: Int = currentIos.accentGreen.toArgb()
+    private val indicatorDividers = ArrayList<View>()
     private val recentList = ArrayList<List<Pair<String, Int>>>()
     private val list = listOf(recentList, emojiList, coolBList)
     private lateinit var pickMultipleMedia: ActivityResultLauncher<PickVisualMediaRequest>
@@ -116,10 +140,16 @@ class ReplyActivity : AppCompatActivity(),
     private var typeList = ArrayList<String>()
     private var md5List = ArrayList<ByteArray?>()
     private var dialog: AlertDialog? = null
+    private var emojiTextWatcher: EmojiTextWatcher? = null
     private lateinit var atTopicResultLauncher: ActivityResultLauncher<Intent>
     private var isFromAt = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        delegate.localNightMode = if (CookieUtil.isDarkMode) {
+            AppCompatDelegate.MODE_NIGHT_YES
+        } else {
+            AppCompatDelegate.MODE_NIGHT_NO
+        }
         if (materialYou)
             DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
@@ -133,10 +163,10 @@ class ReplyActivity : AppCompatActivity(),
         initEditText()
         initPage()
         initEmojiPanel()
+        applyIosSheetColors(currentIos, currentAccentArgb)
         initObserve()
         initPhotoPick()
         initAtUser()
-
     }
 
     private fun initAtUser() {
@@ -170,69 +200,82 @@ class ReplyActivity : AppCompatActivity(),
         pickMultipleMedia =
             registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
                 if (uris.isNotEmpty()) {
-                    runCatching {
-                        uris.forEach { uri ->
-                            if (uriList.size == 9) {
-                                Toast.makeText(this, "最多选择9张图片", Toast.LENGTH_SHORT).show()
-                                return@registerForActivityResult
+                    val remaining = (9 - uriList.size).coerceAtLeast(0)
+                    if (remaining == 0) {
+                        Toast.makeText(this, "最多选择 9 张图片", Toast.LENGTH_SHORT).show()
+                        return@registerForActivityResult
+                    }
+                    if (uris.size > remaining) {
+                        Toast.makeText(this, "最多选择 9 张图片", Toast.LENGTH_SHORT).show()
+                    }
+                    val targetUris = uris.take(remaining)
+                    lifecycleScope.launch {
+                        runCatching {
+                            val preparedList = OSSUtil.prepareImagesForUpload(contentResolver, targetUris)
+                            if (preparedList.isEmpty()) {
+                                makeToast("无法读取所选图片信息")
+                                return@launch
                             }
+                            val thumbRadiusPx = 10.dp.toFloat()
+                            preparedList.forEach { prepared ->
+                                val md5Hex = prepared.md5.toHex()
+                                val mime = prepared.mimeType
+                                val ext = if (mime.startsWith("image/")) mime.substring(6) else "jpg"
 
-                            val result = getImageDimensionsAndMD5(contentResolver, uri)
-                            val md5Byte = result.second
-                            val md5 = md5Byte?.toHex() ?: ""
-                            val width = result.first?.first ?: 0
-                            val height = result.first?.second ?: 0
-                            val type = result.first?.third ?: ""
-
-                            typeList.add(type)
-                            md5List.add(md5Byte)
-                            imageList.add(
-                                OSSUploadPrepareModel(
-                                    name = "${
-                                        UUID.randomUUID().toString().replace("-", "")
-                                    }.${if (type.startsWith("image/")) type.substring(6) else type}",
-                                    resolution = "${width}x${height}",
-                                    md5 = md5,
+                                typeList.add(mime)
+                                md5List.add(prepared.md5)
+                                imageList.add(
+                                    OSSUploadPrepareModel(
+                                        name = "${UUID.randomUUID().toString().replace("-", "")}.$ext",
+                                        resolution = "${prepared.width}x${prepared.height}",
+                                        md5 = md5Hex,
+                                    )
                                 )
-                            )
-                            uriList.add(uri)
+                                uriList.add(prepared.uri)
 
-                            val imageView = ImageView(this).apply {
-                                layoutParams = LinearLayout.LayoutParams(
-                                    (65.dp * width.toFloat() / height.toFloat()).toInt(), 65.dp
-                                ).apply {
-                                    setMargins(5.dp, 0, 0, 0)
-                                }
-                                setOnClickListener {
-                                    with(binding.imageLayout.indexOfChild(this)) {
-                                        binding.imageLayout.removeViewAt(this)
-                                        uriList.removeAt(this)
-                                        typeList.removeAt(this)
-                                        md5List.removeAt(this)
-                                        imageList.removeAt(this)
-                                        binding.imageLayout.isVisible = uriList.isNotEmpty()
+                                val safeH = prepared.height.coerceAtLeast(1)
+                                val thumbWidth = (65.dp * prepared.width.toFloat() / safeH.toFloat())
+                                    .toInt()
+                                    .coerceIn(48.dp, 140.dp)
+                                val imageView = ImageView(this@ReplyActivity).apply {
+                                    scaleType = ImageView.ScaleType.CENTER_CROP
+                                    clipToOutline = true
+                                    outlineProvider = object : ViewOutlineProvider() {
+                                        override fun getOutline(view: View, outline: Outline) {
+                                            outline.setRoundRect(0, 0, view.width, view.height, thumbRadiusPx)
+                                        }
+                                    }
+                                    layoutParams = LinearLayout.LayoutParams(thumbWidth, 65.dp).apply {
+                                        setMargins(6.dp, 0, 0, 0)
+                                    }
+                                    setOnClickListener {
+                                        val idx = binding.imageLayout.indexOfChild(this)
+                                        if (idx in uriList.indices) {
+                                            binding.imageLayout.removeViewAt(idx)
+                                            uriList.removeAt(idx)
+                                            typeList.removeAt(idx)
+                                            md5List.removeAt(idx)
+                                            imageList.removeAt(idx)
+                                            if (uriList.isEmpty()) {
+                                                viewModel.replyAndFeedData.remove("pic")
+                                            }
+                                            binding.imageLayout.isVisible = uriList.isNotEmpty()
+                                        }
                                     }
                                 }
+                                imageView.load(prepared.uri) {
+                                    crossfade(true)
+                                }
+                                binding.imageLayout.addView(imageView)
                             }
-                            //Glide.with(this).load(uri).into(imageView)
-                            imageView.load(uri) {
-                                crossfade(true)
-                            }
-                            binding.imageLayout.addView(imageView)
+                            binding.imageLayout.isVisible = uriList.isNotEmpty()
+                        }.onFailure {
+                            MaterialAlertDialogBuilder(this@ReplyActivity)
+                                .setTitle("获取图片信息失败")
+                                .setMessage(it.message)
+                                .setPositiveButton("确定", null)
+                                .show()
                         }
-                    }.onFailure {
-                        MaterialAlertDialogBuilder(this)
-                            .setTitle("获取图片信息失败")
-                            .setMessage(it.message)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .setNegativeButton("Log") { _, _ ->
-                                MaterialAlertDialogBuilder(this)
-                                    .setTitle("Log")
-                                    .setMessage(it.stackTraceToString())
-                                    .setPositiveButton(android.R.string.ok, null)
-                                    .show()
-                            }
-                            .show()
                     }
                 }
                 binding.imageLayout.isVisible = uriList.isNotEmpty()
@@ -245,6 +288,8 @@ class ReplyActivity : AppCompatActivity(),
         binding.imageBtn.setOnClickListener(this)
         binding.atBtn.setOnClickListener(this)
         binding.tagBtn.setOnClickListener(this)
+        binding.atBtn.isVisible = false
+        binding.tagBtn.isVisible = false
         binding.keyboardBtn?.setOnClickListener(this)
         binding.checkBox.setOnClickListener(this)
         binding.publish.setOnClickListener(this)
@@ -252,25 +297,166 @@ class ReplyActivity : AppCompatActivity(),
         binding.out.setOnTouchListener(this)
         (binding.main as? SmoothInputLayout)?.setOnVisibilityChangeListener(this)
         (binding.main as? SmoothInputLayout)?.setOnKeyboardChangeListener(this)
-        val radius = listOf(16.dp.toFloat(), 16.dp.toFloat(), 0f, 0f)
-        val radiusBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(this@ReplyActivity.color)
-            cornerRadii = floatArrayOf(
-                radius[0], radius[0],
-                radius[1], radius[1],
-                radius[2], radius[2],
-                radius[3], radius[3]
+    }
+
+    private fun resolveAccentArgb(prefs: UserPreferencesCompat, ios: IosColors): Int {
+        if (prefs.materialYou) {
+            return MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorPrimary,
+                ios.accentGreen.toArgb(),
             )
         }
+        if (prefs.themeType == ThemeType.Default) {
+            return ios.accentGreen.toArgb()
+        }
+        val idx = ThemeType.entries.indexOf(prefs.themeType)
+        val seedLong = Constants.seedColors.getOrNull(idx)
+            ?: prefs.seedColor.trim().takeIf { it.length == 6 }?.let { "FF$it".toLongOrNull(16) }
+        return seedLong?.toInt() ?: ios.accentGreen.toArgb()
+    }
+
+    private fun updatePublishPillStyle() {
+        val hasText = binding.editText.text?.toString()?.trim()?.isNotEmpty() == true
+        val enabled = hasText && !viewModel.isSubmitting.value && dialog?.isShowing != true
+        binding.publish.isClickable = enabled
+        val pill = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999.dp.toFloat()
+            setColor(
+                if (enabled) currentAccentArgb else currentIos.surfaceElevated.toArgb()
+            )
+        }
+        binding.publish.background = pill
+        val onAccentArgb = if (ColorUtils.calculateLuminance(currentAccentArgb) > 0.55) {
+            LightIosColors.labelPrimary.toArgb()
+        } else {
+            currentIos.mediaOverlayContent.toArgb()
+        }
+        binding.publish.setTextColor(
+            if (enabled) onAccentArgb else currentIos.labelTertiary.toArgb()
+        )
+    }
+
+    private fun applyIosSheetColors(ios: IosColors, accentArgb: Int, fontScale: Float = 1f) {
+        currentIos = ios
+        currentAccentArgb = accentArgb
+
+        val sheetCorner = 24.dp.toFloat()
+        val sheetBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(ios.surfaceCard.toArgb())
+            cornerRadii = floatArrayOf(
+                sheetCorner, sheetCorner,
+                sheetCorner, sheetCorner,
+                0f, 0f,
+                0f, 0f,
+            )
+            setStroke(1, ios.cardBorder.toArgb())
+        }
         if (binding.main is SmoothInputLayout) {
-            binding.inputLayout.background = radiusBg
-            binding.emojiLayout.setBackgroundColor(color)
-        } else
-            binding.bottomLayout?.background = radiusBg
+            binding.inputLayout.background = sheetBg
+            binding.emojiLayout.setBackgroundColor(ios.surfaceCard.toArgb())
+        } else {
+            binding.bottomLayout?.background = sheetBg
+        }
+
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = ios.surfaceCard.toArgb()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightNavigationBars = !ios.isDark
+        }
+
+        binding.title.setTextColor(ios.labelPrimary.toArgb())
+        val targetTextSizePx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            15f * fontScale,
+            resources.displayMetrics,
+        )
+        if (abs(binding.editText.textSize - targetTextSizePx) > 0.1f) {
+            binding.editText.setTextSize(TypedValue.COMPLEX_UNIT_PX, targetTextSizePx)
+        }
+        binding.editText.setTextColor(ios.labelPrimary.toArgb())
+        binding.editText.setHintTextColor(ios.labelTertiary.toArgb())
+        binding.editText.highlightColor = ColorUtils.setAlphaComponent(accentArgb, 96)
+        emojiTextWatcher?.updateEmojiSize(binding.editText.textSize, binding.editText.editableText)
+        emojiTextWatcher?.updateAccentColor(accentArgb, binding.editText.editableText)
+        binding.textInputLayout.counterTextColor = ColorStateList.valueOf(ios.labelTertiary.toArgb())
+        binding.checkBox.setTextColor(ios.labelSecondary.toArgb())
+        binding.checkBox.compoundDrawableTintList = ColorStateList.valueOf(accentArgb)
+
+        val hairlineColor = ios.separatorHairline.toArgb()
+        binding.line?.setBackgroundColor(hairlineColor)
+        binding.line2.setBackgroundColor(hairlineColor)
+        indicatorDividers.forEach { it.setBackgroundColor(hairlineColor) }
+
+        val iconTint = ColorStateList.valueOf(ios.labelSecondary.toArgb())
+        listOfNotNull(
+            binding.emojiBtn,
+            binding.imageBtn,
+            binding.atBtn,
+            binding.tagBtn,
+            binding.keyboardBtn,
+        ).forEach { btn ->
+            ImageViewCompat.setImageTintList(btn, iconTint)
+        }
+
+        updatePublishPillStyle()
+        refreshEmojiTabStyles(binding.emojiPanel.currentItem)
+    }
+
+    private fun refreshEmojiTabStyles(selectedPosition: Int) {
+        for (i in 0 until binding.indicator.childCount) {
+            val child = binding.indicator.getChildAt(i)
+            if (child is TextView) {
+                val tabIndex = i / 2
+                val selected = tabIndex == selectedPosition
+                child.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 999.dp.toFloat()
+                    setColor(
+                        if (selected) currentIos.surfaceElevated.toArgb() else Color.TRANSPARENT
+                    )
+                }
+                child.setTextColor(
+                    if (selected) currentIos.labelPrimary.toArgb()
+                    else currentIos.labelSecondary.toArgb()
+                )
+            }
+        }
     }
 
     private fun initObserve() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                userPreferencesRepository.data.collect { prefs ->
+                    val systemNight =
+                        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                            Configuration.UI_MODE_NIGHT_YES
+                    val isDark = when (prefs.themeMode) {
+                        ThemeMode.ALWAYS_ON -> true
+                        ThemeMode.ALWAYS_OFF -> false
+                        else -> systemNight
+                    }
+                    val ios = when {
+                        !isDark -> LightIosColors
+                        prefs.pureBlack -> PureBlackIosColors
+                        else -> DarkIosColors
+                    }
+                    val fontScale = prefs.fontScale.takeIf { it > 0f } ?: 1f
+                    applyIosSheetColors(ios, resolveAccentArgb(prefs, ios), fontScale)
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.isSubmitting.collect {
+                    updatePublishPillStyle()
+                }
+            }
+        }
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
                 viewModel.uploadImage.collect { responseData ->
@@ -281,14 +467,12 @@ class ReplyActivity : AppCompatActivity(),
                             }
                         ossUpload(
                             this@ReplyActivity, responseData, uriList, typeList, md5List,
-                            iOnSuccess = { index ->
-                                Log.i("OSSUpload", "uploadSuccess")
-                                if (index == uriList.lastIndex) {
-                                    if (type == "createFeed")
-                                        viewModel.onPostCreateFeed()
-                                    else
-                                        viewModel.onPostReply()
-                                }
+                            iOnSuccess = {
+                                Log.i("OSSUpload", "uploadAllSuccess")
+                                if (type == "createFeed")
+                                    viewModel.onPostCreateFeed()
+                                else
+                                    viewModel.onPostReply()
                             },
                             iOnFailure = {
                                 Log.i("OSSUpload", "uploadFailed")
@@ -372,8 +556,8 @@ class ReplyActivity : AppCompatActivity(),
                         )
                         MaterialAlertDialogBuilder(this@ReplyActivity).apply {
                             setView(binding.root)
-                            setTitle("captcha")
-                            setNegativeButton(android.R.string.cancel, null)
+                            setTitle("安全验证")
+                            setNegativeButton("取消", null)
                             setPositiveButton("验证并继续") { _, _ ->
                                 viewModel.requestValidateData = HashMap()
                                 viewModel.requestValidateData["type"] = "err_request_captcha"
@@ -411,6 +595,9 @@ class ReplyActivity : AppCompatActivity(),
     private fun closeDialog() {
         dialog?.dismiss()
         dialog = null
+        if (::binding.isInitialized) {
+            updatePublishPillStyle()
+        }
     }
 
     private fun initPage() {
@@ -435,13 +622,11 @@ class ReplyActivity : AppCompatActivity(),
                         LinearLayout.LayoutParams.MATCH_PARENT
                     ).apply {
                         weight = 1f
+                        setMargins(4.dp, 5.dp, 4.dp, 5.dp)
                     }
                     gravity = Gravity.CENTER
                     text = listOf("最近", "默认", "酷币")[i]
-                    background = AppCompatResources.getDrawable(
-                        this@ReplyActivity,
-                        R.drawable.selector_bg_trans
-                    )
+                    textSize = 13f
                     setOnClickListener {
                         binding.emojiPanel.setCurrentItem(i, false)
                     }
@@ -454,48 +639,23 @@ class ReplyActivity : AppCompatActivity(),
                 }
             )
             if (i != 2) {
-                binding.indicator.addView(
-                    View(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(
-                            1.dp,
-                            LinearLayout.LayoutParams.MATCH_PARENT
-                        )
-                        setBackgroundColor(
-                            MaterialColors.getColor(
-                                this@ReplyActivity,
-                                com.google.android.material.R.attr.colorSurfaceVariant, 0
-                            )
-                        )
+                val divider = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        1,
+                        LinearLayout.LayoutParams.MATCH_PARENT
+                    ).apply {
+                        setMargins(0, 10.dp, 0, 10.dp)
                     }
-                )
+                    setBackgroundColor(currentIos.separatorHairline.toArgb())
+                }
+                indicatorDividers.add(divider)
+                binding.indicator.addView(divider)
             }
         }
         binding.emojiPanel.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
-                for (i in 0 until binding.indicator.childCount) {
-                    with(binding.indicator.getChildAt(i)) {
-                        if (this is TextView) {
-                            background = AppCompatResources.getDrawable(
-                                this@ReplyActivity,
-                                if (i / 2 == position) R.drawable.selector_emoji_indicator_selected
-                                else R.drawable.selector_emoji_indicator
-                            )
-                            setTextColor(
-                                if (i / 2 == position)
-                                    MaterialColors.getColor(
-                                        this@ReplyActivity,
-                                        com.google.android.material.R.attr.colorOnPrimary, 0
-                                    )
-                                else
-                                    MaterialColors.getColor(
-                                        this@ReplyActivity,
-                                        com.google.android.material.R.attr.colorControlNormal, 0
-                                    )
-                            )
-                        }
-                    }
-                }
+                refreshEmojiTabStyles(position)
             }
         })
 
@@ -535,35 +695,16 @@ class ReplyActivity : AppCompatActivity(),
 
     private fun initEditText() {
         binding.editText.apply {
-            highlightColor = ColorUtils.setAlphaComponent(
-                MaterialColors.getColor(
-                    this@ReplyActivity,
-                    com.google.android.material.R.attr.colorPrimaryDark,
-                    0
-                ), 128
-            )
-            addTextChangedListener(EmojiTextWatcher(
-                this@ReplyActivity, binding.editText.textSize,
-                MaterialColors.getColor(
-                    this@ReplyActivity,
-                    com.google.android.material.R.attr.colorPrimary,
-                    0
-                )
+            highlightColor = ColorUtils.setAlphaComponent(currentAccentArgb, 96)
+            val watcher = EmojiTextWatcher(
+                this@ReplyActivity,
+                binding.editText.textSize,
+                currentAccentArgb,
             ) {
-                if (binding.editText.text.toString().trim().isBlank()) {
-                    binding.publish.isClickable = false
-                    binding.publish.setTextColor(getColor(android.R.color.darker_gray))
-                } else {
-                    binding.publish.isClickable = true
-                    binding.publish.setTextColor(
-                        MaterialColors.getColor(
-                            this@ReplyActivity,
-                            com.google.android.material.R.attr.colorPrimary,
-                            0
-                        )
-                    )
-                }
-            })
+                updatePublishPillStyle()
+            }
+            emojiTextWatcher = watcher
+            addTextChangedListener(watcher)
             addTextChangedListener(OnTextInputListener("@") {
                 isFromAt = true
                 launchAtTopic("user")
@@ -581,7 +722,7 @@ class ReplyActivity : AppCompatActivity(),
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = SurfaceColors.SURFACE_1.getColor(this)
+        window.navigationBarColor = currentIos.surfaceCard.toArgb()
     }
 
     private fun showInput() {
@@ -643,9 +784,13 @@ class ReplyActivity : AppCompatActivity(),
                 ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.CONFIRM)
 
             R.id.publish -> {
+                if (viewModel.isSubmitting.value || dialog?.isShowing == true) return
+                val messageText = binding.editText.text?.toString().orEmpty()
+                if (messageText.trim().isEmpty()) return
+                showDialog()
                 if (type == "createFeed") {
                     viewModel.replyAndFeedData["id"] = ""
-                    viewModel.replyAndFeedData["message"] = binding.editText.text.toString()
+                    viewModel.replyAndFeedData["message"] = messageText
                     viewModel.replyAndFeedData["type"] = "feed"
                     viewModel.replyAndFeedData["status"] =
                         if (binding.checkBox.isChecked) "-1" else "1"
@@ -659,22 +804,23 @@ class ReplyActivity : AppCompatActivity(),
                         viewModel.replyAndFeedData["targetId"] = it
                     }
 
+                    viewModel.replyAndFeedData.remove("pic")
                     if (uriList.isNotEmpty()) {
                         viewModel.onPostOSSUploadPrepare(imageList)
                     } else {
                         viewModel.onPostCreateFeed()
                     }
                 } else {
-                    viewModel.replyAndFeedData["message"] = binding.editText.text.toString()
+                    viewModel.replyAndFeedData["message"] = messageText
                     viewModel.replyAndFeedData["replyAndForward"] =
                         if (binding.checkBox.isChecked) "1" else "0"
+                    viewModel.replyAndFeedData.remove("pic")
                     if (uriList.isNotEmpty()) {
                         viewModel.onPostOSSUploadPrepare(imageList)
                     } else {
                         viewModel.onPostReply()
                     }
                 }
-                showDialog()
             }
 
         }
@@ -682,6 +828,7 @@ class ReplyActivity : AppCompatActivity(),
 
     @SuppressLint("InflateParams")
     private fun showDialog() {
+        closeDialog()
         dialog = MaterialAlertDialogBuilder(
             this,
             R.style.ThemeOverlay_MaterialAlertDialog_Rounded
@@ -693,6 +840,7 @@ class ReplyActivity : AppCompatActivity(),
             setCancelable(false)
         }.create()
         dialog?.show()
+        updatePublishPillStyle()
         val decorView: View? = dialog?.window?.decorView
         val paddingTop: Int = decorView?.paddingTop ?: 0
         val paddingBottom: Int = decorView?.paddingBottom ?: 0

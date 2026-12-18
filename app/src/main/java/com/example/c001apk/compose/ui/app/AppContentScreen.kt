@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.ui.component.CommonScreen
@@ -17,6 +18,7 @@ import com.example.c001apk.compose.util.makeToast
  */
 @Composable
 fun AppContentScreen(
+    isActive: Boolean = true,
     refreshState: Boolean,
     resetRefreshState: () -> Unit,
     id: String,
@@ -29,7 +31,7 @@ fun AppContentScreen(
     onReport: (String, ReportType) -> Unit,
     isScrollingUp: ((Boolean) -> Unit)? = null,
 ) {
-
+    val context = LocalContext.current
     val viewModel =
         hiltViewModel<AppContentViewModel, AppContentViewModel.ViewModelFactory>(key = id + appCommentSort) { factory ->
             factory.create(
@@ -43,6 +45,7 @@ fun AppContentScreen(
 
     CommonScreen(
         viewModel = viewModel,
+        isActive = isActive,
         refreshState = refreshState,
         resetRefreshState = resetRefreshState,
         paddingValues = windowInsets.asPaddingValues(),
@@ -54,10 +57,10 @@ fun AppContentScreen(
         isScrollingUp = isScrollingUp,
     )
 
-    val context = LocalContext.current
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
-
 }

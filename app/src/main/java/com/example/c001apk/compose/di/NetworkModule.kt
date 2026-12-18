@@ -119,7 +119,7 @@ object NetworkModule {
             .addInterceptor(AddCookiesInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().setLevel(
-                    if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY
+                    if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
                     else HttpLoggingInterceptor.Level.NONE
                 )
             )
@@ -135,7 +135,7 @@ object NetworkModule {
             .addInterceptor(AddCookiesInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().setLevel(
-                    if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY
+                    if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
                     else HttpLoggingInterceptor.Level.NONE
                 )
             )
@@ -151,7 +151,7 @@ object NetworkModule {
             .addInterceptor(LoginCookiesInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().setLevel(
-                    if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY
+                    if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
                     else HttpLoggingInterceptor.Level.NONE
                 )
             )

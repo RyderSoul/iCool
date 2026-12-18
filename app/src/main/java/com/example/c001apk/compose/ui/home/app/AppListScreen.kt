@@ -41,10 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.view.isVisible
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -79,15 +77,10 @@ fun AppListScreen(
     val viewModel = hiltViewModel<AppListViewModel>()
     val prefs = LocalUserPreferences.current
     val context = LocalContext.current
-    val view = LocalView.current
     val state = rememberPullToRefreshState()
     val lazyListState = rememberLazyListState()
     val bottomBarHeight = LocalBottomBarHeight.current
-    val navBottomPadding = if (bottomBarHeight > 0.dp) {
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    } else {
-        0.dp
-    }
+    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LaunchedEffect(isActive) {
         if (isActive) {
@@ -95,13 +88,11 @@ fun AppListScreen(
         }
     }
 
-    LaunchedEffect(refreshState) {
-        if (refreshState) {
+    LaunchedEffect(refreshState, isActive) {
+        if (refreshState && isActive) {
             resetRefreshState()
-            if (view.isVisible) {
-                viewModel.refresh()
-                lazyListState.scrollToItem(0)
-            }
+            viewModel.refresh()
+            lazyListState.scrollToItem(0)
         }
     }
 

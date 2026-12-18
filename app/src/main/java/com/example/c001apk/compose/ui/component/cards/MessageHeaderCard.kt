@@ -69,7 +69,7 @@ fun MessageHeaderCard(
 
     IosGroupedCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(IosRadii.GroupedCard),
+        shape = RoundedCornerShape(IosRadii.Card),
     ) {
         if (isLogin) {
             Row(

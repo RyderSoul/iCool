@@ -66,6 +66,9 @@ import com.example.c001apk.compose.ui.theme.LocalIosColors
 @Composable
 fun HomeTopicScreen(
     type: TabType,
+    isActive: Boolean = true,
+    refreshState: Boolean = false,
+    resetRefreshState: () -> Unit = {},
     followedItems: List<HomeFeedResponse.Data>,
     onLogin: () -> Unit,
     onViewUser: (String) -> Unit,
@@ -77,11 +80,7 @@ fun HomeTopicScreen(
     val ios = LocalIosColors.current
     val prefs = LocalUserPreferences.current
     val bottomBarHeight = LocalBottomBarHeight.current
-    val navBottomPadding = if (bottomBarHeight > 0.dp) {
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    } else {
-        0.dp
-    }
+    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val viewModel =
         hiltViewModel<HomeTopicViewModel, HomeTopicViewModel.ViewModelFactory>(key = type.name) { factory ->
@@ -186,6 +185,9 @@ fun HomeTopicScreen(
                             activeIndex = activeIndex,
                             defaultIndex = defaultIndex,
                             activeTab = activeTab,
+                            isActive = isActive,
+                            refreshState = refreshState,
+                            resetRefreshState = resetRefreshState,
                             followedItems = followedItems,
                             isLogin = prefs.isLogin,
                             followAllUrl = followAllUrl,
@@ -203,6 +205,9 @@ fun HomeTopicScreen(
                             tabList = tabList,
                             activeIndex = activeIndex,
                             activeTab = activeTab,
+                            isActive = isActive,
+                            refreshState = refreshState,
+                            resetRefreshState = resetRefreshState,
                             isLogin = prefs.isLogin,
                             bottomBarHeight = bottomBarHeight + navBottomPadding,
                             saveableStateHolder = saveableStateHolder,
@@ -232,6 +237,9 @@ private fun TopicLeftRailShowcase(
     tabList: List<TopicBean>,
     activeIndex: Int,
     activeTab: TopicBean,
+    isActive: Boolean,
+    refreshState: Boolean,
+    resetRefreshState: () -> Unit,
     isLogin: Boolean,
     bottomBarHeight: androidx.compose.ui.unit.Dp,
     saveableStateHolder: androidx.compose.runtime.saveable.SaveableStateHolder,
@@ -340,6 +348,9 @@ private fun TopicLeftRailShowcase(
                 .background(ios.bgGrouped)
         ) {
             if (isFollowTopicTab(activeTab) && !isLogin) {
+                LaunchedEffect(refreshState, isActive) {
+                    if (refreshState && isActive) resetRefreshState()
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -362,6 +373,9 @@ private fun TopicLeftRailShowcase(
                         url = activeTab.url,
                         title = activeTab.title,
                         mode = GridVisualMode.TOPIC,
+                        isActive = isActive,
+                        refreshState = refreshState,
+                        resetRefreshState = resetRefreshState,
                         showRankBadges = false,
                         onViewUser = onViewUser,
                         onViewFeed = onViewFeed,
@@ -380,6 +394,9 @@ private fun ProductCategoryShowcase(
     activeIndex: Int,
     defaultIndex: Int,
     activeTab: TopicBean,
+    isActive: Boolean,
+    refreshState: Boolean,
+    resetRefreshState: () -> Unit,
     followedItems: List<HomeFeedResponse.Data>,
     isLogin: Boolean,
     followAllUrl: String,
@@ -479,6 +496,9 @@ private fun ProductCategoryShowcase(
                     url = activeTab.url,
                     title = activeTab.title,
                     mode = GridVisualMode.PRODUCT,
+                    isActive = isActive,
+                    refreshState = refreshState,
+                    resetRefreshState = resetRefreshState,
                     showRankBadges = isDefaultHot,
                     onViewUser = onViewUser,
                     onViewFeed = onViewFeed,

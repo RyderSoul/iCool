@@ -1,6 +1,7 @@
 package com.example.c001apk.compose.ui.ffflist
 
 import androidx.lifecycle.viewModelScope
+import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.repository.BlackListRepo
 import com.example.c001apk.compose.logic.repository.NetworkRepo
 import com.example.c001apk.compose.logic.state.LoadingState
@@ -11,6 +12,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/12
@@ -47,63 +49,70 @@ class FFFContentViewModel @AssistedInject constructor(
     }
 
     var isTop = 0
-    lateinit var actionId: String
-    lateinit var targetId: String
-    lateinit var targetType: String
+    var actionId: String = EMPTY_STRING
+    var targetId: String = EMPTY_STRING
+    var targetType: String = EMPTY_STRING
 
     fun onHandleRecentHistory(actionType: ActionType) {
-        val url = "/v6/user/" + when (actionType) {
-            ActionType.TOP -> if (isTop == 0) "addToTop" else "removeFromTop"
+        val currentIsTop = isTop
+        val currentActionId = actionId
+        val currentTargetId = targetId
+        val currentTargetType = targetType
+        val actionUrl = "/v6/user/" + when (actionType) {
+            ActionType.TOP -> if (currentIsTop == 0) "addToTop" else "removeFromTop"
             ActionType.DELETE -> "delete"
             ActionType.DELETE_ALL -> "clear"
         } + "RecentHistory"
         val postData = when (actionType) {
-            ActionType.TOP -> if (isTop == 1) mapOf("id" to actionId)
+            ActionType.TOP -> if (currentIsTop == 1) mapOf("id" to currentActionId)
             else mapOf(
-                "targetId" to targetId,
-                "targetType" to targetType,
+                "targetId" to currentTargetId,
+                "targetType" to currentTargetType,
             )
 
-            ActionType.DELETE -> mapOf("id" to actionId)
+            ActionType.DELETE -> mapOf("id" to currentActionId)
             ActionType.DELETE_ALL -> mapOf()
         }
         viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.postDelete(url, postData)
+            networkRepo.postDelete(actionUrl, postData)
                 .collect { result ->
                     val data = result.getOrNull()
-                    if (data != null) {
-                        if (!data.message.isNullOrEmpty()) {
-                            toastText = data.message
-                        } else if (data.data?.count?.contains("成功") == true) {
-                            var response = (loadingState as LoadingState.Success).response
-                            response = when (actionType) {
-                                ActionType.TOP -> {
-                                    if (isTop == 0) {
-                                        val actionItem = response.find { it.targetId == targetId }
-                                        response.toMutableList().also {
-                                            it.remove(actionItem)
-                                            actionItem?.let { item ->
-                                                item.isTop = 1
-                                                it.add(0, item)
+                    withContext(Dispatchers.Main) {
+                        if (data != null) {
+                            if (!data.message.isNullOrEmpty()) {
+                                toastText = data.message
+                            } else if (data.data?.count?.contains("成功") == true) {
+                                val current = (loadingState as? LoadingState.Success)?.response
+                                if (current != null) {
+                                    val updated = when (actionType) {
+                                        ActionType.TOP -> {
+                                            if (currentIsTop == 0) {
+                                                val actionItem = current.find { it.targetId == currentTargetId }
+                                                current.toMutableList().also { list ->
+                                                    if (actionItem != null) {
+                                                        list.remove(actionItem)
+                                                        list.add(0, actionItem.copy(isTop = 1))
+                                                    }
+                                                }
+                                            } else {
+                                                current.map {
+                                                    if (it.targetId == currentTargetId) it.copy(isTop = 0)
+                                                    else it
+                                                }
                                             }
                                         }
-                                    } else {
-                                        response.map {
-                                            if (it.targetId == targetId) it.copy(isTop = 0)
-                                            else it
-                                        }
-                                    }
-                                }
 
-                                ActionType.DELETE -> response.filterNot { item -> item.targetId == targetId }
-                                ActionType.DELETE_ALL -> emptyList()
+                                        ActionType.DELETE -> current.filterNot { item -> item.targetId == currentTargetId }
+                                        ActionType.DELETE_ALL -> emptyList()
+                                    }
+                                    loadingState = LoadingState.Success(updated)
+                                }
+                                toastText = data.data.count
                             }
-                            loadingState = LoadingState.Success(response)
-                            toastText = data.data.count
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }

@@ -2,9 +2,13 @@ package com.example.c001apk.compose.ui.topic
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,7 +148,7 @@ fun TopicScreen(
             ) {
                 TopAppBar(
                     windowInsets = WindowInsets.systemBars
-                        .only(WindowInsetsSides.Start + WindowInsetsSides.Top),
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     navigationIcon = {
                         BackButton { onBackClick() }
                     },
@@ -221,6 +226,7 @@ fun TopicScreen(
                                         onDismissRequest = { dropdownMenuExpanded = false },
                                         shape = RoundedCornerShape(16.dp),
                                         containerColor = ios.surfaceCard,
+                                        border = BorderStroke(0.5.dp, ios.cardBorder),
                                     ) {
                                         if (viewModel.entityType == "product"
                                             && viewModel.tabList?.getOrNull(pagerState.currentPage)?.title == "讨论"
@@ -275,6 +281,7 @@ fun TopicScreen(
                                         onDismissRequest = { sortMenuExpanded = false },
                                         shape = RoundedCornerShape(16.dp),
                                         containerColor = ios.surfaceCard,
+                                        border = BorderStroke(0.5.dp, ios.cardBorder),
                                     ) {
                                         ProductSortType.entries.forEach { sort ->
                                             val isSelected = sort == sortType
@@ -411,18 +418,28 @@ fun TopicScreen(
                             ) {
                                 itemsIndexed(tabList) { index, tab ->
                                     val selected = pagerState.currentPage == index
+                                    val pillBg by animateColorAsState(
+                                        targetValue = if (selected) MaterialTheme.colorScheme.primary else ios.surfaceCard,
+                                        animationSpec = tween(180),
+                                        label = "topicTabBg",
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .background(
-                                                color = if (selected) MaterialTheme.colorScheme.primary else ios.surfaceSecondaryFill,
+                                                color = pillBg,
                                                 shape = CircleShape,
+                                            )
+                                            .then(
+                                                if (selected) Modifier
+                                                else Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
                                             )
                                             .clickable {
                                                 if (pagerState.currentPage == index) {
                                                     refreshState = true
+                                                } else {
+                                                    scope.launch { pagerState.animateScrollToPage(index) }
                                                 }
-                                                scope.launch { pagerState.animateScrollToPage(index) }
                                             }
                                             .padding(horizontal = 14.dp, vertical = 6.dp),
                                         contentAlignment = Alignment.Center,
@@ -445,6 +462,7 @@ fun TopicScreen(
                             state = pagerState,
                         ) { index ->
                             TopicContentScreen(
+                                isActive = pagerState.currentPage == index,
                                 refreshState = refreshState,
                                 resetRefreshState = {
                                     refreshState = false
@@ -474,8 +492,10 @@ fun TopicScreen(
         }
     }
 
-    viewModel.toastText?.let {
-        context.makeToast(it)
-        viewModel.resetToastText()
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 }

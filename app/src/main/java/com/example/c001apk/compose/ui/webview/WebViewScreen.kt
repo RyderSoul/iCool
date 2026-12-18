@@ -3,6 +3,7 @@ package com.example.c001apk.compose.ui.webview
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -131,6 +133,7 @@ fun WebViewScreen(
                                 onDismissRequest = { dropdownMenuExpanded = false },
                                 shape = RoundedCornerShape(16.dp),
                                 containerColor = ios.surfaceCard,
+                                border = BorderStroke(0.5.dp, ios.cardBorder),
                             ) {
                                 listOf("刷新", "复制链接", "在浏览器中打开", "清理缓存")
                                     .forEachIndexed { index, menu ->
@@ -188,20 +191,18 @@ fun WebViewScreen(
                 isLogin = isLogin,
                 onFinishLogin = { cookie ->
                     if (cookie.isNotEmpty()) {
-                        val split = cookie.split(";")
-                        val uid =
-                            split.find { it.contains("uid=") }?.replace("uid=", EMPTY_STRING)
-                                ?.trim()
-                        val username =
-                            split.find { it.contains("username=") }
-                                ?.replace("username=", EMPTY_STRING)?.trim()
-                        val token =
-                            split.find { it.contains("token=") }?.replace("token=", EMPTY_STRING)
-                                ?.trim()
+                        val pairs = cookie.split(";").map { it.trim() }
+                        val uid = pairs.firstOrNull { it.startsWith("uid=") }
+                            ?.substringAfter("uid=")
+                            ?.trim()
+                        val username = pairs.firstOrNull { it.startsWith("username=") }
+                            ?.substringAfter("username=")
+                            ?.trim()
+                        val token = pairs.firstOrNull { it.startsWith("token=") }
+                            ?.substringAfter("token=")
+                            ?.trim()
                         if (!uid.isNullOrEmpty() && !username.isNullOrEmpty() && !token.isNullOrEmpty()) {
-
                             viewModel.setIsLogin(uid, username, token)
-
                         } else {
                             context.makeToast(WEB_LOGIN_FAILED)
                         }
@@ -242,8 +243,10 @@ fun WebViewScreen(
 
     }
 
-    if (isLogin && prefs.isLogin) {
-        onBackClick()
+    LaunchedEffect(isLogin, prefs.isLogin) {
+        if (isLogin && prefs.isLogin) {
+            onBackClick()
+        }
     }
 
     BackHandler {

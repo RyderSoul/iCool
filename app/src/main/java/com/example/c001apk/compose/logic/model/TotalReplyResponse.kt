@@ -5,8 +5,9 @@ import com.google.gson.annotations.SerializedName
 
 data class TotalReplyResponse(
     val status: Int?,
-    val error: Int?,
+    val error: String?,
     val message: String?,
+    val messageStatus: String? = null,
     val data: List<Data>?
 ) {
 

@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,9 +87,11 @@ fun CarouselScreen(
     var pagerState: PagerState
 
     val context = LocalContext.current
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
 
     val hasTabGrid = (viewModel.loadingState as? LoadingState.Success<List<HomeFeedResponse.Data>>)
@@ -247,6 +250,7 @@ fun CarouselScreen(
                                 state = pagerState,
                             ) { index ->
                                 CarouselContentScreen(
+                                    isActive = pagerState.currentPage == index,
                                     url = tabList[index].url,
                                     title = tabList[index].title,
                                     paddingValues = PaddingValues(

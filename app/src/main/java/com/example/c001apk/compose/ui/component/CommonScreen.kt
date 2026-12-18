@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -20,12 +21,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.core.view.isVisible
 import com.example.c001apk.compose.ui.base.BaseViewModel
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.isScrollingUp
 
@@ -40,11 +40,13 @@ fun CommonScreen(
     resetRefreshState: () -> Unit,
     paddingValues: PaddingValues = PaddingValues(),
     needTopPadding: Boolean = false,
+    contentTopPadding: androidx.compose.ui.unit.Dp = 12.dp,
     onViewUser: (String) -> Unit,
     onViewFeed: (String, Boolean) -> Unit,
     onOpenLink: (String, String?) -> Unit,
     onCopyText: (String?) -> Unit,
     isHomeFeed: Boolean = false,
+    isActive: Boolean = true,
     onReport: ((String, ReportType) -> Unit)? = null,
     onViewFFFList: ((String?, String, String?, String?) -> Unit)? = null,
     onHandleRecent: ((String, String, String, Int) -> Unit)? = null,
@@ -52,33 +54,33 @@ fun CommonScreen(
     onViewChat: ((String, String, String) -> Unit)? = null,
     onDeleteNotice: ((String) -> Unit)? = null,
     isScrollingUp: ((Boolean) -> Unit)? = null,
+    lazyListState: LazyListState = rememberLazyListState(),
     headerContent: (LazyListScope.() -> Unit)? = null,
 ) {
 
-    val view = LocalView.current
+    val ios = LocalIosColors.current
     val layoutDirection = LocalLayoutDirection.current
     val state = rememberPullToRefreshState()
-    val lazyListState = rememberLazyListState()
     val bottomBarHeight = LocalBottomBarHeight.current
-    val navBottomPadding = if (bottomBarHeight > 0.dp && paddingValues.calculateBottomPadding() == 0.dp) {
+    val navBottomPadding = if (paddingValues.calculateBottomPadding() == 0.dp) {
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     } else {
         0.dp
     }
 
-    LaunchedEffect(refreshState) {
-        if (refreshState == true) {
+    LaunchedEffect(refreshState, isActive) {
+        if (refreshState == true && isActive) {
             resetRefreshState()
-            if (view.isVisible) {
-                viewModel.refresh()
-                lazyListState.scrollToItem(0)
-            }
+            viewModel.refresh()
+            lazyListState.scrollToItem(0)
         }
     }
 
-    val scrollingUp = lazyListState.isScrollingUp()
-    LaunchedEffect(scrollingUp) {
-        isScrollingUp?.invoke(scrollingUp)
+    if (isScrollingUp != null) {
+        val scrollingUp = lazyListState.isScrollingUp()
+        LaunchedEffect(scrollingUp) {
+            isScrollingUp.invoke(scrollingUp)
+        }
     }
 
     PullToRefreshBox(
@@ -95,6 +97,7 @@ fun CommonScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
                 isRefreshing = viewModel.isRefreshing,
                 state = state,
+                containerColor = ios.surfaceElevated,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
@@ -103,7 +106,7 @@ fun CommonScreen(
             modifier = Modifier
                 .fillMaxSize(),
             contentPadding = PaddingValues(
-                top = 12.dp,
+                top = contentTopPadding,
                 bottom = 16.dp + paddingValues.calculateBottomPadding() + bottomBarHeight + navBottomPadding
             ),
             verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap),

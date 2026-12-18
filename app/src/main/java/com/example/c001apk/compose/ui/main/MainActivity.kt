@@ -24,6 +24,8 @@ import androidx.navigation.compose.rememberNavController
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.logic.repository.UserPreferencesRepository
 import com.example.c001apk.compose.ui.theme.C001apkComposeTheme
+import com.example.c001apk.compose.ui.theme.GlassEffectMode
+import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
 import com.example.c001apk.compose.util.CookieUtil.apiVersion
 import com.example.c001apk.compose.util.CookieUtil.imageFilter
 import com.example.c001apk.compose.util.CookieUtil.imageQuality
@@ -76,8 +78,8 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             intent?.data?.toString()?.let { pendingDeepLink = it }
         }
@@ -100,7 +102,8 @@ class MainActivity : ComponentActivity() {
             }
 
             CompositionLocalProvider(
-                LocalUserPreferences provides preferences
+                LocalUserPreferences provides preferences,
+                LocalGlassEffectMode provides GlassEffectMode.fromValue(preferences.glassEffectMode),
             ) {
                 isLogin = preferences.isLogin
                 szlmId = preferences.szlmId

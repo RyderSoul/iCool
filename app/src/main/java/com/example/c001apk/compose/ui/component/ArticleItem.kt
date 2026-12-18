@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,8 +36,9 @@ fun LazyListScope.ArticleItem(
     onViewUser: (String) -> Unit,
 ) {
     val horizontal = IosSpacing.ScreenHorizontal
+    val feedKeyPrefix = response.id.orEmpty()
 
-    item(key = "header") {
+    item(key = "header", contentType = "article_header") {
         val ios = LocalIosColors.current
         FeedHeader(
             modifier = Modifier
@@ -52,7 +53,7 @@ fun LazyListScope.ArticleItem(
     }
 
     if (!response.title.isNullOrEmpty()) {
-        item(key = "title") {
+        item(key = "title", contentType = "article_title") {
             val ios = LocalIosColors.current
             Text(
                 text = response.title,
@@ -72,7 +73,7 @@ fun LazyListScope.ArticleItem(
     }
 
     if (!response.messageCover.isNullOrEmpty()) {
-        item(key = "cover") {
+        item(key = "cover", contentType = "article_cover") {
             val ios = LocalIosColors.current
             val coverShape = RoundedCornerShape(14.dp)
             Box(
@@ -96,10 +97,15 @@ fun LazyListScope.ArticleItem(
         }
     }
 
-    items(
+    itemsIndexed(
         items = articleList,
-        key = { item -> item.key },
-    ) { item ->
+        key = { index, item ->
+            "article_${feedKeyPrefix}_${item.type.orEmpty()}_$index"
+        },
+        contentType = { _, item ->
+            "article_${item.type.orEmpty()}"
+        },
+    ) { _, item ->
         FeedArticleCard(
             item = item,
             onOpenLink = onOpenLink,
@@ -107,7 +113,7 @@ fun LazyListScope.ArticleItem(
         )
     }
 
-    item(key = "bottom") {
+    item(key = "bottom", contentType = "article_bottom") {
         val ios = LocalIosColors.current
         FeedBottomInfo(
             modifier = Modifier
@@ -129,7 +135,7 @@ fun LazyListScope.ArticleItem(
     }
 
     if (response.targetRow != null || !response.relationRows.isNullOrEmpty()) {
-        item(key = "rows") {
+        item(key = "rows", contentType = "article_rows") {
             val ios = LocalIosColors.current
             FeedRows(
                 modifier = Modifier

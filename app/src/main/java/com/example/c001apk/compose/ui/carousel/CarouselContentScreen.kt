@@ -2,6 +2,7 @@ package com.example.c001apk.compose.ui.carousel
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.ui.component.CommonScreen
@@ -13,6 +14,7 @@ import com.example.c001apk.compose.util.makeToast
  */
 @Composable
 fun CarouselContentScreen(
+    isActive: Boolean = true,
     url: String,
     title: String,
     paddingValues: PaddingValues,
@@ -25,7 +27,7 @@ fun CarouselContentScreen(
     isHomeFeed: Boolean = false,
     onReport: ((String, ReportType) -> Unit)? = null,
 ) {
-
+    val context = LocalContext.current
     val viewModel =
         hiltViewModel<CarouselViewModel, CarouselViewModel.ViewModelFactory>(key = title + url) { factory ->
             factory.create(isInit = false, url = url, title = title)
@@ -33,6 +35,7 @@ fun CarouselContentScreen(
 
     CommonScreen(
         viewModel = viewModel,
+        isActive = isActive,
         refreshState = refreshState,
         resetRefreshState = resetRefreshState,
         paddingValues = paddingValues,
@@ -44,10 +47,10 @@ fun CarouselContentScreen(
         onReport = onReport,
     )
 
-    val context = LocalContext.current
-    viewModel.toastText?.let {
-        viewModel.resetToastText()
-        context.makeToast(it)
+    LaunchedEffect(viewModel.toastText) {
+        viewModel.toastText?.let {
+            viewModel.resetToastText()
+            context.makeToast(it)
+        }
     }
-
 }

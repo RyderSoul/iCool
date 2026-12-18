@@ -2,6 +2,7 @@ package com.example.c001apk.compose.ui.component.cards
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.base.LikeType
 import com.example.c001apk.compose.ui.component.CoilLoader
 import com.example.c001apk.compose.ui.component.LinkText
@@ -52,8 +54,6 @@ import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.IosTagPill
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil
-import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.DateUtils.fromToday
 import com.example.c001apk.compose.util.ReportType
 
@@ -79,6 +79,9 @@ fun FeedReplyCard(
     onReply: ((String, String, String, String?) -> Unit)? = null, // rid, uid/fuid, uname, frid?
 ) {
     val ios = LocalIosColors.current
+    val prefs = LocalUserPreferences.current
+    val isLogin = prefs.isLogin
+    val currentUid = prefs.uid
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
 
     val isFeedReply = data.fetchType == "feed_reply"
@@ -171,8 +174,21 @@ fun FeedReplyCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        val rawDisplayUsername =
+                            data.likeUserInfo?.username ?: data.username.orEmpty()
+                        val showStickTopPill =
+                            data.isStickTop == 1 || isTopReply || "[置顶]" in rawDisplayUsername
+                        val showFeedAuthorPill =
+                            data.isFeedAuthor == 1 || "[楼主]" in rawDisplayUsername
+                        val displayUsername = remember(rawDisplayUsername) {
+                            rawDisplayUsername
+                                .replace("[楼主]", "")
+                                .replace("[置顶]", "")
+                                .trim()
+                        }
+
                         LinkText(
-                            text = data.likeUserInfo?.username ?: data.username.orEmpty(),
+                            text = displayUsername,
                             modifier = Modifier.weight(1f, fill = false),
                             textSize = 14.5f,
                             isBold = true,
@@ -181,14 +197,14 @@ fun FeedReplyCard(
                             onOpenLink = onOpenLink,
                         )
 
-                        if (data.isStickTop == 1) {
+                        if (showStickTopPill) {
                             IosTagPill(
                                 text = "置顶",
                                 containerColor = ios.accentOrange.copy(alpha = 0.14f),
                                 contentColor = ios.accentOrange,
                             )
                         }
-                        if (data.isFeedAuthor == 1) {
+                        if (showFeedAuthorPill) {
                             IosTagPill(
                                 text = "楼主",
                                 containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
@@ -225,23 +241,26 @@ fun FeedReplyCard(
                                 onDismissRequest = {
                                     dropdownMenuExpanded = false
                                 },
+                                shape = RoundedCornerShape(IosRadii.Card),
+                                containerColor = ios.surfaceCard,
+                                border = BorderStroke(0.5.dp, ios.cardBorder),
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("复制") },
+                                    text = { Text("复制", color = ios.labelPrimary) },
                                     onClick = {
                                         dropdownMenuExpanded = false
                                         onCopyText(data.message)
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("屏蔽") },
+                                    text = { Text("屏蔽", color = ios.labelPrimary) },
                                     onClick = {
                                         dropdownMenuExpanded = false
                                         onBlockUser(data.uid.orEmpty(), null)
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("查看对话") },
+                                    text = { Text("查看对话", color = ios.labelPrimary) },
                                     onClick = {
                                         dropdownMenuExpanded = false
                                         onShowTotalReply?.let {
@@ -255,16 +274,16 @@ fun FeedReplyCard(
                                 )
                                 if (isLogin) {
                                     DropdownMenuItem(
-                                        text = { Text("举报") },
+                                        text = { Text("举报", color = ios.labelPrimary) },
                                         onClick = {
                                             dropdownMenuExpanded = false
                                             onReport?.let { it(data.id.orEmpty(), ReportType.REPLY) }
                                         }
                                     )
                                 }
-                                if (data.uid == CookieUtil.uid) {
+                                if (currentUid.isNotEmpty() && data.uid == currentUid) {
                                     DropdownMenuItem(
-                                        text = { Text("删除") },
+                                        text = { Text("删除", color = ios.accentRed) },
                                         onClick = {
                                             dropdownMenuExpanded = false
                                             onDelete?.let {
@@ -567,6 +586,9 @@ fun ReplyRows(
     onReply: (String, String) -> Unit
 ) {
     val ios = LocalIosColors.current
+    val prefs = LocalUserPreferences.current
+    val isLogin = prefs.isLogin
+    val currentUid = prefs.uid
     val labelPrimaryArgb = ios.labelPrimary.toArgb()
     var dropdownMenuExpanded by remember { mutableIntStateOf(-1) }
 
@@ -605,24 +627,27 @@ fun ReplyRows(
                 )
                 DropdownMenu(
                     expanded = dropdownMenuExpanded == index,
-                    onDismissRequest = { dropdownMenuExpanded = -1 }
+                    onDismissRequest = { dropdownMenuExpanded = -1 },
+                    shape = RoundedCornerShape(IosRadii.Card),
+                    containerColor = ios.surfaceCard,
+                    border = BorderStroke(0.5.dp, ios.cardBorder),
                 ) {
                     DropdownMenuItem(
-                        text = { Text("复制") },
+                        text = { Text("复制", color = ios.labelPrimary) },
                         onClick = {
                             dropdownMenuExpanded = -1
                             onCopyText(reply.message)
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("屏蔽") },
+                        text = { Text("屏蔽", color = ios.labelPrimary) },
                         onClick = {
                             dropdownMenuExpanded = -1
                             onBlockUser(reply.uid.orEmpty())
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("查看对话") },
+                        text = { Text("查看对话", color = ios.labelPrimary) },
                         onClick = {
                             dropdownMenuExpanded = -1
                             onShowTotalReply(reply.id.orEmpty())
@@ -630,16 +655,16 @@ fun ReplyRows(
                     )
                     if (isLogin) {
                         DropdownMenuItem(
-                            text = { Text("举报") },
+                            text = { Text("举报", color = ios.labelPrimary) },
                             onClick = {
                                 dropdownMenuExpanded = -1
                                 onReport?.let { it(reply.id.orEmpty(), ReportType.REPLY) }
                             }
                         )
                     }
-                    if (reply.uid == CookieUtil.uid) {
+                    if (currentUid.isNotEmpty() && reply.uid == currentUid) {
                         DropdownMenuItem(
-                            text = { Text("删除") },
+                            text = { Text("删除", color = ios.accentRed) },
                             onClick = {
                                 dropdownMenuExpanded = -1
                                 onDelete?.let { it(reply.id.orEmpty(), LikeType.REPLY) }

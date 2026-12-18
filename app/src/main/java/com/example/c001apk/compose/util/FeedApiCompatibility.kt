@@ -22,7 +22,10 @@ internal fun Request.withReplyApiCompatibility(): Request {
         url.encodedPath == "/v6/feed/createFeed" &&
         (body as? FormBody)?.let { form ->
             (0 until form.size).any { i ->
-                form.name(i) == "publish_status" && form.value(i) == "1"
+                val name = form.name(i)
+                val value = form.value(i)
+                (name == "status" && value == "-1") ||
+                    (name == "publish_status" && value == "1")
             }
         } == true
 
@@ -40,7 +43,7 @@ internal fun Request.withReplyApiCompatibility(): Request {
             header(
                 "User-Agent",
                 if (coolMarketUaPattern.containsMatchIn(ua)) {
-                    coolMarketUaPattern.replace(ua, compatSuffix)
+                    coolMarketUaPattern.replace(ua) { compatSuffix }
                 } else {
                     "$ua $compatSuffix".trim()
                 }

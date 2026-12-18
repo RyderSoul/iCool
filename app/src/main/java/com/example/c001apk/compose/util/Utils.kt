@@ -284,17 +284,14 @@ object Utils {
         val assetManager = c001Application.assets
 
         try {
-            val inputStream = assetManager.open("devicemodel.txt")
-            val reader = BufferedReader(InputStreamReader(inputStream))
-            val lines = ArrayList<String>()
-
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                lines.add(line ?: "")
+            val lines = assetManager.open("devicemodel.txt").use { inputStream ->
+                BufferedReader(InputStreamReader(inputStream)).use { reader ->
+                    reader.readLines()
+                }
             }
-
-            val randomIndex = Random.nextInt(lines.size)
-            return lines[randomIndex]
+            if (lines.isNotEmpty()) {
+                return lines[Random.nextInt(lines.size)]
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }

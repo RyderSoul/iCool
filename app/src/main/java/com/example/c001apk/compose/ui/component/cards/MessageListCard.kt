@@ -33,10 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSquircleIcon
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/10
@@ -63,6 +63,7 @@ fun MessageListCard(
     inGroup: Boolean = true,
 ) {
     val ios = LocalIosColors.current
+    val isLogin = LocalUserPreferences.current.isLogin
     val iconBg = when (background.lowercase()) {
         "#2196f3" -> ios.accentBlue
         "#00bcd4" -> ios.accentTeal
@@ -86,7 +87,7 @@ fun MessageListCard(
                     .border(0.5.dp, ios.cardBorder, standaloneShape)
             )
             .clickable {
-                if (CookieUtil.isLogin) {
+                if (isLogin) {
                     onViewNotice()
                 }
             }
@@ -129,7 +130,7 @@ fun MessageListCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFeatureSettings = "tnum"
                     ),
-                    color = Color.White,
+                    color = ios.mediaOverlayContent,
                     maxLines = 1,
                 )
             }

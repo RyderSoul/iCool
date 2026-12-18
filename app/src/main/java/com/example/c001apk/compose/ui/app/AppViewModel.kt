@@ -15,7 +15,9 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/10
@@ -32,11 +34,11 @@ class AppViewModel @AssistedInject constructor(
         fun create(packageName: String): AppViewModel
     }
 
-    lateinit var id: String
+    var id: String = EMPTY_STRING
     var title: String = EMPTY_STRING
-    lateinit var versionName: String
-    lateinit var versionCode: String
-    lateinit var commentStatusText: String
+    var versionName: String = EMPTY_STRING
+    var versionCode: String = EMPTY_STRING
+    var commentStatusText: String = EMPTY_STRING
     var commentStatus: Int = -1
 
     var isFollowed by mutableStateOf(false)
@@ -46,6 +48,13 @@ class AppViewModel @AssistedInject constructor(
     var appState by mutableStateOf<LoadingState<HomeFeedResponse.Data>>(LoadingState.Loading)
         private set
 
+    private var fetchAppJob: Job? = null
+    private var fetchAppGeneration = 0L
+    private var fetchUpdateJob: Job? = null
+    private var fetchUpdateGeneration = 0L
+    private var downloadJob: Job? = null
+    private var cachedDownloadKey: String? = null
+
     init {
         if (packageName.isNotEmpty()) {
             fetchAppInfo()
@@ -53,21 +62,35 @@ class AppViewModel @AssistedInject constructor(
     }
 
     private fun fetchAppInfo() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.getAppInfo(packageName)
+        fetchAppJob?.cancel()
+        val generation = ++fetchAppGeneration
+        val requestPkg = packageName
+        fetchAppJob = viewModelScope.launch(Dispatchers.IO) {
+            networkRepo.getAppInfo(requestPkg)
                 .collect { state ->
+                    if (generation != fetchAppGeneration) return@collect
                     if (state is LoadingState.Success) {
                         val response = state.response
-                        id = response.id.orEmpty()
-                        title = response.title.orEmpty()
-                        versionName = response.apkversionname.orEmpty()
-                        versionCode = response.apkversioncode.orEmpty()
-                        commentStatus = response.commentStatus ?: -1
-                        commentStatusText = response.commentStatusText.orEmpty()
-                        isFollowed = response.userAction?.follow == 1
-                        checkIsBlocked(response.title.orEmpty())
+                        val nextTitle = response.title.orEmpty()
+                        val blocked = if (nextTitle.isNotEmpty()) blackListRepo.checkTopic(nextTitle) else false
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchAppGeneration) return@withContext
+                            id = response.id.orEmpty()
+                            title = nextTitle
+                            versionName = response.apkversionname.orEmpty()
+                            versionCode = response.apkversioncode.orEmpty()
+                            commentStatus = response.commentStatus ?: -1
+                            commentStatusText = response.commentStatusText.orEmpty()
+                            isFollowed = response.userAction?.follow == 1
+                            isBlocked = blocked
+                            appState = state
+                        }
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchAppGeneration) return@withContext
+                            appState = state
+                        }
                     }
-                    appState = state
                 }
         }
     }
@@ -79,25 +102,38 @@ class AppViewModel @AssistedInject constructor(
 
     var downloadApk by mutableStateOf(false)
         private set
-    lateinit var downloadUrl: String
+    var downloadUrl: String = EMPTY_STRING
+
     fun onGetDownloadLink() {
-        if (::downloadUrl.isInitialized) {
+        val reqPkg = packageName
+        val reqId = id
+        val reqVersionCode = versionCode
+        if (reqPkg.isBlank() || reqId.isBlank() || reqVersionCode.isBlank()) {
+            toastText = "应用信息尚未就绪，请稍后重试"
+            return
+        }
+        val requestKey = "$reqPkg|$reqId|$reqVersionCode"
+        if (cachedDownloadKey == requestKey && downloadUrl.isNotEmpty()) {
             downloadApk = true
-        } else {
-            viewModelScope.launch(Dispatchers.IO) {
-                networkRepo.getAppDownloadLink(packageName, id, versionCode)
-                    .collect { result ->
-                        val link = result.getOrNull()
-                        if (link != null) {
+            return
+        }
+        downloadJob?.cancel()
+        downloadJob = viewModelScope.launch(Dispatchers.IO) {
+            networkRepo.getAppDownloadLink(reqPkg, reqId, reqVersionCode)
+                .collect { result ->
+                    val link = result.getOrNull()
+                    withContext(Dispatchers.Main) {
+                        if (!link.isNullOrBlank()) {
+                            cachedDownloadKey = requestKey
                             downloadUrl = link
                             downloadApk = true
                         } else {
                             toastText =
-                                result.exceptionOrNull()?.message ?: "failed to get download url"
+                                result.exceptionOrNull()?.message ?: "获取下载链接失败"
                             result.exceptionOrNull()?.printStackTrace()
                         }
                     }
-            }
+                }
         }
     }
 
@@ -109,11 +145,17 @@ class AppViewModel @AssistedInject constructor(
         private set
 
     fun fetchAppsUpdate(pkg: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            updateState = LoadingState.Loading
+        fetchUpdateJob?.cancel()
+        val generation = ++fetchUpdateGeneration
+        updateState = LoadingState.Loading
+        fetchUpdateJob = viewModelScope.launch(Dispatchers.IO) {
             networkRepo.getAppsUpdate(pkg)
                 .collect { state ->
-                    updateState = state
+                    if (generation != fetchUpdateGeneration) return@collect
+                    withContext(Dispatchers.Main) {
+                        if (generation != fetchUpdateGeneration) return@withContext
+                        updateState = state
+                    }
                 }
         }
     }
@@ -126,41 +168,46 @@ class AppViewModel @AssistedInject constructor(
     }
 
     fun onGetFollowApk() {
-        val followUrl = if (isFollowed) "/v6/apk/unFollow"
-        else "/v6/apk/follow"
+        val currentId = id
+        if (currentId.isBlank()) return
+        val wasFollowed = isFollowed
+        val targetFollowed = !wasFollowed
+        val followUrl = if (wasFollowed) "/v6/apk/unFollow" else "/v6/apk/follow"
         viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.getFollow(followUrl, null, id)
+            networkRepo.getFollow(followUrl, null, currentId)
                 .collect { result ->
                     val response = result.getOrNull()
-                    if (response != null) {
-                        if (!response.message.isNullOrEmpty()) {
-                            toastText = response.message
-                        } else if (response.data?.follow != null) {
-                            toastText = if (isFollowed) "取消关注成功"
-                            else "关注成功"
-                            isFollowed = !isFollowed
+                    withContext(Dispatchers.Main) {
+                        if (response != null) {
+                            if (!response.message.isNullOrEmpty()) {
+                                toastText = response.message
+                            } else if (response.data?.follow != null) {
+                                toastText = if (wasFollowed) "取消关注成功" else "关注成功"
+                                isFollowed = targetFollowed
+                            }
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
     }
 
     fun blockApp() {
+        val currentTitle = title
+        if (currentTitle.isBlank()) return
+        val wasBlocked = isBlocked
         viewModelScope.launch(Dispatchers.IO) {
-            if (isBlocked)
-                blackListRepo.deleteTopic(title)
+            if (wasBlocked)
+                blackListRepo.deleteTopic(currentTitle)
             else
-                blackListRepo.saveTopic(title)
-            isBlocked = !isBlocked
-        }
-    }
-
-    private fun checkIsBlocked(title: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            isBlocked = blackListRepo.checkTopic(title)
+                blackListRepo.saveTopic(currentTitle)
+            withContext(Dispatchers.Main) {
+                if (title == currentTitle) {
+                    isBlocked = !wasBlocked
+                }
+            }
         }
     }
 

@@ -183,6 +183,7 @@ fun CoolPicScreen(
 
             HorizontalPager(state = pagerState) { index ->
                 CoolPicContentScreen(
+                    isActive = pagerState.currentPage == index,
                     title = title,
                     type = typeList[index],
                     refreshState = refreshState,

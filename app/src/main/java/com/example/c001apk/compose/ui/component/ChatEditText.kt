@@ -11,13 +11,19 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.ColorUtils.setAlphaComponent
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.EmojiTextWatcher
 import com.example.c001apk.compose.util.FastDeleteAtUserKeyListener
 import com.example.c001apk.compose.util.OnTextInputListener
+import kotlin.math.abs
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/20
@@ -37,43 +43,52 @@ fun ChatEditText(
     onCloseEmojiPanel: () -> Unit,
 ) {
 
+    val ios = LocalIosColors.current
     val primary = MaterialTheme.colorScheme.primary.toArgb()
+    val textColorArgb = ios.labelPrimary.toArgb()
+    val hintColorArgb = ios.labelTertiary.toArgb()
+    val textSizePx = with(LocalDensity.current) { 16.sp.toPx() }
+    val currentShowSendBtn by rememberUpdatedState(showSendBtn)
+    val currentUpdateInputText by rememberUpdatedState(updateInputText)
+    val currentOnCloseEmojiPanel by rememberUpdatedState(onCloseEmojiPanel)
 
     AndroidView(
         modifier = modifier,
         factory = { context ->
             EditText(context).apply {
-                highlightColor = setAlphaComponent(primary, 128)
+                highlightColor = setAlphaComponent(primary, 100)
+                setTextColor(textColorArgb)
+                setHintTextColor(hintColorArgb)
                 maxLines = 4
                 hint = "写私信..."
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
                 setLineSpacing(0.0f, 1.2f)
                 setBackgroundColor(Color.TRANSPARENT)
                 filters = arrayOf(InputFilter.LengthFilter(500))
                 setOnTouchListener { _, event ->
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
-                            onCloseEmojiPanel()
+                            currentOnCloseEmojiPanel()
                             requestFocus()
                         }
                     }
                     return@setOnTouchListener false
                 }
-                addTextChangedListener(
-                    EmojiTextWatcher(
-                        context = context,
-                        size = textSize,
-                        primary = primary,
-                        onAfterTextChanged = {
-                            if (text.toString().trim().isBlank()) {
-                                showSendBtn(false)
-                            } else {
-                                showSendBtn(true)
-                            }
-                            updateInputText(text.toString())
-                        },
-                    )
+                val watcher = EmojiTextWatcher(
+                    context = context,
+                    size = textSize,
+                    primary = primary,
+                    onAfterTextChanged = {
+                        if (text.toString().trim().isBlank()) {
+                            currentShowSendBtn(false)
+                        } else {
+                            currentShowSendBtn(true)
+                        }
+                        currentUpdateInputText(text.toString())
+                    },
                 )
+                tag = watcher
+                addTextChangedListener(watcher)
                 addTextChangedListener(
                     OnTextInputListener(
                         text = "@",
@@ -87,6 +102,16 @@ fun ChatEditText(
             }
         },
         update = { editText ->
+            if (abs(editText.textSize - textSizePx) > 0.1f) {
+                editText.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
+            }
+            editText.setTextColor(textColorArgb)
+            editText.setHintTextColor(hintColorArgb)
+            editText.highlightColor = setAlphaComponent(primary, 100)
+            (editText.tag as? EmojiTextWatcher)?.apply {
+                updateEmojiSize(editText.textSize, editText.editableText)
+                updateAccentColor(primary, editText.editableText)
+            }
             if (clearText) {
                 resetClear()
                 editText.text = null

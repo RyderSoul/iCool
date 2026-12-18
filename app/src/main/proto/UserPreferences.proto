@@ -45,6 +45,7 @@ message UserPreferences {
   ThemeType themeType = 39;
   string seedColor = 40;
   int32 paletteStyle = 41;
+  int32 glassEffectMode = 42;
 }
 
 enum ThemeType{

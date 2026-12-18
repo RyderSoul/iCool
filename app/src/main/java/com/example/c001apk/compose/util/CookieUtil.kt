@@ -10,39 +10,39 @@ import com.example.c001apk.compose.constant.Constants.VERSION_NAME
  */
 object CookieUtil {
 
-    var SESSID = EMPTY_STRING
-    var isPreGetLoginParam = false
-    var isGetLoginParam = false
-    var isTryLogin = false
-    var isGetCaptcha = false
-    var isGetSmsLoginParam = false
-    var isGetSmsToken = false
+    @Volatile var SESSID = EMPTY_STRING
+    @Volatile var isPreGetLoginParam = false
+    @Volatile var isGetLoginParam = false
+    @Volatile var isTryLogin = false
+    @Volatile var isGetCaptcha = false
+    @Volatile var isGetSmsLoginParam = false
+    @Volatile var isGetSmsToken = false
 
-    var atme: Int? = null
-    var atcommentme: Int? = null
-    var feedlike: Int? = null
-    var contacts_follow: Int? = null
-    var message: Int? = null
-    var notification: Int = 0
+    @Volatile var atme: Int? = null
+    @Volatile var atcommentme: Int? = null
+    @Volatile var feedlike: Int? = null
+    @Volatile var contacts_follow: Int? = null
+    @Volatile var message: Int? = null
+    @Volatile var notification: Int = 0
 
-    var isLogin = false
-    var szlmId = EMPTY_STRING
-    var xAppDevice = EMPTY_STRING
-    var uid = EMPTY_STRING
-    var username = EMPTY_STRING
-    var token = EMPTY_STRING
-    var userAgent = EMPTY_STRING
-    var sdkInt = EMPTY_STRING
-    var versionName = VERSION_NAME
-    var versionCode = VERSION_CODE
-    var apiVersion = API_VERSION
-    var imageQuality = 0
-    var showEmoji = true
-    var imageFilter = true
-    var isDarkMode = false
-    var showSquare = true
-    var openInBrowser = false
-    var recordHistory = true
-    var materialYou = false
+    @Volatile var isLogin = false
+    @Volatile var szlmId = EMPTY_STRING
+    @Volatile var xAppDevice = EMPTY_STRING
+    @Volatile var uid = EMPTY_STRING
+    @Volatile var username = EMPTY_STRING
+    @Volatile var token = EMPTY_STRING
+    @Volatile var userAgent = EMPTY_STRING
+    @Volatile var sdkInt = EMPTY_STRING
+    @Volatile var versionName = VERSION_NAME
+    @Volatile var versionCode = VERSION_CODE
+    @Volatile var apiVersion = API_VERSION
+    @Volatile var imageQuality = 0
+    @Volatile var showEmoji = true
+    @Volatile var imageFilter = true
+    @Volatile var isDarkMode = false
+    @Volatile var showSquare = true
+    @Volatile var openInBrowser = false
+    @Volatile var recordHistory = true
+    @Volatile var materialYou = false
 
 }

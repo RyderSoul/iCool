@@ -67,33 +67,26 @@ object DateUtils {
         //long time = date.getTime() / 1000;
         val now = Date().time / 1000
         val ago = now - time
-        return if (ago == 0L) {
+        return if (ago <= 0L) {
             "刚刚"
         } else if (ago < 60) {
             ago.toString() + "秒前"
-        } else if (ago <= ONE_HOUR) (ago / ONE_MINUTE).toString() + "分钟前" else if (ago <= ONE_DAY) (ago / ONE_HOUR).toString() + "小时前" //+ (ago % ONE_HOUR / ONE_MINUTE) + "分钟前";
-        else if (ago <= ONE_DAY * 2) "1天前" //+ calendar.get(Calendar.HOUR_OF_DAY) + ":" + calendar.get(Calendar.MINUTE) + ":" + calendar.get(Calendar.SECOND);
-        else if (ago <= ONE_DAY * 3) "2天前" //+ calendar.get(Calendar.HOUR_OF_DAY) + ":" + calendar.get(Calendar.MINUTE) + ":" + calendar.get(Calendar.SECOND);
+        } else if (ago <= ONE_HOUR) (ago / ONE_MINUTE).toString() + "分钟前" else if (ago <= ONE_DAY) (ago / ONE_HOUR).toString() + "小时前"
+        else if (ago <= ONE_DAY * 2) "1天前"
+        else if (ago <= ONE_DAY * 3) "2天前"
         else if (ago <= ONE_MONTH) {
             val day = ago / ONE_DAY
-            day.toString() + "天前" //+ calendar.get(Calendar.HOUR_OF_DAY) + ":" + calendar.get(Calendar.MINUTE) + ":" + calendar.get(Calendar.SECOND);
+            day.toString() + "天前"
         } else {
-            val date = (time * 1000).toString().toLong()
-            val sdf: SimpleDateFormat = if (Date(time * 1000).year == Date().year) {
+            val millis = time * 1000L
+            val targetCal = Calendar.getInstance().apply { timeInMillis = millis }
+            val nowCal = Calendar.getInstance()
+            val sdf: SimpleDateFormat = if (targetCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)) {
                 SimpleDateFormat("M月d日")
-                /*long month = ago / ONE_MONTH;
-                long day = ago % ONE_MONTH / ONE_DAY;
-                return month + "个月" + day + "天前"
-                        + calendar.get(Calendar.HOUR_OF_DAY) + "点"
-                        + calendar.get(Calendar.MINUTE) + "分";*/
             } else {
                 SimpleDateFormat("yyyy年M月d日")
-                /* long year = ago / ONE_YEAR;
-                int month = calendar.get(Calendar.MONTH) + 1;// JANUARY which is 0 so month+1
-                return year + "年前" + month + "月" + calendar.get(Calendar.DATE)
-                        + "日";*/
             }
-            sdf.format(Date(date))
+            sdf.format(Date(millis))
         }
     }
 

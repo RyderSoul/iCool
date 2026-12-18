@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/19
@@ -17,15 +18,14 @@ fun ChatTimeCard(
     modifier: Modifier = Modifier,
     title: String
 ) {
-
+    val ios = LocalIosColors.current
     Text(
         text = title,
         modifier = modifier
             .fillMaxWidth()
-            .padding(12.dp),
-        color = MaterialTheme.colorScheme.outline,
-        style = MaterialTheme.typography.bodySmall,
+            .padding(vertical = 10.dp, horizontal = 16.dp),
+        color = ios.labelTertiary,
+        style = MaterialTheme.typography.labelMedium,
         textAlign = TextAlign.Center,
     )
-
 }

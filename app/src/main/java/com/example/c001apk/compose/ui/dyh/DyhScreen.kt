@@ -184,6 +184,7 @@ fun DyhScreen(
 
             HorizontalPager(state = pagerState) { index ->
                 DyhContentScreen(
+                    isActive = pagerState.currentPage == index,
                     id = id,
                     type = typeList[index],
                     refreshState = refreshState,

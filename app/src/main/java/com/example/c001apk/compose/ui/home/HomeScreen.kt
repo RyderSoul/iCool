@@ -221,7 +221,8 @@ fun HomeScreen(
                             .weight(1f)
                             .height(38.dp)
                             .clip(CircleShape)
-                            .background(ios.surfaceElevated)
+                            .background(ios.surfaceElevated, CircleShape)
+                            .border(0.5.dp, ios.cardBorder, CircleShape)
                             .clickable(onClick = onSearch)
                             .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -261,7 +262,7 @@ fun HomeScreen(
                             label = "homeTabText",
                         )
                         val indicatorWidth by animateDpAsState(
-                            targetValue = if (selected) 20.dp else 0.dp,
+                            targetValue = if (selected) 22.dp else 0.dp,
                             animationSpec = tween(200),
                             label = "homeTabIndicator",
                         )
@@ -276,13 +277,13 @@ fun HomeScreen(
                                         scope.launch { pagerState.animateScrollToPage(index) }
                                     }
                                 }
-                                .padding(horizontal = 2.dp, vertical = 4.dp),
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 text = tab.displayTitle(),
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = if (selected) 17.sp else 15.sp,
+                                    fontSize = 15.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 ),
                                 color = textColor,
@@ -314,6 +315,7 @@ fun HomeScreen(
                 when (val type = TabType.entries[index]) {
                     TabType.FOLLOW, TabType.FEED, TabType.HOT, TabType.COOLPIC ->
                         HomeFeedScreen(
+                            isActive = pagerState.currentPage == index,
                             refreshState = refreshState,
                             resetRefreshState = resetRefreshState,
                             type = type,
@@ -344,6 +346,9 @@ fun HomeScreen(
 
                     TabType.TOPIC, TabType.PRODUCT -> HomeTopicScreen(
                         type = type,
+                        isActive = pagerState.currentPage == index,
+                        refreshState = refreshState,
+                        resetRefreshState = resetRefreshState,
                         followedItems = if (type == TabType.TOPIC) {
                             followedViewModel.followedTopics
                         } else {

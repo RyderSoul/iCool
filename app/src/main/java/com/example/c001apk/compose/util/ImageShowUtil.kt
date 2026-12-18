@@ -96,8 +96,9 @@ object ImageShowUtil {
         url: String,
         userAgent: String?,
     ) {
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
-            checkImageExist(context, url, true, userAgent)
+            checkImageExist(appContext, url, true, userAgent)
         }
     }
 
@@ -107,9 +108,10 @@ object ImageShowUtil {
         userAgent: String?,
     ) {
         if (urlList.isEmpty()) return
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             urlList.forEachIndexed { index, itemUrl ->
-                checkImageExist(context, itemUrl, index == urlList.lastIndex, userAgent)
+                checkImageExist(appContext, itemUrl, index == urlList.lastIndex, userAgent)
             }
         }
     }
@@ -119,19 +121,20 @@ object ImageShowUtil {
         url: String,
         userAgent: String?,
     ) {
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             val filename = extractFileName(url)
-            if (checkShareImageExist(context, filename)) {
+            if (checkShareImageExist(appContext, filename)) {
                 withContext(Dispatchers.Main) {
                     shareImage(
-                        context,
-                        File(context.externalCacheDir, "imageShare/$filename"),
+                        appContext,
+                        File(appContext.externalCacheDir, "imageShare/$filename"),
                         null
                     )
                 }
             } else {
                 ImageDownloadUtil.downloadImage(
-                    context,
+                    appContext,
                     url,
                     filename,
                     isEnd = true,
@@ -194,7 +197,10 @@ object ImageShowUtil {
             intent.type = "image/*"
             intent.putExtra(Intent.EXTRA_STREAM, contentUri)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            ContextCompat.startActivity(context, Intent.createChooser(intent, title), null)
+            val chooser = Intent.createChooser(intent, title).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ContextCompat.startActivity(context, chooser, null)
         } catch (e: ActivityNotFoundException) {
             Handler(Looper.getMainLooper()).post {
                 context.makeToast("图片分享失败")
@@ -204,16 +210,21 @@ object ImageShowUtil {
     }
 
     fun getImageLp(url: String): Pair<Int, Int> {
-        var imgWidth = 1
-        var imgHeight = 1
-        val at = url.lastIndexOf("@")
-        val x = url.lastIndexOf("x")
-        val dot = url.lastIndexOf(".")
-        if (at != -1 && x > at + 1 && dot > x + 1) {
-            imgWidth = url.substring(at + 1, x).toIntOrNull()?.takeIf { it > 0 } ?: 1
-            imgHeight = url.substring(x + 1, dot).toIntOrNull()?.takeIf { it > 0 } ?: 1
+        val cleanUrl = url.substringBefore('?').substringBefore('#')
+        val at = cleanUrl.lastIndexOf('@')
+        if (at != -1) {
+            val x = cleanUrl.indexOfAny(charArrayOf('x', 'X'), startIndex = at + 1)
+            if (x > at + 1) {
+                val dot = cleanUrl.indexOf('.', startIndex = x + 1)
+                val end = if (dot > x + 1) dot else cleanUrl.length
+                val imgWidth = cleanUrl.substring(at + 1, x).toIntOrNull()?.takeIf { it > 0 }
+                val imgHeight = cleanUrl.substring(x + 1, end).toIntOrNull()?.takeIf { it > 0 }
+                if (imgWidth != null && imgHeight != null) {
+                    return Pair(imgWidth, imgHeight)
+                }
+            }
         }
-        return Pair(imgWidth, imgHeight)
+        return Pair(1, 1)
     }
 
 }

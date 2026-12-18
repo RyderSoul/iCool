@@ -9,9 +9,10 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.graphics.drawable.toBitmap
-import coil.ImageLoader
+import coil.Coil
 import coil.request.ImageRequest
 import com.example.c001apk.compose.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,39 +34,43 @@ object ImageDownloadUtil {
         isShare: Boolean = false,
         userAgent: String?,
     ) {
-        val imageLoader = ImageLoader.Builder(context).build()
+        val appContext = context.applicationContext
+        val imageLoader = Coil.imageLoader(appContext)
 
-        val request = ImageRequest.Builder(context)
+        val safeUa = HeaderSanitizer.safeUserAgent(userAgent)
+        val request = ImageRequest.Builder(appContext)
             .data(imageUrl)
-            .addHeader("User-Agent", userAgent ?: "")
+            .addHeader("User-Agent", safeUa)
             .target(
                 onSuccess = { drawable ->
                     CoroutineScope(Dispatchers.IO).launch {
                         val result =
                             if (isShare || SDK_INT < 29) {
-                                saveImageBelowQ(context, drawable, fileName, isShare)
+                                saveImageBelowQ(appContext, drawable, fileName, isShare)
                             } else {
-                                saveImageAboveQ(context, drawable, fileName)
+                                saveImageAboveQ(appContext, drawable, fileName)
                             }
                         if (!isShare && isEnd) {
                             withContext(Dispatchers.Main) {
-                                context.makeToast(
-                                    if (result) "Image saved successfully"
-                                    else "Failed to save image"
+                                appContext.makeToast(
+                                    if (result) "图片已保存"
+                                    else "保存图片失败"
                                 )
                             }
                         }
                         if (isShare && result) {
-                            ImageShowUtil.shareImage(
-                                context,
-                                File(context.externalCacheDir, "imageShare/$fileName"),
-                                null
-                            )
+                            withContext(Dispatchers.Main) {
+                                ImageShowUtil.shareImage(
+                                    appContext,
+                                    File(appContext.externalCacheDir, "imageShare/$fileName"),
+                                    null
+                                )
+                            }
                         }
                     }
                 },
                 onError = {
-                    Toast.makeText(context, "Failed to download image", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, "下载图片失败", Toast.LENGTH_SHORT).show()
                 }
             )
             .build()
@@ -95,7 +100,6 @@ object ImageDownloadUtil {
                         drawable.toBitmap().compress(Bitmap.CompressFormat.JPEG, 100, outputStream)
                     } ?: false
                 } ?: false
-            true
         } catch (e: Exception) {
             e.printStackTrace()
             false
@@ -125,7 +129,8 @@ object ImageDownloadUtil {
                 FileOutputStream(imageFile).use { outputStream ->
                     drawable.toBitmap().compress(Bitmap.CompressFormat.JPEG, 100, outputStream)
                 }
-                true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 false

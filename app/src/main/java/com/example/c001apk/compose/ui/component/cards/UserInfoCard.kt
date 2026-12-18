@@ -6,13 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,11 +39,13 @@ import androidx.compose.ui.unit.sp
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.ImageView
 import com.example.c001apk.compose.ui.ffflist.FFFListType
+import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosTagPill
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.DateUtils.fromToday
 import com.example.c001apk.compose.util.copyText
+import com.example.c001apk.compose.util.makeToast
 import com.example.c001apk.compose.util.noRippleClickable
 
 /**
@@ -106,55 +111,64 @@ fun UserInfoCard(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ios.surfaceElevated)
-                            .border(0.5.dp, ios.cardBorder, CircleShape)
-                            .clickable(role = Role.Button) {
-                                if (CookieUtil.isLogin) {
-                                    onPMUser(data.uid.orEmpty(), data.username.orEmpty())
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
+                val isSelfProfile = CookieUtil.isLogin && !data.uid.isNullOrBlank() && data.uid == CookieUtil.uid
+                if (!isSelfProfile) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Mail,
-                            contentDescription = "私信",
-                            tint = ios.labelPrimary,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(ios.surfaceElevated)
+                                .border(0.5.dp, ios.cardBorder, CircleShape)
+                                .clickable(role = Role.Button) {
+                                    if (CookieUtil.isLogin) {
+                                        onPMUser(data.uid.orEmpty(), data.username.orEmpty())
+                                    } else {
+                                        context.makeToast("请先登录")
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Mail,
+                                contentDescription = "私信",
+                                tint = ios.labelPrimary,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
 
-                    Box(
-                        modifier = Modifier
-                            .height(40.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isFollowing) ios.surfaceElevated
-                                else MaterialTheme.colorScheme.primary
+                        Box(
+                            modifier = Modifier
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isFollowing) ios.surfaceElevated
+                                    else MaterialTheme.colorScheme.primary
+                                )
+                                .then(
+                                    if (isFollowing) Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
+                                    else Modifier
+                                )
+                                .clickable(role = Role.Button) {
+                                    if (CookieUtil.isLogin) {
+                                        onFollow(data.uid.orEmpty(), data.isFollow ?: 0)
+                                    } else {
+                                        context.makeToast("请先登录")
+                                    }
+                                }
+                                .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isFollowing) "取消关注" else "关注",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isFollowing) ios.labelPrimary else MaterialTheme.colorScheme.onPrimary,
+                                maxLines = 1,
                             )
-                            .then(
-                                if (isFollowing) Modifier.border(0.5.dp, ios.cardBorder, CircleShape)
-                                else Modifier
-                            )
-                            .clickable(role = Role.Button) {
-                                onFollow(data.uid.orEmpty(), data.isFollow ?: 0)
-                            }
-                            .padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (isFollowing) "取消关注" else "关注",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isFollowing) ios.labelPrimary else MaterialTheme.colorScheme.onPrimary,
-                            maxLines = 1,
-                        )
+                        }
                     }
                 }
             }
@@ -229,48 +243,69 @@ fun UserInfoCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            val statShape = RoundedCornerShape(IosRadii.Card)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(ios.surfaceElevated)
-                    .border(0.5.dp, ios.cardBorder, RoundedCornerShape(16.dp))
-                    .padding(vertical = 12.dp),
+                    .height(IntrinsicSize.Min)
+                    .clip(statShape)
+                    .background(ios.surfaceElevated, statShape)
+                    .border(0.5.dp, ios.cardBorder, statShape),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 UserStatColumn(
                     value = "${data.feed?.id ?: 0}",
                     label = "动态",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 12.dp),
                 )
+                UserStatDivider(ios.separatorHairline)
                 UserStatColumn(
                     value = data.beLikeNum ?: "0",
                     label = "获赞",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 12.dp),
                 )
+                UserStatDivider(ios.separatorHairline)
                 UserStatColumn(
                     value = data.follow ?: "0",
                     label = "关注",
                     modifier = Modifier
                         .weight(1f)
-                        .noRippleClickable {
+                        .clickable {
                             onViewFFFList(data.uid.orEmpty(), FFFListType.USER_FOLLOW.name)
-                        },
+                        }
+                        .padding(vertical = 12.dp),
                 )
+                UserStatDivider(ios.separatorHairline)
                 UserStatColumn(
                     value = data.fans ?: "0",
                     label = "粉丝",
                     modifier = Modifier
                         .weight(1f)
-                        .noRippleClickable {
+                        .clickable {
                             onViewFFFList(data.uid.orEmpty(), FFFListType.FAN.name)
-                        },
+                        }
+                        .padding(vertical = 12.dp),
                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+}
+
+@Composable
+private fun UserStatDivider(color: Color) {
+    Box(
+        modifier = Modifier
+            .padding(vertical = 12.dp)
+            .width(0.5.dp)
+            .fillMaxHeight()
+            .background(color)
+    )
 }
 
 @Composable

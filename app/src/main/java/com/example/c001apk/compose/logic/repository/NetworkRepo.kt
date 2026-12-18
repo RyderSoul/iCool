@@ -9,9 +9,11 @@ import com.example.c001apk.compose.logic.model.FeedContentResponse
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.logic.network.ApiService
 import com.example.c001apk.compose.logic.state.LoadingState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.MultipartBody
 import retrofit2.Call
 import retrofit2.Callback
@@ -20,7 +22,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/3
@@ -295,9 +296,13 @@ class NetworkRepo @Inject constructor(
     }
 
     private suspend fun <T> Call<T>.await(): T {
-        return suspendCoroutine { continuation ->
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation {
+                runCatching { cancel() }
+            }
             enqueue(object : Callback<T> {
                 override fun onResponse(call: Call<T>, response: Response<T>) {
+                    if (!continuation.isActive) return
                     val body = response.body()
                     if (body != null) continuation.resume(body)
                     else continuation.resumeWithException(
@@ -309,6 +314,7 @@ class NetworkRepo @Inject constructor(
                 }
 
                 override fun onFailure(call: Call<T>, t: Throwable) {
+                    if (!continuation.isActive) return
                     continuation.resumeWithException(t)
                 }
             })
@@ -316,13 +322,18 @@ class NetworkRepo @Inject constructor(
     }
 
     private suspend fun <T> Call<T>.response(): Response<T> {
-        return suspendCoroutine { continuation ->
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation {
+                runCatching { cancel() }
+            }
             enqueue(object : Callback<T> {
                 override fun onResponse(call: Call<T>, response: Response<T>) {
+                    if (!continuation.isActive) return
                     continuation.resume(response)
                 }
 
                 override fun onFailure(call: Call<T>, t: Throwable) {
+                    if (!continuation.isActive) return
                     continuation.resumeWithException(t)
                 }
             })
@@ -332,28 +343,20 @@ class NetworkRepo @Inject constructor(
     private fun <T> fire(block: suspend () -> Result<T>) = flow {
         val result = try {
             block()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
         emit(result)
     }.flowOn(Dispatchers.IO)
 
-    private fun mapServerError(error: String?, message: String?): String {
-        if (error == "err_request_captcha_v2") {
-            return if (!com.example.c001apk.compose.util.CookieUtil.isLogin) {
-                "酷安评论区需登录账号或配置 SZLM ID 后查看"
-            } else {
-                message?.takeIf { it.isNotBlank() } ?: "当前访问需要验证码，请稍后重试或检查 SZLM ID"
-            }
-        }
-        return message?.takeIf { it.isNotBlank() } ?: LOADING_FAILED
-    }
-
     private fun flowList(block: suspend () -> HomeFeedResponse) = flow {
         val result = try {
             val response = block()
-            if (response.error == "err_request_captcha_v2" || !response.message.isNullOrEmpty()) {
-                LoadingState.Error(mapServerError(response.error, response.message))
+            val isCaptcha = isCaptchaError(response.error, response.messageStatus)
+            if (isCaptcha || !response.message.isNullOrEmpty()) {
+                LoadingState.Error(mapServerError(response.error, response.messageStatus, response.message))
             } else if (!response.data.isNullOrEmpty()) {
                 LoadingState.Success(response.data)
             } else if (response.data?.isEmpty() == true) {
@@ -361,6 +364,8 @@ class NetworkRepo @Inject constructor(
             } else {
                 LoadingState.Error(LOADING_FAILED)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LoadingState.Error(e.message ?: "unknown error")
         }
@@ -370,17 +375,43 @@ class NetworkRepo @Inject constructor(
     private fun flowData(block: suspend () -> FeedContentResponse) = flow {
         val result = try {
             val response = block()
-            if (response.error == "err_request_captcha_v2" || !response.message.isNullOrEmpty()) {
-                LoadingState.Error(mapServerError(response.error, response.message))
+            val isCaptcha = isCaptchaError(response.error, response.messageStatus)
+            if (isCaptcha || !response.message.isNullOrEmpty()) {
+                LoadingState.Error(mapServerError(response.error, response.messageStatus, response.message))
             } else if (response.data != null) {
                 LoadingState.Success(response.data)
             } else {
                 LoadingState.Error(LOADING_FAILED)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LoadingState.Error(e.message ?: "unknown error")
         }
         emit(result)
     }.flowOn(Dispatchers.IO)
+
+    companion object {
+        internal fun isCaptchaError(error: String?, messageStatus: String?): Boolean {
+            return error?.startsWith("err_request_captcha", ignoreCase = true) == true ||
+                messageStatus?.startsWith("err_request_captcha", ignoreCase = true) == true
+        }
+
+        internal fun mapServerError(
+            error: String?,
+            messageStatus: String?,
+            message: String?,
+            isLoggedIn: Boolean = com.example.c001apk.compose.util.CookieUtil.isLogin,
+        ): String {
+            if (isCaptchaError(error, messageStatus)) {
+                return if (!isLoggedIn) {
+                    "触发风控验证码，可前往设置填写 SZLM ID 或登录后重试"
+                } else {
+                    message?.takeIf { it.isNotBlank() } ?: "触发风控验证码，请检查 SZLM ID 或稍后重试"
+                }
+            }
+            return message?.takeIf { it.isNotBlank() } ?: LOADING_FAILED
+        }
+    }
 
 }

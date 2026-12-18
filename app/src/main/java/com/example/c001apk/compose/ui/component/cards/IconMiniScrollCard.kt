@@ -59,13 +59,13 @@ fun IconMiniScrollCard(
             }
         }
 
-        data.entities?.forEach {
-            item(key = it.id) {
+        data.entities?.forEachIndexed { index, entity ->
+            item(key = "${entity.id ?: entity.url ?: entity.title}_$index") {
                 IconMiniScrollCardItem(
                     isFeedContent = true,
-                    logoUrl = it.logo.orEmpty(),
-                    linkUrl = it.url.orEmpty(),
-                    titleText = it.title.orEmpty(),
+                    logoUrl = entity.logo.orEmpty(),
+                    linkUrl = entity.url.orEmpty(),
+                    titleText = entity.title.orEmpty(),
                     onOpenLink = onOpenLink
                 )
             }

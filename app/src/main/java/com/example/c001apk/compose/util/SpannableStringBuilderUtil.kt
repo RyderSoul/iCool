@@ -16,17 +16,35 @@ import java.util.regex.Pattern
  */
 object SpannableStringBuilderUtil {
 
+    private val EMOJI_PATTERN: Pattern = Pattern.compile("\\[[^\\]]+\\]")
+    private val BADGE_TAGS = setOf("[楼主]", "[层主]", "[置顶]")
+
+    fun isPlainText(text: String, showEmoji: Boolean): Boolean {
+        if (text.isEmpty()) return true
+        for (i in text.indices) {
+            val c = text[i]
+            if (c == '<' || c == '&') return false
+            if (showEmoji && c == '[') return false
+        }
+        return true
+    }
+
     fun setText(
         mContext: Context,
         text: String,
         size: Float,
         linkTextColor: Int,
+        showEmoji: Boolean = CookieUtil.showEmoji,
         onShowTotalReply: (() -> Unit)? = null,
         onOpenLink: (String, String?) -> Unit,
         onShowImages: (String) -> Unit,
-    ): SpannableStringBuilder {
+    ): CharSequence {
+        if (isPlainText(text, showEmoji)) {
+            return text
+        }
+        val htmlSource = if (text.indexOf('\n') >= 0) text.replace("\n", "<br/>") else text
         val mess = HtmlCompat.fromHtml(
-            text.replace("\n", "<br/>"),
+            htmlSource,
             HtmlCompat.FROM_HTML_MODE_COMPACT
         )
         val builder = SpannableStringBuilder(mess)
@@ -43,22 +61,25 @@ object SpannableStringBuilderUtil {
             builder.setSpan(myURLSpan, start, end, flags)
             builder.removeSpan(it)
         }
-        if (CookieUtil.showEmoji) {
-            val pattern = Pattern.compile("\\[[^\\]]+\\]")
-            val matcher = pattern.matcher(builder)
+        if (showEmoji && builder.indexOf('[') >= 0) {
+            val matcher = EMOJI_PATTERN.matcher(builder)
+            val emojiSize = (size * 1.3).toInt()
+            val badgeWidth = (size * 2).toInt()
+            val badgeHeight = size.toInt()
             while (matcher.find()) {
                 val group = matcher.group()
-                EmojiUtils.emojiMap[group]?.let {
-                    AppCompatResources.getDrawable(mContext, it)?.let { emoji ->
-                        if (group == "[图片]")
+                EmojiUtils.emojiMap[group]?.let { resId ->
+                    AppCompatResources.getDrawable(mContext, resId)?.mutate()?.let { emoji ->
+                        if (group == "[图片]") {
                             DrawableCompat.setTint(emoji, linkTextColor)
-
-                        if (group in listOf("[楼主]", "[层主]", "[置顶]")) {
-                            emoji.setBounds(0, 0, (size * 2).toInt(), size.toInt())
+                        }
+                        if (group in BADGE_TAGS) {
+                            emoji.setBounds(0, 0, badgeWidth, badgeHeight)
                             DrawableCompat.setTint(emoji, linkTextColor)
-                        } else
-                            emoji.setBounds(0, 0, (size * 1.3).toInt(), (size * 1.3).toInt())
-                        val imageSpan = CenteredImageSpan(emoji, (size * 1.3).toInt(), group)
+                        } else {
+                            emoji.setBounds(0, 0, emojiSize, emojiSize)
+                        }
+                        val imageSpan = CenteredImageSpan(emoji, emojiSize, group)
                         builder.setSpan(
                             imageSpan,
                             matcher.start(),
@@ -66,7 +87,6 @@ object SpannableStringBuilderUtil {
                             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                         )
                     }
-
                 }
             }
         }

@@ -4,6 +4,7 @@ import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.logic.repository.BlackListRepo
 import com.example.c001apk.compose.logic.repository.NetworkRepo
 import com.example.c001apk.compose.ui.base.BaseViewModel
+import com.example.c001apk.compose.util.FeedItemKeys
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -42,6 +43,20 @@ class SearchContentViewModel @AssistedInject constructor(
         fetchData()
     }
 
+    fun switchFeedType(newSearchFeedType: SearchFeedType, apiFeedType: String) {
+        if (searchFeedType == newSearchFeedType && feedType == apiFeedType) return
+        searchFeedType = newSearchFeedType
+        feedType = apiFeedType
+        resetAndFetch()
+    }
+
+    fun switchOrderType(newSortType: SearchOrderType, apiSort: String) {
+        if (sortType == newSortType && sort == apiSort) return
+        sortType = newSortType
+        sort = apiSort
+        resetAndFetch()
+    }
+
     override suspend fun customFetchData() =
         networkRepo.getSearch(
             type, feedType, sort, keyword,
@@ -49,7 +64,7 @@ class SearchContentViewModel @AssistedInject constructor(
         )
 
     override fun handleLoadMore(response: List<HomeFeedResponse.Data>): List<HomeFeedResponse.Data> {
-        return response.distinctBy { it.entityId }
+        return FeedItemKeys.deduplicateFeedItems(response)
     }
 
 }

@@ -1,25 +1,32 @@
 package com.example.c001apk.compose.ui.component.cards
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
-import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.ui.component.CoilLoader
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
+import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.DateUtils.fromToday
 
 /**
@@ -31,106 +38,91 @@ fun AppInfoCard(
     data: HomeFeedResponse.Data?,
     onDownloadApk: () -> Unit,
 ) {
+    val ios = LocalIosColors.current
+    val iconShape = RoundedCornerShape(IosRadii.Card)
 
-    ConstraintLayout(
-        modifier = modifier.fillMaxWidth()
+    val versionLine = data?.apkversionname
+        ?.takeIf { it.isNotBlank() }
+        ?.let { verName ->
+            val code = data.apkversioncode?.takeIf { it.isNotBlank() }
+            if (code != null) "版本 $verName ($code)" else "版本 $verName"
+        }
+
+    val metaParts = buildList {
+        data?.apksize?.takeIf { it.isNotBlank() }?.let { add(it) }
+        data?.lastupdate?.takeIf { it > 0L }?.let { add("${fromToday(it)}更新") }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = IosSpacing.ScreenHorizontal, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-
-        val (logo, appName, version, size, updateTime, downloadBtn) = createRefs()
-
         CoilLoader(
             url = data?.logo,
             modifier = Modifier
-                .padding(start = 20.dp)
-                .height(80.dp)
-                .width(80.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .constrainAs(logo) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                },
+                .size(76.dp)
+                .clip(iconShape)
+                .background(ios.artworkPlaceholder, iconShape)
+                .border(0.5.dp, ios.artworkBorder, iconShape),
         )
 
-        Text(
-            text = data?.title.orEmpty(),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            modifier = Modifier
-                .padding(start = 10.dp, top = 20.dp, end = 10.dp)
-                .constrainAs(appName) {
-                    start.linkTo(logo.end)
-                    top.linkTo(parent.top)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                }
-        )
-
-        Text(
-            text = data?.apkversionname?.let { "版本: ${data.apkversionname}(${data.apkversioncode})" }
-                ?: EMPTY_STRING,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-            modifier = Modifier
-                .padding(start = 10.dp, top = 5.dp, end = 10.dp)
-                .constrainAs(version) {
-                    start.linkTo(logo.end)
-                    top.linkTo(appName.bottom)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                }
-        )
-
-        Text(
-            text = data?.apksize?.let { "大小: ${data.apksize}" } ?: EMPTY_STRING,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(start = 10.dp, top = 5.dp, end = 10.dp)
-                .constrainAs(size) {
-                    start.linkTo(logo.end)
-                    top.linkTo(version.bottom)
-                    end.linkTo(if (data?.entityType == "apk") downloadBtn.start else parent.end)
-                    width = Dimension.fillToConstraints
-                }
-        )
-
-        Text(
-            text = data?.let {
-                "更新时间: ${if (data.lastupdate != null) fromToday(data.lastupdate) else "null"}"
-            } ?: EMPTY_STRING,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(start = 10.dp, top = 5.dp, end = 10.dp, bottom = 20.dp)
-                .constrainAs(updateTime) {
-                    start.linkTo(logo.end)
-                    top.linkTo(size.bottom)
-                    end.linkTo(if (data?.entityType == "apk") downloadBtn.start else parent.end)
-                    width = Dimension.fillToConstraints
-                }
-        )
-
-        if (data?.entityType == "apk") {
-            FilledTonalButton(
-                onClick = {
-                    onDownloadApk()
-                },
-                modifier = Modifier
-                    .padding(end = 10.dp, bottom = 20.dp)
-                    .constrainAs(downloadBtn) {
-                        bottom.linkTo(parent.bottom)
-                        end.linkTo(parent.end)
-                    },
-            ) {
-                Text(text = "下载")
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (!data?.title.isNullOrBlank()) {
+                Text(
+                    text = data?.title.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = ios.labelPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-
+            if (versionLine != null) {
+                Text(
+                    text = versionLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ios.labelSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (metaParts.isNotEmpty()) {
+                Text(
+                    text = metaParts.joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ios.labelTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
+        if (data?.entityType == "apk") {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .clickable(onClick = onDownloadApk)
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "获取",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
     }
-
 }

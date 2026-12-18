@@ -13,6 +13,8 @@ import com.example.c001apk.compose.logic.repository.NetworkRepo
 import com.example.c001apk.compose.logic.state.FooterState
 import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.util.CookieUtil
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +34,15 @@ abstract class BaseViewModel(
     val blackListRepo: BlackListRepo,
 ) : ViewModel() {
 
+    internal open val ioDispatcher: CoroutineDispatcher
+        get() = Dispatchers.IO
+
+    internal open val mainDispatcher: CoroutineDispatcher
+        get() = Dispatchers.Main
+
+    internal open val vmScope: CoroutineScope
+        get() = viewModelScope
+
     var isRefreshing by mutableStateOf(false)
 
     var loadingState by mutableStateOf<LoadingState<List<HomeFeedResponse.Data>>>(LoadingState.Loading)
@@ -46,13 +57,37 @@ abstract class BaseViewModel(
     var lastItem: String? = null
 
     private var fetchJob: Job? = null
+    private var blockJob: Job? = null
     private var fetchGeneration = 0L
+    private var consecutiveEmptyFilteredPages = 0
+
+    internal suspend fun awaitFetchIdle() {
+        while (true) {
+            val current = fetchJob ?: break
+            current.join()
+            if (current === fetchJob) break
+        }
+    }
+
+    internal suspend fun awaitBlockIdle() {
+        blockJob?.join()
+    }
 
     abstract suspend fun customFetchData(): Flow<LoadingState<List<HomeFeedResponse.Data>>>
+
+    protected fun cancelFetch() {
+        fetchJob?.cancel()
+        fetchJob = null
+        fetchGeneration++
+        isRefreshing = false
+        isLoadMore = false
+        consecutiveEmptyFilteredPages = 0
+    }
 
     protected fun resetAndFetch() {
         fetchJob?.cancel()
         fetchGeneration++
+        consecutiveEmptyFilteredPages = 0
         page = 1
         isEnd = false
         isLoadMore = false
@@ -69,12 +104,12 @@ abstract class BaseViewModel(
         val generation = ++fetchGeneration
         val requestIsLoadMore = isLoadMore
         val requestIsRefreshing = isRefreshing
-        fetchJob = viewModelScope.launch(Dispatchers.IO) {
+        fetchJob = vmScope.launch(ioDispatcher) {
             customFetchData().collect { state ->
                 if (generation != fetchGeneration) return@collect
                 when (state) {
                     LoadingState.Empty -> {
-                        withContext(Dispatchers.Main) {
+                        withContext(mainDispatcher) {
                             if (generation != fetchGeneration) return@withContext
                             if (loadingState is LoadingState.Success && !requestIsRefreshing) {
                                 footerState = FooterState.End
@@ -89,7 +124,7 @@ abstract class BaseViewModel(
                     }
 
                     is LoadingState.Error -> {
-                        withContext(Dispatchers.Main) {
+                        withContext(mainDispatcher) {
                             if (generation != fetchGeneration) return@withContext
                             if (loadingState is LoadingState.Success) {
                                 footerState = FooterState.Error(state.errMsg)
@@ -103,7 +138,7 @@ abstract class BaseViewModel(
                     }
 
                     LoadingState.Loading -> {
-                        withContext(Dispatchers.Main) {
+                        withContext(mainDispatcher) {
                             if (generation != fetchGeneration) return@withContext
                             if (loadingState is LoadingState.Success) {
                                 footerState = FooterState.Loading
@@ -114,58 +149,74 @@ abstract class BaseViewModel(
                     }
 
                     is LoadingState.Success -> {
-                        var filtered = state.response.filter {
-                            (it.entityType in entityTypeList
-                                    || it.entityTemplate in
-                                    if (CookieUtil.showSquare) entityTemplateList
-                                    else entityTemplateList.toMutableList()
-                                        .also { list ->
-                                            list.removeAll(
-                                                listOf(
-                                                    "iconMiniScrollCard",
-                                                    "iconMiniGridCard"
-                                                )
-                                            )
-                                        })
-                                    && !blackListRepo.checkUid(
-                                if (!it.fromuid.isNullOrEmpty()) it.fromuid
-                                else it.uid.orEmpty()
-                            )
-                                    && !blackListRepo.checkTopic(
-                                it.tags + it.ttitle +
-                                        it.relationRows?.getOrNull(0)?.title
-                            )
+                        val allowedTemplates = if (CookieUtil.showSquare) {
+                            entityTemplateList
+                        } else {
+                            entityTemplateList.filterNot {
+                                it == "iconMiniScrollCard" || it == "iconMiniGridCard"
+                            }
                         }
-                        val nextFirstItem = filtered.firstOrNull()?.id
-                        val nextLastItem = filtered.lastOrNull()?.id
+                        val blockedUids = blackListRepo.getBlockedUidSet()
+                        val blockedTopics = blackListRepo.getBlockedTopicList()
+                        var filtered = state.response.filter { item ->
+                            val templateAllowed = item.entityType in entityTypeList ||
+                                item.entityTemplate in allowedTemplates
+                            if (!templateAllowed) return@filter false
+                            val targetUid = if (!item.fromuid.isNullOrEmpty()) item.fromuid else item.uid.orEmpty()
+                            if (targetUid.isNotEmpty() && targetUid in blockedUids) return@filter false
+                            if (blockedTopics.isNotEmpty()) {
+                                val topicText = "${item.tags.orEmpty()}${item.ttitle.orEmpty()}${item.relationRows?.getOrNull(0)?.title.orEmpty()}"
+                                if (topicText.isNotEmpty() && blockedTopics.any { topicText.contains(it, ignoreCase = true) }) {
+                                    return@filter false
+                                }
+                            }
+                            true
+                        }
+                        val nextFirstItem = state.response.firstOrNull()?.id ?: filtered.firstOrNull()?.id
+                        val nextLastItem = state.response.lastOrNull()?.id ?: filtered.lastOrNull()?.id
 
                         handleResponse(filtered)?.let {
                             filtered = it
                         }
 
-                        withContext(Dispatchers.Main) {
+                        withContext(mainDispatcher) {
                             if (generation != fetchGeneration) return@withContext
+                            onRawSuccessOnMain(state.response)
                             page++
                             firstItem = nextFirstItem
                             lastItem = nextLastItem
 
-                            var combined = if (requestIsLoadMore) {
-                                ((loadingState as? LoadingState.Success)?.response ?: emptyList()) +
-                                        filtered
+                            val previousList = if (requestIsLoadMore) {
+                                (loadingState as? LoadingState.Success)?.response ?: emptyList()
                             } else {
-                                filtered
+                                emptyList()
                             }
+                            var combined = previousList + filtered
 
                             handleLoadMore(combined)?.let {
                                 combined = it
                             }
 
+                            val addedCount = (combined.size - previousList.size).coerceAtLeast(0)
                             loadingState = LoadingState.Success(combined)
                             footerState = FooterState.Success
                             isLoadMore = false
                             isRefreshing = false
-                            if (combined.isEmpty()) {
-                                loadMore()
+                            if (addedCount == 0) {
+                                if (consecutiveEmptyFilteredPages < MAX_EMPTY_FILTERED_RETRIES) {
+                                    consecutiveEmptyFilteredPages++
+                                    loadMore()
+                                } else {
+                                    consecutiveEmptyFilteredPages = 0
+                                    if (combined.isEmpty()) {
+                                        loadingState = LoadingState.Empty
+                                    } else {
+                                        footerState = FooterState.End
+                                    }
+                                    isEnd = true
+                                }
+                            } else {
+                                consecutiveEmptyFilteredPages = 0
                             }
                         }
                     }
@@ -173,6 +224,8 @@ abstract class BaseViewModel(
             }
         }
     }
+
+    protected open fun onRawSuccessOnMain(rawResponse: List<HomeFeedResponse.Data>) {}
 
     open fun handleResponse(response: List<HomeFeedResponse.Data>): List<HomeFeedResponse.Data>? {
         return null
@@ -183,7 +236,8 @@ abstract class BaseViewModel(
     }
 
     open fun refresh() {
-        if (!isRefreshing && !isLoadMore) {
+        if (!isRefreshing) {
+            consecutiveEmptyFilteredPages = 0
             page = 1
             isEnd = false
             isLoadMore = false
@@ -198,12 +252,12 @@ abstract class BaseViewModel(
         if (!isRefreshing && !isLoadMore) {
             isEnd = false
             isLoadMore = true
-            fetchData()
             if (loadingState is LoadingState.Success) {
                 footerState = FooterState.Loading
             } else {
                 loadingState = LoadingState.Loading
             }
+            fetchData()
         }
     }
 
@@ -219,11 +273,12 @@ abstract class BaseViewModel(
             LikeType.REPLY -> if (like == 1) "unLikeReply" else "likeReply"
         }
         val likeUrl = "/v6/feed/$isLike"
-        viewModelScope.launch(Dispatchers.IO) {
+        val targetLike = if (like == 1) 0 else 1
+        vmScope.launch(ioDispatcher) {
             networkRepo.postLike(likeUrl, id)
                 .collect { result ->
                     val response = result.getOrNull()
-                    withContext(Dispatchers.Main) {
+                    withContext(mainDispatcher) {
                         if (response != null) {
                             if (!response.message.isNullOrEmpty()) {
                                 toastText = response.message
@@ -237,7 +292,8 @@ abstract class BaseViewModel(
                                         if (it.id == id) {
                                             it.copy(
                                                 likenum = response.data.count,
-                                                userAction = it.userAction?.copy(like = if (like == 1) 0 else 1)
+                                                userAction = it.userAction?.copy(like = targetLike)
+                                                    ?: HomeFeedResponse.UserAction(like = targetLike)
                                             )
                                         } else it
                                     }
@@ -260,11 +316,11 @@ abstract class BaseViewModel(
     fun onDelete(id: String, deleteType: LikeType) {
         val url = if (deleteType == LikeType.FEED) "/v6/feed/deleteFeed"
         else "/v6/feed/deleteReply"
-        viewModelScope.launch(Dispatchers.IO) {
+        vmScope.launch(ioDispatcher) {
             networkRepo.postDelete(url, id)
                 .collect { result ->
                     val data = result.getOrNull()
-                    withContext(Dispatchers.Main) {
+                    withContext(mainDispatcher) {
                         if (data != null) {
                             if (!data.message.isNullOrEmpty()) {
                                 toastText = data.message
@@ -295,12 +351,14 @@ abstract class BaseViewModel(
     }
 
     open fun onBlockUser(uid: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        blockJob = vmScope.launch(ioDispatcher) {
             blackListRepo.saveUid(uid)
 
-            withContext(Dispatchers.Main) {
+            withContext(mainDispatcher) {
                 val current = (loadingState as? LoadingState.Success)?.response ?: return@withContext
-                var response = current.filterNot { it.uid == uid }
+                var response = current.filterNot {
+                    it.uid == uid || it.fromuid == uid
+                }
                 handleBlockUser(uid, response)?.let {
                     response = it
                 }
@@ -318,11 +376,11 @@ abstract class BaseViewModel(
 
     fun onFollowUser(uid: String, isFollow: Int) {
         val url = if (isFollow == 1) "/v6/user/unfollow" else "/v6/user/follow"
-        viewModelScope.launch(Dispatchers.IO) {
+        vmScope.launch(ioDispatcher) {
             networkRepo.postFollowUnFollow(url, uid)
                 .collect { result ->
                     val response = result.getOrNull()
-                    withContext(Dispatchers.Main) {
+                    withContext(mainDispatcher) {
                         if (response != null) {
                             if (!response.message.isNullOrEmpty()) {
                                 toastText = response.message
@@ -354,6 +412,10 @@ abstract class BaseViewModel(
 
     open fun handleFollowResponse(follow: Int): Boolean? {
         return null
+    }
+
+    companion object {
+        internal const val MAX_EMPTY_FILTERED_RETRIES = 2
     }
 
 }

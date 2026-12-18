@@ -7,16 +7,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,7 +63,6 @@ import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.IosTagPill
 import com.example.c001apk.compose.ui.theme.LocalIosColors
-import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.DateUtils.fromToday
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
@@ -184,39 +183,49 @@ fun FeedRows(
     targetRow: HomeFeedResponse.TargetRow?,
     onOpenLink: (String, String?) -> Unit
 ) {
-    val dataList = relationRows?.toMutableList() ?: ArrayList()
-    targetRow?.let {
-        dataList.add(
-            0,
-            HomeFeedResponse.RelationRows(
-                it.id.orEmpty(),
-                it.logo,
-                it.title,
-                it.url,
-                it.targetType.toString()
-            )
-        )
+    val dataList = remember(relationRows, targetRow) {
+        buildList {
+            targetRow?.let {
+                add(
+                    HomeFeedResponse.RelationRows(
+                        it.id.orEmpty(),
+                        it.logo,
+                        it.title,
+                        it.url,
+                        it.targetType.toString()
+                    )
+                )
+            }
+            if (!relationRows.isNullOrEmpty()) {
+                val existingUrl = targetRow?.url
+                relationRows.forEach { row ->
+                    if (existingUrl == null || row.url != existingUrl) {
+                        add(row)
+                    }
+                }
+            }
+        }
     }
 
     if (dataList.isNotEmpty()) {
-        LazyRow(
+        Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp),
+                .padding(top = 10.dp)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = IosSpacing.ScreenHorizontal),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = IosSpacing.ScreenHorizontal)
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            dataList.forEach {
-                item(key = it.url) {
-                    IconMiniScrollCardItem(
-                        isFeedContent = isFeedContent,
-                        logoUrl = it.logo.orEmpty(),
-                        linkUrl = it.url.orEmpty(),
-                        titleText = it.title.orEmpty(),
-                        onOpenLink = onOpenLink,
-                        onCardSurface = true,
-                    )
-                }
+            dataList.forEach { row ->
+                IconMiniScrollCardItem(
+                    isFeedContent = isFeedContent,
+                    logoUrl = row.logo.orEmpty(),
+                    linkUrl = row.url.orEmpty(),
+                    titleText = row.title.orEmpty(),
+                    onOpenLink = onOpenLink,
+                    onCardSurface = true,
+                )
             }
         }
     }
@@ -272,13 +281,13 @@ fun FeedBottomInfo(
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(onClick = onViewFeed)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.Message,
-                contentDescription = null,
+                contentDescription = "评论",
                 tint = ios.labelSecondary,
                 modifier = Modifier.size(15.dp),
             )
@@ -299,13 +308,13 @@ fun FeedBottomInfo(
                 .clip(CircleShape)
                 .background(likeContainerColor)
                 .clickable(onClick = onLike)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = if (isLiked) Icons.Filled.ThumbUpAlt else Icons.Outlined.ThumbUp,
-                contentDescription = null,
+                contentDescription = "点赞",
                 tint = likeContentColor,
                 modifier = Modifier.size(15.dp),
             )
@@ -496,7 +505,7 @@ fun FeedMessage(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
-                        color = if (ios.isDark) MaterialTheme.colorScheme.primary else Color(0xFF0A7B43),
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                     )
                 }
@@ -601,16 +610,20 @@ fun FeedHeader(
     val ios = LocalIosColors.current
     val prefs = LocalUserPreferences.current
     val avatarSize = if (isFeedTop) 32.dp else 40.dp
-    val topPadding = if (isFeedTop) 0.dp else 14.dp
+    val topPadding = if (isFeedTop || isFeedContent) 0.dp else 14.dp
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    val subtitleText = if (isFeedContent) {
-        fromToday(data.dateline ?: 0)
-    } else {
-        data.infoHtml.orEmpty().richToString()
+    val subtitleText = remember(isFeedContent, data.dateline, data.infoHtml) {
+        if (isFeedContent) {
+            fromToday(data.dateline ?: 0)
+        } else {
+            data.infoHtml.orEmpty().richToString()
+        }
     }
-    val deviceText = data.deviceTitle?.richToString().orEmpty()
+    val deviceText = remember(data.deviceTitle) {
+        data.deviceTitle?.richToString().orEmpty()
+    }
 
     Row(
         modifier = modifier
@@ -678,7 +691,15 @@ fun FeedHeader(
                     }
 
                     if (deviceText.isNotBlank()) {
+                        if (isFeedContent || subtitleText.isNotEmpty()) {
+                            Text(
+                                text = "·",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ios.labelTertiary,
+                            )
+                        }
                         Row(
+                            modifier = Modifier.weight(1f, fill = false),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
@@ -722,6 +743,8 @@ fun FeedHeader(
                     onDismissRequest = {
                         dropdownMenuExpanded = false
                     },
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = ios.surfaceCard,
                 ) {
                     DropdownMenuItem(
                         text = { Text("复制") },
@@ -748,7 +771,7 @@ fun FeedHeader(
                             }
                         )
                     }
-                    if (data.uid == CookieUtil.uid) {
+                    if (prefs.isLogin && !data.uid.isNullOrEmpty() && data.uid == prefs.uid) {
                         DropdownMenuItem(
                             text = { Text("删除") },
                             onClick = {

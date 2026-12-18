@@ -50,6 +50,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,6 +92,7 @@ import com.example.c001apk.compose.ui.settings.SettingsScreen
 import com.example.c001apk.compose.ui.theme.IosGlassIconButton
 import com.example.c001apk.compose.ui.theme.IosGlassSurface
 import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
+import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
 import com.example.c001apk.compose.ui.theme.LocalHazeState
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
@@ -126,6 +129,7 @@ fun MainScreen(
 ) {
 
     val ios = LocalIosColors.current
+    val glassMode = LocalGlassEffectMode.current
     val prefs = LocalUserPreferences.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -134,6 +138,14 @@ fun MainScreen(
             Router.HOME,
             Router.MESSAGE,
             Router.SETTINGS
+        )
+    }
+    val bottomScrimBrush = remember(ios.bgGrouped, ios.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                ios.bgGrouped.copy(alpha = if (ios.isDark) 0.78f else 0.86f),
+            )
         )
     }
 
@@ -205,7 +217,10 @@ fun MainScreen(
                 MainPagerContent(
                     modifier = Modifier
                         .fillMaxSize()
-                        .haze(state = mainHazeState),
+                        .then(
+                            if (glassMode.isBlurEnabled) Modifier.haze(state = mainHazeState)
+                            else Modifier
+                        ),
                     pagerState = pagerState,
                     savableStateHolder = savableStateHolder,
                     refreshState = refreshState,
@@ -234,17 +249,12 @@ fun MainScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(92.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                ios.bgGrouped.copy(alpha = if (ios.isDark) 0.78f else 0.86f),
-                            )
-                        )
-                    )
+                    .background(bottomScrimBrush)
             )
 
-            CompositionLocalProvider(LocalHazeState provides mainHazeState) {
+            CompositionLocalProvider(
+                LocalHazeState provides if (glassMode.isBlurEnabled) mainHazeState else null
+            ) {
                 SplitFloatingGlassDock(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -281,6 +291,7 @@ fun MainScreen(
                                 showBadge = index == 1 && badge > 0,
                                 badge = badge,
                                 badgeColor = ios.accentRed,
+                                badgeContentColor = ios.mediaOverlayContent,
                                 tint = if (selected) MaterialTheme.colorScheme.primary else ios.labelSecondary,
                             )
                         },
@@ -363,26 +374,45 @@ private fun SplitFloatingGlassDock(
     var dragFraction by remember { mutableFloatStateOf(pagerState.currentPage.toFloat()) }
     var lastHapticTab by remember { mutableIntStateOf(pagerState.currentPage) }
 
-    val pagerFraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-        .coerceIn(0f, (tabCount - 1).toFloat())
-    val targetFraction = if (isDragging) dragFraction else pagerFraction
-
-    val animatedFraction by animateFloatAsState(
-        targetValue = targetFraction,
-        animationSpec = if (isDragging) {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-        } else {
-            spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
-        },
-        label = "dockLiquidLensPos",
-    )
     val lensScale by animateFloatAsState(
         targetValue = if (isDragging) 1.04f else 1.0f,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
         label = "dockLiquidLensScale",
     )
-    val highlightedTab = animatedFraction.roundToInt().coerceIn(0, tabCount - 1)
+    val highlightedTab by remember(pagerState, tabCount) {
+        derivedStateOf {
+            val raw = if (isDragging) {
+                dragFraction
+            } else {
+                (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                    .coerceIn(0f, (tabCount - 1).toFloat())
+            }
+            raw.roundToInt().coerceIn(0, tabCount - 1)
+        }
+    }
     val isHomeTab = highlightedTab == 0
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val lensBorderBrush = remember(
+        ios.isDark,
+        ios.dockLensBorder,
+        ios.mediaOverlayContent,
+        primaryColor,
+        isDragging,
+    ) {
+        Brush.verticalGradient(
+            colors = if (ios.isDark) {
+                listOf(
+                    ios.mediaOverlayContent.copy(alpha = if (isDragging) 0.42f else 0.24f),
+                    ios.mediaOverlayContent.copy(alpha = 0.08f),
+                )
+            } else {
+                listOf(
+                    primaryColor.copy(alpha = if (isDragging) 0.30f else 0.22f),
+                    ios.dockLensBorder,
+                )
+            }
+        )
+    }
 
     Row(
         modifier = modifier,
@@ -395,7 +425,7 @@ private fun SplitFloatingGlassDock(
                 .height(60.dp),
             shape = CircleShape,
             shadowElevation = 14.dp,
-            blurRadius = 28.dp,
+            blurRadius = 26.dp,
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -446,30 +476,23 @@ private fun SplitFloatingGlassDock(
                 val tabWidth = maxWidth / tabCount
                 val tabWidthPx = with(density) { tabWidth.toPx() }
                 val lensFill = if (ios.isDark) {
-                    Color.White.copy(alpha = if (isDragging) 0.22f else 0.14f)
+                    ios.dockLensFill.copy(alpha = if (isDragging) 0.22f else 0.15f)
                 } else {
-                    Color.White.copy(alpha = if (isDragging) 0.96f else 0.88f)
+                    primaryColor.copy(alpha = if (isDragging) 0.16f else 0.11f)
                 }
-                val lensBorderBrush = Brush.verticalGradient(
-                    colors = if (ios.isDark) {
-                        listOf(
-                            Color.White.copy(alpha = if (isDragging) 0.42f else 0.24f),
-                            Color.White.copy(alpha = 0.06f),
-                        )
-                    } else {
-                        listOf(
-                            Color.White.copy(alpha = 0.98f),
-                            Color.Black.copy(alpha = 0.05f),
-                        )
-                    }
-                )
 
-                // Draggable liquid glass lens indicator
+                // Draggable liquid glass lens indicator (reads fraction in layout phase — zero per-frame Dock recomposition)
                 Box(
                     modifier = Modifier
                         .offset {
+                            val fraction = if (isDragging) {
+                                dragFraction
+                            } else {
+                                (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                    .coerceIn(0f, (tabCount - 1).toFloat())
+                            }
                             IntOffset(
-                                x = (animatedFraction * tabWidthPx).roundToInt(),
+                                x = (fraction * tabWidthPx).roundToInt(),
                                 y = 0,
                             )
                         }
@@ -481,13 +504,15 @@ private fun SplitFloatingGlassDock(
                         }
                         .then(
                             if (!ios.isDark) {
-                                Modifier.shadow(
-                                    elevation = if (isDragging) 6.dp else 3.dp,
-                                    shape = CircleShape,
-                                    clip = false,
-                                    ambientColor = Color.Black.copy(alpha = 0.08f),
-                                    spotColor = Color.Black.copy(alpha = 0.12f),
-                                )
+                                Modifier
+                                    .shadow(
+                                        elevation = if (isDragging) 5.dp else 2.dp,
+                                        shape = CircleShape,
+                                        clip = false,
+                                        ambientColor = primaryColor.copy(alpha = 0.10f),
+                                        spotColor = ios.mediaViewerBackdrop.copy(alpha = 0.10f),
+                                    )
+                                    .background(ios.dockLensFill, CircleShape)
                             } else {
                                 Modifier
                             }
@@ -535,6 +560,7 @@ private fun SplitFloatingGlassDock(
                                 showBadge = index == 1 && badge > 0,
                                 badge = badge,
                                 badgeColor = ios.accentRed,
+                                badgeContentColor = ios.mediaOverlayContent,
                                 tint = contentColor,
                                 iconSize = 21.dp,
                             )
@@ -590,6 +616,7 @@ private fun TabBadgedIcon(
     showBadge: Boolean,
     badge: Int,
     badgeColor: Color,
+    badgeContentColor: Color = LocalIosColors.current.mediaOverlayContent,
     tint: Color,
     iconSize: androidx.compose.ui.unit.Dp = 22.dp,
 ) {
@@ -602,7 +629,7 @@ private fun TabBadgedIcon(
             ) {
                 Badge(
                     containerColor = badgeColor,
-                    contentColor = Color.White,
+                    contentColor = badgeContentColor,
                 ) {
                     Text(
                         text = if (badge > 99) "99+" else badge.toString(),

@@ -14,6 +14,7 @@ import com.example.c001apk.compose.util.Utils
 import com.example.c001apk.compose.util.longVersionCodeCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,7 +52,11 @@ class AppListViewModel : ViewModel() {
 
                 infoList.forEach { info ->
                     if ((info.flags and ApplicationInfo.FLAG_SYSTEM) != ApplicationInfo.FLAG_SYSTEM) {
-                        val packageInfo = pm.getPackageInfo(info.packageName, 0)
+                        val packageInfo = try {
+                            pm.getPackageInfo(info.packageName, 0)
+                        } catch (_: PackageManager.NameNotFoundException) {
+                            return@forEach
+                        }
 
                         if (info.packageName != "com.example.c001apk.compose") {
                             itemList.add(
@@ -79,7 +84,7 @@ class AppListViewModel : ViewModel() {
                     hasLoaded = true
                 }
             } finally {
-                withContext(Dispatchers.Main) {
+                withContext(Dispatchers.Main + NonCancellable) {
                     isRefreshing = false
                     isLoading = false
                 }

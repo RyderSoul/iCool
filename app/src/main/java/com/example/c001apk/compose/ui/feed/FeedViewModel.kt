@@ -1,6 +1,7 @@
 package com.example.c001apk.compose.ui.feed
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
@@ -17,15 +18,17 @@ import com.example.c001apk.compose.ui.base.BaseViewModel
 import com.example.c001apk.compose.ui.base.LikeType
 import com.example.c001apk.compose.ui.history.HistoryType
 import com.example.c001apk.compose.util.CookieUtil
+import com.example.c001apk.compose.util.FeedItemKeys
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/6
@@ -47,9 +50,14 @@ class FeedViewModel @AssistedInject constructor(
     var feedState by mutableStateOf<LoadingState<HomeFeedResponse.Data>>(LoadingState.Loading)
         private set
 
-    var itemSize = 2
+    var itemSize by mutableIntStateOf(2)
 
-    lateinit var replyType: String
+    private var fetchFeedJob: Job? = null
+    private var fetchFeedGeneration = 0L
+    private var fetchReplyJob: Job? = null
+    private var fetchReplyGeneration = 0L
+
+    var replyType: String = "feed"
     private var discussMode: Int = 1
     var listType: String = "lastupdate_desc"
     var feedType: String = "feed"
@@ -59,7 +67,7 @@ class FeedViewModel @AssistedInject constructor(
     private var topId: String? = null
     private var meId: String? = null
 
-    var articleList: List<FeedArticleContentBean>? = null
+    var articleList by mutableStateOf<List<FeedArticleContentBean>?>(null)
 
     init {
         fetchFeedData()
@@ -70,6 +78,8 @@ class FeedViewModel @AssistedInject constructor(
     var isBlocked by mutableStateOf(false)
 
     private suspend fun recordHistory(
+        feedId: String,
+        authorUid: String,
         username: String,
         avatar: String,
         device: String,
@@ -79,111 +89,118 @@ class FeedViewModel @AssistedInject constructor(
     ) {
         when (type) {
             HistoryType.FAV -> historyFavoriteRepo.insertFavorite(
-                FeedEntity(id, feedUid, username, avatar, device, message, pubDate)
+                FeedEntity(feedId, authorUid, username, avatar, device, message, pubDate)
             )
 
             HistoryType.HISTORY -> historyFavoriteRepo.insertHistory(
-                FeedEntity(id, feedUid, username, avatar, device, message, pubDate)
+                FeedEntity(feedId, authorUid, username, avatar, device, message, pubDate)
             )
         }
-
     }
 
     private fun fetchFeedData() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.getFeedContent("/v6/feed/detail?id=$id")
+        fetchFeedJob?.cancel()
+        val generation = ++fetchFeedGeneration
+        val requestId = id
+        fetchFeedJob = viewModelScope.launch(Dispatchers.IO) {
+            networkRepo.getFeedContent("/v6/feed/detail?id=$requestId")
                 .collect { state ->
+                    if (generation != fetchFeedGeneration) return@collect
                     if (state is LoadingState.Success) {
                         val response = state.response
+                        val nextFeedUid = response.uid.orEmpty()
+                        val nextFeedUsername = response.username.orEmpty()
+                        val nextReplyCount = response.replynum.orEmpty()
+                        val nextFeedTypeName = response.feedTypeName.orEmpty()
+                        val nextFeedType = response.feedType.orEmpty()
 
-                        feedUid = response.uid.orEmpty()
-                        feedUsername = response.username.orEmpty()
-                        replyCount = response.replynum.orEmpty()
-                        feedTypeName = response.feedTypeName.orEmpty()
-                        feedType = response.feedType.orEmpty()
-
-                        itemSize = 2
-                        articleList = null
-                        if (!response.messageRawOutput.isNullOrBlank() && response.messageRawOutput != "null") {
-                            val listType =
-                                object : TypeToken<List<FeedArticleContentBean?>?>() {}.type
-                            val message: List<FeedArticleContentBean?> =
-                                Gson().fromJson(response.messageRawOutput, listType) ?: emptyList()
-
-                            val parsedArticles = message.filterNotNull().filter {
-                                it.type in listOf("text", "image", "shareUrl")
-                            }
-                            if (parsedArticles.isNotEmpty()) {
-                                articleList = parsedArticles
-                                if (!response.messageCover.isNullOrEmpty()) itemSize++
-                                if (!response.title.isNullOrEmpty()) itemSize++
-                                if (response.targetRow != null || !response.relationRows.isNullOrEmpty())
-                                    itemSize++
-                                itemSize += parsedArticles.size
-                            }
+                        var nextItemSize = 2
+                        var nextArticleList: List<FeedArticleContentBean>? = null
+                        val parsedArticles =
+                            FeedItemKeys.parseFeedArticleContent(response.messageRawOutput, SHARED_GSON)
+                        if (parsedArticles.isNotEmpty()) {
+                            nextArticleList = parsedArticles
+                            nextItemSize = calculateArticleHeaderItemSize(response, parsedArticles.size)
                         }
 
-                        if (!response.topReplyRows.isNullOrEmpty()) {
-                            response.topReplyRows?.getOrNull(0)?.let { reply ->
-                                topId = reply.id
-                                val unameTag = when (reply.uid) {
-                                    feedUid -> " [楼主]"
-                                    else -> EMPTY_STRING
-                                }
-                                reply.username = "${reply.username}$unameTag [置顶]"
-                                if (!reply.replyRows.isNullOrEmpty()) {
-                                    reply.replyRows = reply.replyRows?.map {
-                                        it.copy(
-                                            message = generateMess(
-                                                it,
-                                                feedUid,
-                                                reply.uid
-                                            )
-                                        )
-                                    }
-                                }
+                        var nextTopId: String? = null
+                        var nextMeId: String? = null
+                        val updatedTopReplyRows = response.topReplyRows?.let { rows ->
+                            val first = rows.getOrNull(0) ?: return@let rows
+                            nextTopId = first.id
+                            val unameTag = when (first.uid) {
+                                nextFeedUid -> " [楼主]"
+                                else -> EMPTY_STRING
                             }
-                        }
-                        if (!response.replyMeRows.isNullOrEmpty()) {
-                            response.replyMeRows?.getOrNull(0)?.let { reply ->
-                                meId = reply.id
-                                if (!reply.replyRows.isNullOrEmpty()) {
-                                    reply.replyRows = reply.replyRows?.map {
-                                        it.copy(
-                                            message = generateMess(
-                                                it,
-                                                feedUid,
-                                                reply.uid
-                                            )
-                                        )
-                                    }
+                            val formattedFirst = first.copy(
+                                username = "${first.username}$unameTag [置顶]",
+                                replyRows = first.replyRows?.map {
+                                    it.copy(message = generateMess(it, nextFeedUid, first.uid))
                                 }
-                            }
+                            )
+                            listOf(formattedFirst) + rows.drop(1)
                         }
-                        fetchData()
+                        val updatedReplyMeRows = response.replyMeRows?.let { rows ->
+                            val first = rows.getOrNull(0) ?: return@let rows
+                            nextMeId = first.id
+                            val formattedFirst = first.copy(
+                                replyRows = first.replyRows?.map {
+                                    it.copy(message = generateMess(it, nextFeedUid, first.uid))
+                                }
+                            )
+                            listOf(formattedFirst) + rows.drop(1)
+                        }
+                        val normalizedResponse = response.copy(
+                            topReplyRows = updatedTopReplyRows,
+                            replyMeRows = updatedReplyMeRows,
+                        )
 
-                        if (CookieUtil.recordHistory && !historyFavoriteRepo.checkHistory(id)) {
+                        if (CookieUtil.recordHistory && !historyFavoriteRepo.checkHistory(requestId)) {
                             recordHistory(
-                                username = response.username.orEmpty(),
-                                avatar = response.userAvatar.orEmpty(),
-                                device = response.deviceTitle.orEmpty(),
-                                message = with(response.message.orEmpty()) {
+                                feedId = requestId,
+                                authorUid = nextFeedUid,
+                                username = normalizedResponse.username.orEmpty(),
+                                avatar = normalizedResponse.userAvatar.orEmpty(),
+                                device = normalizedResponse.deviceTitle.orEmpty(),
+                                message = with(normalizedResponse.message.orEmpty()) {
                                     if (this.length > 150) this.substring(0, 150) else this
                                 },
-                                pubDate = response.dateline.toString()
+                                pubDate = normalizedResponse.dateline.toString()
                             )
                         }
-                        isFav = historyFavoriteRepo.checkFavorite(id)
-                        isBlocked = blackListRepo.checkUid(feedUid)
+                        val nextFav = historyFavoriteRepo.checkFavorite(requestId)
+                        val nextBlocked = blackListRepo.checkUid(nextFeedUid)
+
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchFeedGeneration) return@withContext
+                            feedUid = nextFeedUid
+                            feedUsername = nextFeedUsername
+                            replyCount = nextReplyCount
+                            feedTypeName = nextFeedTypeName
+                            feedType = nextFeedType
+                            topId = nextTopId
+                            meId = nextMeId
+                            itemSize = nextItemSize
+                            articleList = nextArticleList
+                            isFav = nextFav
+                            isBlocked = nextBlocked
+                            feedState = LoadingState.Success(normalizedResponse)
+                            isRefreshing = false
+                            fetchData()
+                        }
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            if (generation != fetchFeedGeneration) return@withContext
+                            feedState = state
+                            isRefreshing = false
+                        }
                     }
-                    feedState = state
-                    isRefreshing = false
                 }
         }
     }
 
-    lateinit var feedUid: String
-    lateinit var feedUsername: String
+    var feedUid: String = EMPTY_STRING
+    var feedUsername: String = EMPTY_STRING
     var feedTypeName by mutableStateOf(EMPTY_STRING)
 
     override suspend fun customFetchData() =
@@ -193,26 +210,30 @@ class FeedViewModel @AssistedInject constructor(
         )
 
     override fun handleResponse(response: List<HomeFeedResponse.Data>): List<HomeFeedResponse.Data> {
-        response.forEach { item ->
-            item.username =
-                "${item.username}${if (item.uid == feedUid) " [楼主]" else EMPTY_STRING}"
-            if (!item.replyRows.isNullOrEmpty()) {
-                item.replyRows = item.replyRows?.map {
+        val currentFeedUid = feedUid
+        val currentListType = listType
+        val currentTopId = topId
+        val currentMeId = meId
+
+        val formatted = response.map { item ->
+            item.copy(
+                username = "${item.username}${if (item.uid == currentFeedUid) " [楼主]" else EMPTY_STRING}",
+                replyRows = item.replyRows?.map {
                     it.copy(
                         message = generateMess(
                             it,
-                            feedUid,
+                            currentFeedUid,
                             item.uid
                         )
                     )
                 }
-            }
+            )
         }
 
-        return response.distinctBy { it.entityId }
+        return FeedItemKeys.deduplicateFeedItems(formatted)
             .filterNot {
-                if (listType == "lastupdate_desc")
-                    it.id in listOf(topId, meId)
+                if (currentListType == "lastupdate_desc")
+                    it.id in listOf(currentTopId, currentMeId)
                 else false
             }
     }
@@ -276,9 +297,9 @@ class FeedViewModel @AssistedInject constructor(
 
     var isSheet: Boolean = false
     var frid: String? = null
-    lateinit var replyId: String
-    lateinit var replyUid: String
-    lateinit var replyName: String
+    var replyId: String = EMPTY_STRING
+    var replyUid: String = EMPTY_STRING
+    var replyName: String = EMPTY_STRING
     private var replyPage = 1
     private var replyLastItem: String? = null
     var isEndReply = false
@@ -308,65 +329,89 @@ class FeedViewModel @AssistedInject constructor(
     }
 
     fun fetchTotalReply() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkRepo.getReply2Reply(replyId, replyPage, replyLastItem)
+        fetchReplyJob?.cancel()
+        val generation = ++fetchReplyGeneration
+        val requestReplyId = replyId
+        val requestReplyPage = replyPage
+        val requestReplyLastItem = replyLastItem
+        val requestReplyUid = replyUid
+        val requestIsLoadMore = isLoadMoreReply
+        fetchReplyJob = viewModelScope.launch(Dispatchers.IO) {
+            networkRepo.getReply2Reply(requestReplyId, requestReplyPage, requestReplyLastItem)
                 .collect { state ->
+                    if (generation != fetchReplyGeneration) return@collect
                     when (state) {
                         LoadingState.Empty -> {
-                            if (replyLoadingState is LoadingState.Success && !isRefreshing)
-                                replyFooterState = FooterState.End
-                            else {
-                                replyLoadingState = getReplyTop()?.let {
-                                    LoadingState.Success(listOf(it))
-                                } ?: state
-                                replyFooterState = FooterState.End
+                            withContext(Dispatchers.Main) {
+                                if (generation != fetchReplyGeneration) return@withContext
+                                if (replyLoadingState is LoadingState.Success && requestIsLoadMore) {
+                                    replyFooterState = FooterState.End
+                                } else {
+                                    replyLoadingState = getReplyTop()?.let {
+                                        LoadingState.Success(listOf(it))
+                                    } ?: state
+                                    replyFooterState = FooterState.End
+                                }
+                                isEndReply = true
+                                isLoadMoreReply = false
                             }
-                            isEndReply = true
                         }
 
                         is LoadingState.Error -> {
-                            if (replyLoadingState is LoadingState.Success)
-                                replyFooterState = FooterState.Error(state.errMsg)
-                            else
-                                replyLoadingState = state
-                            isEndReply = true
+                            withContext(Dispatchers.Main) {
+                                if (generation != fetchReplyGeneration) return@withContext
+                                if (replyLoadingState is LoadingState.Success) {
+                                    replyFooterState = FooterState.Error(state.errMsg)
+                                } else {
+                                    replyLoadingState = state
+                                }
+                                isEndReply = true
+                                isLoadMoreReply = false
+                            }
                         }
 
                         LoadingState.Loading -> {
-                            if (replyLoadingState is LoadingState.Success)
-                                replyFooterState = FooterState.Loading
-                            else
-                                replyLoadingState = state
+                            withContext(Dispatchers.Main) {
+                                if (generation != fetchReplyGeneration) return@withContext
+                                if (replyLoadingState is LoadingState.Success) {
+                                    replyFooterState = FooterState.Loading
+                                } else {
+                                    replyLoadingState = state
+                                }
+                            }
                         }
 
                         is LoadingState.Success -> {
-                            replyPage++
-                            var response = state.response.filter {
-                                it.entityType == "feed_reply"
-                            }
-                            response = response.map { reply ->
-                                reply.copy(
-                                    username = generateName(reply, replyUid)
-                                )
-                            }
-                            if (replyPage == 2) {
-                                getReplyTop()?.let {
-                                    response = listOf(it) + response
+                            val mapped = state.response
+                                .filter { it.entityType == "feed_reply" }
+                                .map { reply ->
+                                    reply.copy(username = generateName(reply, requestReplyUid))
                                 }
+                            withContext(Dispatchers.Main) {
+                                if (generation != fetchReplyGeneration) return@withContext
+                                replyPage++
+                                var response = mapped
+                                if (replyPage == 2) {
+                                    getReplyTop()?.let {
+                                        response = listOf(it) + response
+                                    }
+                                }
+                                replyLastItem = response.lastOrNull()?.id
+                                replyLoadingState =
+                                    if (requestIsLoadMore)
+                                        LoadingState.Success(
+                                            FeedItemKeys.deduplicateFeedItems(
+                                                ((replyLoadingState as? LoadingState.Success)?.response
+                                                    ?: emptyList()) + response
+                                            )
+                                        )
+                                    else
+                                        LoadingState.Success(FeedItemKeys.deduplicateFeedItems(response))
+                                replyFooterState = FooterState.Success
+                                isLoadMoreReply = false
                             }
-                            replyLastItem = response.lastOrNull()?.id
-                            replyLoadingState =
-                                if (isLoadMoreReply)
-                                    LoadingState.Success(
-                                        (((replyLoadingState as? LoadingState.Success)?.response
-                                            ?: emptyList()) + response).distinctBy { it.entityId }
-                                    )
-                                else
-                                    LoadingState.Success(response)
-                            replyFooterState = FooterState.Success
                         }
                     }
-                    isLoadMoreReply = false
                 }
         }
     }
@@ -386,18 +431,32 @@ class FeedViewModel @AssistedInject constructor(
                 else -> EMPTY_STRING
             }
 
-        if (data.ruid == "0")
+        if (data.ruid == "0" || data.ruid.isNullOrBlank())
             """<a class="feed-link-uname" href="/u/${data.uid}">${data.username}$replyTag</a>"""
         else
-            """<a class="feed-link-uname" href="/u/${data.uid}">${data.username}$replyTag</a>回复<a class="feed-link-uname" href="/u/${data.rusername}">${data.rusername}$rReplyTag</a>"""
+            """<a class="feed-link-uname" href="/u/${data.uid}">${data.username}$replyTag</a>回复<a class="feed-link-uname" href="/u/${data.ruid}">${data.rusername}$rReplyTag</a>"""
     }
 
-    fun resetReplyState() {
+    fun openReplyThread(replyId: String, replyUid: String, frid: String?) {
+        resetReplyState(clearTarget = true)
+        this.replyId = replyId
+        this.replyUid = replyUid
+        this.frid = frid
+        fetchTotalReply()
+    }
+
+    fun resetReplyState(clearTarget: Boolean = false) {
+        fetchReplyJob?.cancel()
+        fetchReplyJob = null
+        fetchReplyGeneration++
         replyPage = 1
         isLoadMoreReply = false
         isEndReply = false
         replyLastItem = null
-        frid = null
+        if (clearTarget) {
+            frid = null
+            isSheet = false
+        }
         replyLoadingState = LoadingState.Loading
         replyFooterState = FooterState.Success
     }
@@ -406,12 +465,12 @@ class FeedViewModel @AssistedInject constructor(
         if (!isLoadMoreReply) {
             isEndReply = false
             isLoadMoreReply = true
-            fetchTotalReply()
             if (replyLoadingState is LoadingState.Success) {
                 replyFooterState = FooterState.Loading
             } else {
                 replyLoadingState = LoadingState.Loading
             }
+            fetchTotalReply()
         }
     }
 
@@ -461,38 +520,58 @@ class FeedViewModel @AssistedInject constructor(
     }
 
     fun blockUser() {
+        val currentlyBlocked = isBlocked
+        val targetFeedId = id
+        val targetUid = feedUid
+        if (targetUid.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            if (isBlocked)
-                blackListRepo.deleteUid(feedUid)
+            if (currentlyBlocked)
+                blackListRepo.deleteUid(targetUid)
             else
-                blackListRepo.saveUid(feedUid)
-            isBlocked = !isBlocked
+                blackListRepo.saveUid(targetUid)
+            withContext(Dispatchers.Main) {
+                if (id == targetFeedId && feedUid == targetUid) {
+                    isBlocked = !currentlyBlocked
+                }
+            }
         }
     }
 
     fun onFav() {
+        val currentlyFav = isFav
+        val targetFeedId = id
+        val targetAuthorUid = feedUid
+        val responseSnapshot = (feedState as? LoadingState.Success)?.response
+        val favEntity = if (!currentlyFav) {
+            val response = responseSnapshot ?: return
+            FeedEntity(
+                id = targetFeedId,
+                uid = response.uid ?: targetAuthorUid,
+                uname = response.username.orEmpty(),
+                avatar = response.userAvatar.orEmpty(),
+                device = response.deviceTitle.orEmpty(),
+                message = with(response.message.orEmpty()) {
+                    if (this.length > 150) this.substring(0, 150) else this
+                },
+                pubDate = response.dateline.toString(),
+            )
+        } else null
         viewModelScope.launch(Dispatchers.IO) {
-            if (isFav) {
-                historyFavoriteRepo.deleteFavorite(id)
-            } else {
-                val response = (feedState as? LoadingState.Success)?.response ?: return@launch
-                recordHistory(
-                    username = response.username.orEmpty(),
-                    avatar = response.userAvatar.orEmpty(),
-                    device = response.deviceTitle.orEmpty(),
-                    message = with(response.message.orEmpty()) {
-                        if (this.length > 150) this.substring(0, 150) else this
-                    },
-                    pubDate = response.dateline.toString(),
-                    type = HistoryType.FAV
-                )
+            if (currentlyFav) {
+                historyFavoriteRepo.deleteFavorite(targetFeedId)
+            } else if (favEntity != null) {
+                historyFavoriteRepo.insertFavorite(favEntity)
             }
-            isFav = !isFav
+            withContext(Dispatchers.Main) {
+                if (id == targetFeedId) {
+                    isFav = !currentlyFav
+                }
+            }
         }
     }
 
     override fun handleLoadMore(response: List<HomeFeedResponse.Data>): List<HomeFeedResponse.Data> {
-        return response.distinctBy { it.entityId }
+        return FeedItemKeys.deduplicateFeedItems(response)
     }
 
     override fun handleBlockUser(
@@ -537,9 +616,11 @@ class FeedViewModel @AssistedInject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             blackListRepo.saveUid(uid)
 
-            val current = (replyLoadingState as? LoadingState.Success)?.response ?: return@launch
-            val response = current.filterNot { it.uid == uid }
-            replyLoadingState = LoadingState.Success(response)
+            withContext(Dispatchers.Main) {
+                val current = (replyLoadingState as? LoadingState.Success)?.response ?: return@withContext
+                val response = current.filterNot { it.uid == uid }
+                replyLoadingState = LoadingState.Success(response)
+            }
         }
     }
 
@@ -550,19 +631,21 @@ class FeedViewModel @AssistedInject constructor(
             networkRepo.postDelete(url, id)
                 .collect { result ->
                     val response = result.getOrNull()
-                    if (response != null) {
-                        if (!response.message.isNullOrEmpty()) {
-                            toastText = response.message
-                        } else if (response.data?.count == "删除成功") {
-                            toastText = response.data.count
-                            val current = (replyLoadingState as? LoadingState.Success)?.response
-                            if (current != null) {
-                                replyLoadingState = LoadingState.Success(current.filterNot { it.id == id })
+                    withContext(Dispatchers.Main) {
+                        if (response != null) {
+                            if (!response.message.isNullOrEmpty()) {
+                                toastText = response.message
+                            } else if (response.data?.count == "删除成功") {
+                                toastText = response.data.count
+                                val current = (replyLoadingState as? LoadingState.Success)?.response
+                                if (current != null) {
+                                    replyLoadingState = LoadingState.Success(current.filterNot { it.id == id })
+                                }
                             }
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
@@ -574,46 +657,50 @@ class FeedViewModel @AssistedInject constructor(
             LikeType.REPLY -> if (like == 1) "unLikeReply" else "likeReply"
         }
         val likeUrl = "/v6/feed/$isLike"
+        val targetLike = if (like == 1) 0 else 1
         viewModelScope.launch(Dispatchers.IO) {
             networkRepo.postLike(likeUrl, id)
                 .collect { result ->
                     val response = result.getOrNull()
-                    if (response != null) {
-                        if (response.data != null) {
+                    withContext(Dispatchers.Main) {
+                        if (response != null) {
                             if (!response.message.isNullOrEmpty()) {
                                 toastText = response.message
-                            } else if (handleLikeResponse(id, like, response.data.count) == null) {
-                                val current = (replyLoadingState as? LoadingState.Success)?.response
-                                if (current != null) {
-                                    val dataList = current.map {
-                                        if (it.id == id) {
-                                            it.copy(
-                                                likenum = response.data.count,
-                                                userAction = it.userAction?.copy(like = if (like == 1) 0 else 1)
-                                            )
-                                        } else it
+                            } else if (response.data != null) {
+                                if (handleLikeResponse(id, like, response.data.count) == null) {
+                                    val current = (replyLoadingState as? LoadingState.Success)?.response
+                                    if (current != null) {
+                                        val dataList = current.map {
+                                            if (it.id == id) {
+                                                it.copy(
+                                                    likenum = response.data.count,
+                                                    userAction = it.userAction?.copy(like = targetLike)
+                                                        ?: HomeFeedResponse.UserAction(like = targetLike)
+                                                )
+                                            } else it
+                                        }
+                                        replyLoadingState = LoadingState.Success(dataList)
                                     }
-                                    replyLoadingState = LoadingState.Success(dataList)
                                 }
                             }
+                        } else {
+                            toastText = result.exceptionOrNull()?.message ?: "response is null"
+                            result.exceptionOrNull()?.printStackTrace()
                         }
-                    } else {
-                        toastText = result.exceptionOrNull()?.message ?: "response is null"
-                        result.exceptionOrNull()?.printStackTrace()
                     }
                 }
         }
     }
 
     fun updateReply(data: HomeFeedResponse.Data) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.Main) {
             if (isSheet) {
                 isSheet = false
                 val reply = data.copy(username = generateName(data, replyUid))
                 var response = (replyLoadingState as? LoadingState.Success)?.response ?: emptyList()
                 val position = response.map { it.id }.indexOf(replyId)
                 response = response.toMutableList().also {
-                    it.add(position + 1, reply)
+                    it.add((position + 1).coerceIn(0, it.size), reply)
                 }
                 replyLoadingState = LoadingState.Success(response)
             } else {
@@ -729,10 +816,31 @@ class FeedViewModel @AssistedInject constructor(
     }
 
     fun resetState() {
+        fetchFeedJob?.cancel()
+        fetchFeedJob = null
+        fetchFeedGeneration++
+        cancelFetch()
+        resetReplyState(clearTarget = true)
         id = EMPTY_STRING
         feedTypeName = EMPTY_STRING
         feedState = LoadingState.Loading
         loadingState = LoadingState.Loading
+    }
+
+    companion object {
+        private val SHARED_GSON = Gson()
+
+        internal fun calculateArticleHeaderItemSize(
+            response: HomeFeedResponse.Data,
+            articleCount: Int,
+        ): Int {
+            if (articleCount <= 0) return 2
+            var size = 2 // header + bottom
+            if (!response.messageCover.isNullOrEmpty()) size++
+            if (!response.title.isNullOrEmpty()) size++
+            if (response.targetRow != null || !response.relationRows.isNullOrEmpty()) size++
+            return size + articleCount
+        }
     }
 
 }

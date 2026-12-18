@@ -6,7 +6,7 @@ data class LikeResponse(
     @JsonAdapter(LikeAdapterFactory::class)
     val data: Data?,
     val status: Int?,
-    val error: Int?,
+    val error: String?,
     val message: String?,
     val messageStatus: String?,
 ) {
