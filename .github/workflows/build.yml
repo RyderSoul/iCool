@@ -55,6 +55,16 @@ jobs:
               printf 'KEY_ALIAS=%s\n' "$KEY_ALIAS"
               printf 'KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
             } >> local.properties
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "ERROR: Tagged release requires KEYSTORE_BASE64 secret so in-app auto-updates keep a consistent signature." >&2
+            exit 1
+          fi
+
+      - name: Resolve version name
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "APP_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           fi
 
       - name: Build Release APK

@@ -3,12 +3,8 @@ package com.example.c001apk.compose.di
 import android.content.Context
 import androidx.room.Room
 import com.example.c001apk.compose.logic.dao.HistoryFavoriteDao
-import com.example.c001apk.compose.logic.dao.HomeMenuDao
-import com.example.c001apk.compose.logic.dao.RecentAtUserDao
 import com.example.c001apk.compose.logic.dao.StringEntityDao
 import com.example.c001apk.compose.logic.database.HistoryFavoriteDatabase
-import com.example.c001apk.compose.logic.database.HomeMenuDatabase
-import com.example.c001apk.compose.logic.database.RecentAtUserDatabase
 import com.example.c001apk.compose.logic.database.StringEntityDatabase
 import dagger.Module
 import dagger.Provides
@@ -150,38 +146,6 @@ object DatabaseModule {
         return Room.databaseBuilder(
             context.applicationContext,
             HistoryFavoriteDatabase::class.java, "feed_favorite"
-        )
-            .build()
-    }
-
-    @Singleton
-    @Provides
-    fun provideHomeMenuDao(homeMenuDatabase: HomeMenuDatabase): HomeMenuDao {
-        return homeMenuDatabase.homeMenuDao()
-    }
-
-    @Singleton
-    @Provides
-    fun provideHomeMenuDatabase(@ApplicationContext context: Context): HomeMenuDatabase {
-        return Room.databaseBuilder(
-            context.applicationContext,
-            HomeMenuDatabase::class.java, "home_menu"
-        )
-            .build()
-    }
-
-    @Singleton
-    @Provides
-    fun provideRecentAtUserDao(recentAtUserDatabase: RecentAtUserDatabase): RecentAtUserDao {
-        return recentAtUserDatabase.recentAtUserDao()
-    }
-
-    @Singleton
-    @Provides
-    fun provideRecentAtUserDatabase(@ApplicationContext context: Context): RecentAtUserDatabase {
-        return Room.databaseBuilder(
-            context.applicationContext,
-            RecentAtUserDatabase::class.java, "recent_at_user"
         )
             .build()
     }

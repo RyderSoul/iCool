@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -38,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -57,6 +59,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -88,13 +91,13 @@ import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
 import com.example.c001apk.compose.ui.home.HomeScreen
 import com.example.c001apk.compose.ui.message.MessageScreen
-import com.example.c001apk.compose.ui.settings.SettingsScreen
 import com.example.c001apk.compose.ui.theme.IosGlassIconButton
 import com.example.c001apk.compose.ui.theme.IosGlassSurface
 import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
 import com.example.c001apk.compose.ui.theme.LocalHazeState
 import com.example.c001apk.compose.ui.theme.LocalIosColors
+import com.example.c001apk.compose.ui.theme.usesNativeBlur
 import com.example.c001apk.compose.util.ReportType
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
@@ -110,8 +113,8 @@ fun MainScreen(
     setSelectIndex: (Int) -> Unit,
     badge: Int,
     resetBadge: () -> Unit,
-    onParamsClick: () -> Unit,
-    onAboutClick: () -> Unit,
+    hasAppUpdate: Boolean = false,
+    onOpenSettings: () -> Unit,
     onViewUser: (String) -> Unit,
     onViewFeed: (String, Boolean) -> Unit,
     onSearch: () -> Unit,
@@ -123,7 +126,6 @@ fun MainScreen(
     onViewFFFList: (String?, String) -> Unit,
     onReport: (String, ReportType) -> Unit,
     onViewNotice: (String) -> Unit,
-    onViewBlackList: (String) -> Unit,
     onViewHistory: (String) -> Unit,
     widthSizeClass: WindowWidthSizeClass,
 ) {
@@ -137,7 +139,6 @@ fun MainScreen(
         listOf(
             Router.HOME,
             Router.MESSAGE,
-            Router.SETTINGS
         )
     }
     val bottomScrimBrush = remember(ios.bgGrouped, ios.isDark) {
@@ -218,7 +219,7 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (glassMode.isBlurEnabled) Modifier.haze(state = mainHazeState)
+                            if (glassMode.usesNativeBlur) Modifier.haze(state = mainHazeState)
                             else Modifier
                         ),
                     pagerState = pagerState,
@@ -226,8 +227,9 @@ fun MainScreen(
                     refreshState = refreshState,
                     onRefresh = { refreshState = true },
                     resetRefreshState = { refreshState = false },
-                    onParamsClick = onParamsClick,
-                    onAboutClick = onAboutClick,
+                    hasAppUpdate = hasAppUpdate,
+                    showSettingsAction = true,
+                    onOpenSettings = onOpenSettings,
                     onViewUser = onViewUser,
                     onViewFeed = onViewFeed,
                     onSearch = onSearch,
@@ -239,7 +241,6 @@ fun MainScreen(
                     onViewFFFList = onViewFFFList,
                     onReport = onReport,
                     onViewNotice = onViewNotice,
-                    onViewBlackList = onViewBlackList,
                     onViewHistory = onViewHistory,
                 )
             }
@@ -253,7 +254,7 @@ fun MainScreen(
             )
 
             CompositionLocalProvider(
-                LocalHazeState provides if (glassMode.isBlurEnabled) mainHazeState else null
+                LocalHazeState provides if (glassMode.usesNativeBlur) mainHazeState else null
             ) {
                 SplitFloatingGlassDock(
                     modifier = Modifier
@@ -310,6 +311,35 @@ fun MainScreen(
                         ),
                     )
                 }
+                Spacer(modifier = Modifier.weight(1f))
+                NavigationRailItem(
+                    selected = false,
+                    onClick = onOpenSettings,
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (hasAppUpdate) {
+                                    Badge(containerColor = ios.accentRed)
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = stringResource(id = R.string.settings),
+                                tint = ios.labelSecondary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    },
+                    label = {
+                        Text(text = stringResource(id = R.string.settings))
+                    },
+                    alwaysShowLabel = false,
+                    colors = NavigationRailItemDefaults.colors(
+                        unselectedIconColor = ios.labelSecondary,
+                        unselectedTextColor = ios.labelSecondary,
+                    ),
+                )
             }
 
             Box(
@@ -329,8 +359,9 @@ fun MainScreen(
                     refreshState = refreshState,
                     onRefresh = { refreshState = true },
                     resetRefreshState = { refreshState = false },
-                    onParamsClick = onParamsClick,
-                    onAboutClick = onAboutClick,
+                    hasAppUpdate = hasAppUpdate,
+                    showSettingsAction = false,
+                    onOpenSettings = onOpenSettings,
                     onViewUser = onViewUser,
                     onViewFeed = onViewFeed,
                     onSearch = onSearch,
@@ -342,7 +373,6 @@ fun MainScreen(
                     onViewFFFList = onViewFFFList,
                     onReport = onReport,
                     onViewNotice = onViewNotice,
-                    onViewBlackList = onViewBlackList,
                     onViewHistory = onViewHistory,
                 )
             }
@@ -414,15 +444,18 @@ private fun SplitFloatingGlassDock(
         )
     }
 
+    val latestOnSelectTab by rememberUpdatedState(onSelectTab)
+
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IosGlassSurface(
             modifier = Modifier
-                .weight(1f)
-                .height(60.dp),
+                .weight(1f, fill = false)
+                .widthIn(min = 160.dp, max = 196.dp)
+                .height(58.dp),
             shape = CircleShape,
             shadowElevation = 14.dp,
             blurRadius = 26.dp,
@@ -447,7 +480,11 @@ private fun SplitFloatingGlassDock(
                                     ((startOffset.x - tabWidthPx / 2f) / tabWidthPx)
                                         .coerceIn(0f, (tabCount - 1).toFloat())
                                 }
-                                lastHapticTab = dragFraction.roundToInt().coerceIn(0, tabCount - 1)
+                                val initialSnapped = dragFraction.roundToInt().coerceIn(0, tabCount - 1)
+                                if (initialSnapped != pagerState.currentPage) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                lastHapticTab = initialSnapped
                             },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
@@ -465,7 +502,7 @@ private fun SplitFloatingGlassDock(
                             onDragEnd = {
                                 val target = dragFraction.roundToInt().coerceIn(0, tabCount - 1)
                                 isDragging = false
-                                onSelectTab(target, false)
+                                latestOnSelectTab(target, false)
                             },
                             onDragCancel = {
                                 isDragging = false
@@ -582,7 +619,7 @@ private fun SplitFloatingGlassDock(
 
         IosGlassIconButton(
             onClick = if (isHomeTab) onCreateFeed else onSearch,
-            size = 60.dp,
+            size = 58.dp,
         ) {
             Crossfade(
                 targetState = isHomeTab,
@@ -658,8 +695,9 @@ private fun MainPagerContent(
     refreshState: Boolean,
     onRefresh: () -> Unit,
     resetRefreshState: () -> Unit,
-    onParamsClick: () -> Unit,
-    onAboutClick: () -> Unit,
+    hasAppUpdate: Boolean,
+    showSettingsAction: Boolean,
+    onOpenSettings: () -> Unit,
     onViewUser: (String) -> Unit,
     onViewFeed: (String, Boolean) -> Unit,
     onSearch: () -> Unit,
@@ -671,14 +709,13 @@ private fun MainPagerContent(
     onViewFFFList: (String?, String) -> Unit,
     onReport: (String, ReportType) -> Unit,
     onViewNotice: (String) -> Unit,
-    onViewBlackList: (String) -> Unit,
     onViewHistory: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HorizontalPager(
         state = pagerState,
         modifier = modifier,
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = 0,
         userScrollEnabled = pagerState.currentPage != 0,
     ) { page ->
         savableStateHolder.SaveableStateProvider(
@@ -689,6 +726,9 @@ private fun MainPagerContent(
                         refreshState = refreshState,
                         onRefresh = onRefresh,
                         resetRefreshState = resetRefreshState,
+                        hasAppUpdate = hasAppUpdate,
+                        showSettingsAction = showSettingsAction,
+                        onOpenSettings = onOpenSettings,
                         onLogin = onLogin,
                         onViewUser = onViewUser,
                         onViewFeed = onViewFeed,
@@ -703,6 +743,9 @@ private fun MainPagerContent(
 
                     1 -> MessageScreen(
                         isActive = pagerState.settledPage == 1,
+                        hasAppUpdate = hasAppUpdate,
+                        showSettingsAction = showSettingsAction,
+                        onOpenSettings = onOpenSettings,
                         onLogin = onLogin,
                         onViewUser = onViewUser,
                         onViewFeed = onViewFeed,
@@ -712,12 +755,6 @@ private fun MainPagerContent(
                         onReport = onReport,
                         onViewNotice = onViewNotice,
                         onViewHistory = onViewHistory,
-                    )
-
-                    2 -> SettingsScreen(
-                        onParamsClick = onParamsClick,
-                        onAboutClick = onAboutClick,
-                        onViewBlackList = onViewBlackList,
                     )
                 }
             }

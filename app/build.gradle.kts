@@ -24,23 +24,49 @@ fun String.execute(currentWorkingDir: File = file("./")): String {
 
 val gitCommitCount = "git rev-list HEAD --count".execute().toInt()
 val gitCommitHash = "git rev-parse --verify --short HEAD".execute()
+val appBaseVersion = "1.2.0"
+val isWorkingTreeClean = runCatching {
+    "git status --porcelain".execute().isBlank()
+}.getOrDefault(false)
+val gitExactTagVersion = if (isWorkingTreeClean) {
+    runCatching {
+        "git describe --tags --exact-match --match v*".execute()
+            .removePrefix("v")
+            .takeIf { it.isNotBlank() }
+    }.getOrNull()
+} else {
+    null
+}
+val resolvedVersionName = (project.findProperty("APP_VERSION_NAME") as String?)
+    ?.trim()
+    ?.removePrefix("v")
+    ?.takeIf { it.isNotBlank() }
+    ?: System.getenv("APP_VERSION_NAME")
+        ?.trim()
+        ?.removePrefix("v")
+        ?.takeIf { it.isNotBlank() }
+    ?: gitExactTagVersion
+    ?: appBaseVersion
 
 android {
     namespace = "com.example.c001apk.compose"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.c001apk.compose"
+        applicationId = "com.rydersoul.icool"
         minSdk = 24
         targetSdk = 35
         versionCode = gitCommitCount
-        versionName = gitCommitHash
+        versionName = resolvedVersionName
+        buildConfigField("String", "GIT_COMMIT_HASH", "\"$gitCommitHash\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        resourceConfigurations += listOf("zh", "zh-rCN")
     }
 
     val localProperties = Properties().also {
@@ -49,22 +75,28 @@ android {
             it.load(properties.inputStream())
     }
 
-    val config = localProperties.getProperty("KEYSTORE_PATH")?.let {
+    val keystorePath = localProperties.getProperty("KEYSTORE_PATH")
+        ?: System.getenv("KEYSTORE_PATH")
+    val config = keystorePath?.takeIf { it.isNotBlank() }?.let {
         signingConfigs.create("release") {
             storeFile = file(it)
             storePassword = localProperties.getProperty("KEYSTORE_PASSWORD")
+                ?: System.getenv("KEYSTORE_PASSWORD")
             keyAlias = localProperties.getProperty("KEY_ALIAS")
+                ?: System.getenv("KEY_ALIAS")
             keyPassword = localProperties.getProperty("KEY_PASSWORD")
+                ?: System.getenv("KEY_PASSWORD")
             enableV2Signing = true
             enableV3Signing = true
         }
     }
 
     buildTypes {
-        all {
-            signingConfig = config ?: signingConfigs["debug"]
+        debug {
+            signingConfig = signingConfigs["debug"]
         }
         release {
+            signingConfig = config ?: signingConfigs["debug"]
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -103,9 +135,13 @@ android {
 
     applicationVariants.configureEach {
         outputs.configureEach {
-            if (baseName == "release")
-                (this as? ApkVariantOutputImpl)?.outputFileName =
-                    "c001apk-compose_$versionName($versionCode).apk"
+            val outputImpl = this as? ApkVariantOutputImpl
+            if (outputImpl != null) {
+                outputImpl.outputFileName = when (baseName) {
+                    "release" -> "iCool-v${versionName}.apk"
+                    else -> "iCool-v${versionName}-${baseName}.apk"
+                }
+            }
         }
     }
 }
@@ -147,12 +183,10 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.navigation)
-    implementation(libs.androidx.constraintlayout.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.core)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.hilt.navigation.compose)
-    implementation(libs.androidx.lifecycle.livedata.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewModel.compose)
@@ -166,9 +200,7 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.webkit)
-    implementation(libs.androidx.material3.adaptive.navigation.suite)
 
-    implementation(libs.google.accompanist.drawablepainter)
     implementation(libs.google.android.material)
     implementation(libs.google.dagger.hilt.android)
     ksp(libs.google.dagger.hilt.android.compiler)
@@ -180,7 +212,6 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
-    implementation(libs.jp.wasabeef.transformers.coil)
     implementation(libs.me.zhanghai.android.appiconloader.coil)
 
     implementation(libs.jbcrypt)

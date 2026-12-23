@@ -1,7 +1,7 @@
 # iCool 跨设备项目交接与真机调试台账
 
 - **项目**：`RyderSoul/iCool`
-- **最后更新**：`2026-12-19`
+- **最后更新**：`2026-12-23`
 
 ---
 
@@ -11,9 +11,11 @@
 | --- | --- |
 | 仓库地址 | `https://github.com/RyderSoul/iCool`（Public，AGPL-3.0） |
 | 上游基线 | `bggRGjQaUbCoE/c001apk-compose` @ `d44c471` |
-| 已发布版本 | `v1.1.0`（前序版本 `v1.0.0` @ `47b7593`） |
-| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.1.0` |
-| 直链 APK（5.48 MB，R8 压缩优化） | `https://github.com/RyderSoul/iCool/releases/download/v1.0.0/c001apk-compose_47b7593.74.apk` |
+| 应用包名 | `com.rydersoul.icool`（自 `v1.2.0` 起与上游 `com.example.c001apk.compose` 彻底独立） |
+| 已发布版本 | `v1.2.0`（前序版本 `v1.1.0` @ `b26dfd6`、`v1.0.0` @ `47b7593`） |
+| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.2.0` |
+| 直链 APK（**4.65 MiB**，正式签名 + R8 资源与代码深度裁剪） | `https://github.com/RyderSoul/iCool/releases/download/v1.2.0/iCool-v1.2.0.apk` |
+| 正式签名配置 | 已配置独立永久 Keystore 至 GitHub Secrets（`KEYSTORE_BASE64` 等，本地备份于 `~/.config/icool/icool-release.jks`，不入库），支持 `v1.2.0+` 永久无损覆盖更新 |
 
 ### 本地设备状态
 
@@ -68,23 +70,43 @@
   - 重构 `SettingsScreen`、`ParamsScreen`、`AboutScreen`（20 色亮度自适应选择器、液态玻璃三档切换、滑块实时预览与显式中文按钮、iCool 仓库与上游致谢拆分、异步缓存统计清理）。
   - 全量 23 处组合期 `toastText` 副作用迁入 `LaunchedEffect`；7 个 Pager 透传 `isActive`；`UserScreen`/`CollectionScreen`/`HistoryScreen`/`AppUpdateScreen` 接入 `LocalBottomBarHeight`；`ReplyActivity`（+ XML）同步浅/深/纯黑 OLED 三主题与字号；`ChatEditText`/`CommentHelper` 在 `update` 块实时刷新主题色、字号与已有表情 Span；统一 `FeedReplyCard` 单枚置顶/楼主胶囊、话题 3 列等高网格与浅色 Dock 选中胶囊对比度。
 
-### 已验证结果（2026-12-19 最终复核）
+### 2026-12-23 `v1.2.0` 极致轻量化、独立包名、自动更新、精简 2 栏 Dock 与新图标（多模型 Swarm：Neon + Opus + Astra + Carbon）
 
-- **JVM 单元测试**：`testDebugUnitTest --rerun` **14 类 / 53 用例全绿**（0 失败 / 0 错误 / 0 跳过）。
-- **Mac mini 本地构建**：`clean` 后重跑 `assembleDebug`（26.5 MiB）+ `assembleRelease`（含 `lintVitalRelease` + R8，**5.5 MiB**，`apksigner verify` v2 签名有效）**PASS**。
+- **自有包名、语义化版本与正式签名体系**：
+  - `applicationId` 切换为 `com.rydersoul.icool`（保留内部 `namespace` 零风险兼容既有源码），`versionName` 改为语义化版本 `1.2.0`，Release 产物名统一为 `iCool-v1.2.0.apk`。
+  - 生成永久正式 Release Keystore（本地权限 `600` 备份于 `~/.config/icool/`，不入库）并写入 GitHub Secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`）；CI 对 `v*` 标签构建强制校验正式签名，杜绝临时签名导致覆盖升级失败。
+  - 修复 `AppListViewModel` 与 `ExampleInstrumentedTest` 旧包名硬编码。
+- **GitHub Releases 应用内自动更新**：
+  - 新增 `GithubRelease`、`AppVersionComparator`、`AppUpdateManager`、`AppUpdateDialogHost`，支持启动静默检测（6 小时节流、忽略版本同步消除红点）、设置/关于页手动检查、应用内进度条下载、HTTPS 域名白名单与 APK 包名/版本完整性核验、`FileProvider` 拉起系统安装器（Android 8+ 未知来源权限引导）及浏览器兜底。
+  - 新增 `AppVersionComparatorTest`（16 项 JVM 单测覆盖版本比较、预发布、旧 hash 升级、APK 筛选与 Gson 反序列化）。
+- **主页与设置页极致精简**：
+  - 底部悬浮液态玻璃 Dock 精简为「首页 + 消息」2 栏（收紧胶囊宽度至 `160–196dp`、`beyondViewportPageCount = 0` 消除冷启动离屏构建），设置移出底栏并改为首页与消息页右上角 `36dp` 圆形齿轮入口（平板端仅保留 `NavigationRail` 入口不重复显示）。
+  - 首页 7 频道收紧间距至 `12dp`，标准手机屏幕不再半裁切「酷图」；`SettingsScreen` 收敛为独立二级页，将低频的 `SZLM ID` 与「本地应用更新检测」收纳进「高级与设备参数」，移除冗余说明文案。
+- **热点渲染重构 & 极致轻量化瘦身（APK 5.5 MiB → 4.65 MiB，-15.5%）**：
+  - **纯 Compose 重写列表热路径**：`ImageView.kt` 与 `NineImageView.kt` 彻底移除 `AndroidView` 桥接，改用原生 Compose `coil.compose.AsyncImage` + 单层自定义 `Layout` 与 GPU `ColorFilter`，同时删除 4 个废弃自定义 View（`RoundedImageView`、`NineGridImageView`、`BadgedImageView`、`BadgeDrawable`）；聊天图片 Cookie 严格限制仅发送至 Coolapk HTTPS 可信域。
+  - **玻璃与内存优化**：`IosDesignSystem` 合并阴影与裁切图层、跳过 API < 31 无效 Haze 节点；合并全局 5 个独立 OkHttp 连接池为 1 套共享 `@BaseHttpClient` 并改 Coil 为延迟 `ImageLoaderFactory`；`OssUploadUtil` 日志仅 Debug 开启。
+  - **体积深度瘦身**：解除 `proguard-rules.pro` 中 `-keepclassmembers class **.R$*` 对 `isShrinkResources` 的阻塞，启用 `resourceConfigurations += listOf("zh", "zh-rCN")`；151 张表情 PNG 全量无损转 WebP（省 `324.8 KB`）；移除 5 个零引用依赖（`wasabeef`、`adaptive-navigation-suite`、`constraintlayout-compose`、`accompanist-drawablepainter`、`lifecycle-livedata-ktx`）及 2 个废弃 Room 数据库与 22 个冗余文件。
+- **酷安基因新图标（方案 B）**：
+  - 替换为极简翠绿渐变六棱白标 `C` + 菱形微光点全套自适应前/背景图标、5 套 `mipmap`、关于页图标与 Android 13+ 单色主题矢量图标。
+
+### 已验证结果（2026-12-23 `v1.2.0` 复核）
+
+- **JVM 单元测试**：`testDebugUnitTest --rerun` **15 类 / 69 用例全绿**（0 失败 / 0 错误 / 0 跳过，新增 `AppVersionComparatorTest` 16 项）。
+- **Mac mini 本地正式签名构建**：`assembleRelease -PAPP_VERSION_NAME=1.2.0`（含 `lintVitalRelease` + R8 + 资源裁剪）**PASS**，产物 `iCool-v1.2.0.apk` 体积 **`4,875,086 bytes`（`4.65 MiB`）**，`apksigner verify` v2/v3 正式证书签名有效，`aapt2` 验证 `package='com.rydersoul.icool'` / `versionName='1.2.0'`。
 - **Android 15 arm64 模拟器（AVD `iCool_API35_arm64`）R8 Release 实包验收**：
-  - 冷启动 **`100ms`**（较 Debug 基线 `984ms` 提速 **9.8x**），全流程三主题（浅色/深色/纯黑 OLED）走查 App PID `logcat` **0 Crash / 0 ANR / 0 R8 异常**。
-  - `dumpsys gfxinfo` 滚动帧率（同脚本 5 下 + 4 上，基线 Debug → R8 Release + Haze `inputScale`）：轻量模糊 `4.78% → 3.85%`、精致实时模糊 `3.91% → 3.12%`、纯半透明 `3.11% (p99=32ms) → 1.99% (p50=16ms / p90=17ms / p95=17ms / p99=18ms)`。
-- **多模型交叉复审**：由 Gemini 4 Neon + Gemini 4 Carbon + Claude Opus 5.5 + GPT-6.3 Astra（共五轮审查复核）联合验收通过。
+  - 安装 `com.rydersoul.icool` 正常冷启动、加载真实酷安首页动态、纯 Compose 头像与图文渲染正常、7 频道完整无裁切、2 栏 Dock 切换与齿轮进入设置/关于页全流程正常，新图标（方案 B）在关于页清晰呈现，`logcat` **0 Crash / 0 ANR / 0 R8 异常**。
+- **多模型交叉联合打磨**：由 Gemini 4 Neon（协调与主干集成）+ Claude Opus 5.5（纯 Compose 渲染与原生模糊）+ GPT-6.3 Astra（自动更新安全并发与单测）+ Gemini 4 Carbon（极致轻量化与三主题 UI 审计）联合完成。
 
 ---
 
 ## 3. 后续真机账号态抽检与发版清单（Next Steps）
 
-- [x] 模拟器 R8 Release 实包安装、三主题（浅色/深色/纯黑 OLED）视觉逐页走查、Dock 避让、设置 20 色与滑块、风控友好提示、帧率与 `logcat` 零崩溃验收（已完成）。
-- [x] 提交全部重构改动至 `origin/main` 并打 `v1.1.0` 标签触发 GitHub Release 自动打包发版。
-- [ ] 真机登录态实测：酷安账号登录、真实发帖/私密动态（`status=-1`）、多图上传（`ReplyActivity`）、私信收发与退出重登。
-- [ ] （可选）配置自有正式签名 Keystore 到 GitHub Secrets（`KEYSTORE_BASE64` 等），确保后续版本支持无损覆盖安装。
+- [x] 包名独立为 `com.rydersoul.icool`、配置永久正式签名 Keystore 至 GitHub Secrets、落地应用内 GitHub Releases 自动更新与新图标（方案 B）。
+- [x] 完成热点渲染纯 Compose 化与极致轻量化瘦身（Release APK 降至 `4.65 MiB`），69 项单测与 Android 15 模拟器 R8 实包零崩溃验收通过。
+- [x] 推送 `v1.2.0` 至 `origin/main` 并打标签触发 GitHub Release 自动发版。
+- [ ] 真机首次卸载旧包 `com.example.c001apk.compose` 并安装 `iCool-v1.2.0.apk`（后续版本将通过应用内自动更新无损覆盖升级）。
+- [ ] 真机登录态实测：酷安账号登录、发帖/多图上传、私信收发与下个版本应用内自动更新覆盖安装验证。
+- [ ] （可选下一阶段极简瘦身）用轻量正则替代 `jsoup`（~450 KB）、精简 Aliyun OSS SDK 与合并 6 个小 SQLite 数据库。
 
 ---
 

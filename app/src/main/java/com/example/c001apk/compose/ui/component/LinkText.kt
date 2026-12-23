@@ -1,7 +1,6 @@
 package com.example.c001apk.compose.ui.component
 
 import android.text.TextUtils
-import android.widget.TextView
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -11,12 +10,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.text.HtmlCompat
-import androidx.core.text.method.LinkMovementMethodCompat
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.util.HeaderSanitizer
 import com.example.c001apk.compose.util.ImageShowUtil
@@ -70,6 +72,17 @@ fun LinkText(
     val primary = MaterialTheme.colorScheme.primary.toArgb()
     val resolvedColorArgb = color ?: contentColor.toArgb()
     val textSizePx = with(LocalDensity.current) { textSize.sp.toPx() }
+    val safeUserAgent = remember(
+        userPreference.userAgent,
+        userPreference.versionName,
+        userPreference.versionCode,
+    ) {
+        HeaderSanitizer.safeUserAgent(
+            userPreference.userAgent,
+            userPreference.versionName,
+            userPreference.versionCode,
+        )
+    }
     AndroidView(
         modifier = modifier,
         factory = { context ->
@@ -98,11 +111,7 @@ fun LinkText(
                     ImageShowUtil.startBigImgViewSimple(
                         textView.context,
                         imgList ?: listOf(url),
-                        userAgent = HeaderSanitizer.safeUserAgent(
-                            userPreference.userAgent,
-                            userPreference.versionName,
-                            userPreference.versionCode,
-                        ),
+                        userAgent = safeUserAgent,
                     )
                 },
             )
@@ -110,28 +119,27 @@ fun LinkText(
     )
 }
 
+/**
+ * Pure Compose HTML text (no `TextView` bridge). `<a href>` becomes a [LinkAnnotation] opened via
+ * `LocalUriHandler`, matching the former `LinkMovementMethodCompat` ACTION_VIEW behaviour; the
+ * default size mirrors the platform `TextView` default (14sp, bodyMedium).
+ */
 @Composable
 fun HtmlText(html: String, modifier: Modifier = Modifier) {
-    val contentColor = LocalContentColor.current.toArgb()
-    val primary = MaterialTheme.colorScheme.primary.toArgb()
-    AndroidView(
+    val contentColor = LocalContentColor.current
+    val primary = MaterialTheme.colorScheme.primary
+    val annotated = remember(html, primary) {
+        AnnotatedString.fromHtml(
+            htmlString = html,
+            linkStyles = TextLinkStyles(
+                style = SpanStyle(color = primary, textDecoration = TextDecoration.Underline),
+            ),
+        )
+    }
+    Text(
+        text = annotated,
         modifier = modifier,
-        factory = { context ->
-            TextView(context).apply {
-                movementMethod = LinkMovementMethodCompat.getInstance()
-            }
-        },
-        onReset = { textView ->
-            textView.tag = null
-            textView.text = ""
-        },
-        update = { textView ->
-            textView.setTextColor(contentColor)
-            textView.setLinkTextColor(primary)
-            if (textView.tag != html) {
-                textView.tag = html
-                textView.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
-            }
-        }
+        color = contentColor,
+        style = MaterialTheme.typography.bodyMedium,
     )
 }

@@ -12,8 +12,13 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class BaseHttpClient
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -111,11 +116,21 @@ object NetworkModule {
             .build()
     }
 
+    @BaseHttpClient
+    @Singleton
+    @Provides
+    fun provideBaseOkHttpClient(): OkHttpClient {
+        return OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build()
+    }
+
     @Api1Service
     @Singleton
     @Provides
-    fun provideOkHttpClient(): OkHttpClient {
-        return OkHttpClient.Builder()
+    fun provideOkHttpClient(@BaseHttpClient baseClient: OkHttpClient): OkHttpClient {
+        return baseClient.newBuilder()
             .addInterceptor(AddCookiesInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().setLevel(
@@ -130,8 +145,8 @@ object NetworkModule {
     @Api1ServiceNoRedirect
     @Singleton
     @Provides
-    fun provideNoOkHttpClient(): OkHttpClient {
-        return OkHttpClient.Builder()
+    fun provideNoOkHttpClient(@BaseHttpClient baseClient: OkHttpClient): OkHttpClient {
+        return baseClient.newBuilder()
             .addInterceptor(AddCookiesInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().setLevel(
@@ -146,8 +161,8 @@ object NetworkModule {
     @AccountService
     @Singleton
     @Provides
-    fun provideAccountServiceOkHttpClient(): OkHttpClient {
-        return OkHttpClient.Builder()
+    fun provideAccountServiceOkHttpClient(@BaseHttpClient baseClient: OkHttpClient): OkHttpClient {
+        return baseClient.newBuilder()
             .addInterceptor(LoginCookiesInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().setLevel(

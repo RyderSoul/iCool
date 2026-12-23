@@ -41,6 +41,8 @@ object Constants {
     const val URL_LOGIN = "https://account.coolapk.com/auth/login?type=mobile"
     const val ICOOL_REPO_URL = "https://github.com/RyderSoul/iCool"
     const val ICOOL_ISSUES_URL = "https://github.com/RyderSoul/iCool/issues"
+    const val ICOOL_RELEASES_PAGE_URL = "https://github.com/RyderSoul/iCool/releases"
+    const val ICOOL_RELEASES_API_URL = "https://api.github.com/repos/RyderSoul/iCool/releases/latest"
     const val UPSTREAM_REPO_URL = "https://github.com/bggRGjQaUbCoE/c001apk-compose"
     const val URL_SOURCE_CODE = ICOOL_REPO_URL
 

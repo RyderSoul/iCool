@@ -11,7 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.settings.BasicListItem
+import com.example.c001apk.compose.ui.component.settings.SwitchListItem
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosRadii
@@ -62,6 +65,7 @@ fun ParamsScreen(
     val prefs = LocalUserPreferences.current
     val cardShape = remember { RoundedCornerShape(IosRadii.Card) }
     var showRegenerateDialog by remember { mutableStateOf(false) }
+    var showSZLMIDDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -78,7 +82,7 @@ fun ParamsScreen(
                     },
                     title = {
                         Text(
-                            text = "设备伪装参数",
+                            text = "高级与设备参数",
                             style = MaterialTheme.typography.titleLarge,
                             color = ios.labelPrimary,
                         )
@@ -103,24 +107,57 @@ fun ParamsScreen(
                     bottom = paddingValues.calculateBottomPadding() + 24.dp,
                 ),
         ) {
+            IosSectionHeader(title = "风控与扩展开关")
+            IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                BasicListItem(
+                    headlineText = "SZLM ID（风控标识）",
+                    supportingText = prefs.szlmId.ifBlank { "未设置，未登录查看评论遇验证码时可按需填入" },
+                    showChevron = true,
+                    leadingIcon = {
+                        IosSquircleIcon(
+                            imageVector = Icons.Rounded.Fingerprint,
+                            backgroundColor = ios.accentPurple,
+                        )
+                    },
+                ) {
+                    showSZLMIDDialog = true
+                }
+                IosHairlineDivider(insetStart = 58.dp)
+                SwitchListItem(
+                    value = prefs.checkUpdate,
+                    headlineText = "本地应用更新检测入口",
+                    supportingText = "在「应用」频道顶部展示已装应用更新检测",
+                    leadingIcon = {
+                        IosSquircleIcon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            backgroundColor = ios.accentGreen,
+                        )
+                    },
+                ) {
+                    viewModel.setCheckUpdate(it)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
+
             IosSectionHeader(title = "客户端版本信息")
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 ParamsItem(
-                    title = "客户端版本名（Version Name）",
+                    title = "客户端版本",
                     data = prefs.versionName.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(versionName = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "接口版本（API Version）",
+                    title = "接口版本",
                     data = prefs.apiVersion.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(apiVersion = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "构建版本号（Version Code）",
+                    title = "构建版本号",
                     data = prefs.versionCode.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(versionCode = it)
@@ -132,35 +169,35 @@ fun ParamsScreen(
             IosSectionHeader(title = "设备硬件与系统")
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 ParamsItem(
-                    title = "制造商（Manufacturer）",
+                    title = "设备厂商",
                     data = prefs.manufacturer.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(manufacturer = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "品牌（Brand）",
+                    title = "设备品牌",
                     data = prefs.brand.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(brand = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "设备型号（Model）",
+                    title = "设备型号",
                     data = prefs.model.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(model = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "系统构建号（Build Number）",
+                    title = "系统构建号",
                     data = prefs.buildNumber.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(buildNumber = it)
                 }
                 IosHairlineDivider(insetStart = 16.dp)
                 ParamsItem(
-                    title = "系统 API 级别（SDK INT）",
+                    title = "SDK 级别",
                     data = prefs.sdkInt.ifEmpty { null },
                 ) {
                     viewModel.updateDeviceParam(sdkInt = it)
@@ -215,6 +252,16 @@ fun ParamsScreen(
                 }
             }
         }
+    }
+
+    if (showSZLMIDDialog) {
+        EditTextDialog(
+            data = prefs.szlmId,
+            hint = "留空则清除自定义标识",
+            title = "SZLM ID",
+            onDismiss = { showSZLMIDDialog = false },
+            setData = { viewModel.setSZLMId(it) },
+        )
     }
 
     if (showRegenerateDialog) {

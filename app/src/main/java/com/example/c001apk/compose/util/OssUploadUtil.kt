@@ -113,7 +113,9 @@ object OssUploadUtil {
             conf.socketTimeout = 5 * 60 * 1000
             conf.maxConcurrentRequest = 5
             conf.maxErrorRetry = 2
-            OSSLog.enableLog()
+            if (com.example.c001apk.compose.BuildConfig.DEBUG) {
+                OSSLog.enableLog()
+            }
             val credentialProvider = OSSStsTokenCredentialProvider(
                 accessKeyId,
                 accessKeySecret,

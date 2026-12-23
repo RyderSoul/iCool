@@ -57,12 +57,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
@@ -78,7 +78,6 @@ import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.downloadApk
 import com.example.c001apk.compose.util.makeToast
-import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import kotlinx.coroutines.launch
 import me.onebone.toolbar.CollapsingToolbarScaffold
 import me.onebone.toolbar.ExperimentalToolbarApi
@@ -413,13 +412,7 @@ fun AppScreen(
                     },
                 ) {
                     Icon(
-                        painter = rememberDrawablePainter(
-                            ResourcesCompat.getDrawable(
-                                context.resources,
-                                R.drawable.outline_note_alt_24,
-                                context.theme,
-                            )
-                        ),
+                        painter = painterResource(id = R.drawable.outline_note_alt_24),
                         contentDescription = "发帖",
                     )
                 }

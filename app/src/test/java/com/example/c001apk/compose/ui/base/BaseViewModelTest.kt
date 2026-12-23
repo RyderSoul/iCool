@@ -1,7 +1,5 @@
 package com.example.c001apk.compose.ui.base
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import com.example.c001apk.compose.logic.dao.StringEntityDao
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
 import com.example.c001apk.compose.logic.model.StringEntity
@@ -309,8 +307,6 @@ class BaseViewModelTest {
         override suspend fun updateEmoji(oldData: String, newData: String, newId: Long) {
             store.replaceAll { if (it.data == oldData) StringEntity(newData, newId) else it }
         }
-
-        override fun loadAllListLive(): LiveData<List<StringEntity>> = MutableLiveData(store.toList())
 
         override fun loadAllListFlow(): Flow<List<StringEntity>> = flowOf(store.toList())
 

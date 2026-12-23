@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -86,6 +88,9 @@ fun HomeScreen(
     refreshState: Boolean,
     resetRefreshState: () -> Unit,
     onRefresh: () -> Unit,
+    hasAppUpdate: Boolean = false,
+    showSettingsAction: Boolean = true,
+    onOpenSettings: () -> Unit = {},
     onLogin: () -> Unit,
     onSearch: () -> Unit,
     onViewUser: (String) -> Unit,
@@ -119,7 +124,11 @@ fun HomeScreen(
     }
 
     LaunchedEffect(refreshState) {
-        if (refreshState && prefs.isLogin) {
+        val currentTab = tabList.getOrNull(pagerState.settledPage)
+        val usesFollowed = currentTab == TabType.FEED ||
+            currentTab == TabType.TOPIC ||
+            currentTab == TabType.PRODUCT
+        if (refreshState && prefs.isLogin && usesFollowed) {
             followedViewModel.loadIfNeeded(isLogin = true, uid = prefs.uid, force = true)
         }
     }
@@ -158,16 +167,16 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (prefs.isLogin) {
                         if (prefs.userAvatar.isNotBlank()) {
                             CoilLoader(
                                 url = prefs.userAvatar,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(ios.artworkPlaceholder, CircleShape)
                                     .border(0.5.dp, ios.artworkBorder, CircleShape)
@@ -180,7 +189,7 @@ fun HomeScreen(
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                                     .clickable {
@@ -201,7 +210,7 @@ fun HomeScreen(
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                                 .clickable(onClick = onLogin),
@@ -219,40 +228,72 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .height(38.dp)
+                            .height(36.dp)
                             .clip(CircleShape)
                             .background(ios.surfaceElevated, CircleShape)
                             .border(0.5.dp, ios.cardBorder, CircleShape)
                             .clickable(onClick = onSearch)
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "搜索",
+                            tint = ios.labelTertiary,
+                            modifier = Modifier.size(18.dp),
+                        )
                         Text(
-                            text = "搜索动态、应用、话题…",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
+                            text = "搜索动态、话题、应用",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp),
                             color = ios.labelSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = "搜索",
-                            tint = ios.labelSecondary,
-                            modifier = Modifier.size(19.dp),
-                        )
+                    }
+
+                    if (showSettingsAction) {
+                        Box(modifier = Modifier.size(36.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(ios.surfaceElevated, CircleShape)
+                                    .border(0.5.dp, ios.cardBorder, CircleShape)
+                                    .clickable(onClick = onOpenSettings),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = if (hasAppUpdate) "设置（有新版本）" else "设置",
+                                    tint = ios.labelPrimary.copy(alpha = 0.82f),
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                            if (hasAppUpdate) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = (-1).dp, y = 1.dp)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(ios.accentRed, CircleShape)
+                                        .border(1.5.dp, ios.surfaceCard, CircleShape)
+                                )
+                            }
+                        }
                     }
                 }
 
                 LazyRow(
                     state = channelListState,
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 6.dp),
+                        .padding(top = 0.dp, bottom = 4.dp),
                 ) {
                     itemsIndexed(tabList) { index, tab ->
                         val selected = pagerState.currentPage == index
@@ -262,7 +303,7 @@ fun HomeScreen(
                             label = "homeTabText",
                         )
                         val indicatorWidth by animateDpAsState(
-                            targetValue = if (selected) 22.dp else 0.dp,
+                            targetValue = if (selected) 18.dp else 0.dp,
                             animationSpec = tween(200),
                             label = "homeTabIndicator",
                         )
@@ -277,23 +318,23 @@ fun HomeScreen(
                                         scope.launch { pagerState.animateScrollToPage(index) }
                                     }
                                 }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                .padding(horizontal = 4.dp, vertical = 3.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 text = tab.displayTitle(),
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 15.5.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 ),
                                 color = textColor,
                                 maxLines = 1,
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Box(
                                 modifier = Modifier
                                     .width(indicatorWidth)
-                                    .height(3.dp)
+                                    .height(2.5.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (selected) MaterialTheme.colorScheme.primary
@@ -315,7 +356,7 @@ fun HomeScreen(
                 when (val type = TabType.entries[index]) {
                     TabType.FOLLOW, TabType.FEED, TabType.HOT, TabType.COOLPIC ->
                         HomeFeedScreen(
-                            isActive = pagerState.currentPage == index,
+                            isActive = pagerState.settledPage == index,
                             refreshState = refreshState,
                             resetRefreshState = resetRefreshState,
                             type = type,
@@ -324,7 +365,7 @@ fun HomeScreen(
                             onOpenLink = onOpenLink,
                             onCopyText = onCopyText,
                             onReport = onReport,
-                            followedCircles = followedViewModel.combinedCircles,
+                            followedCircles = if (type == TabType.FEED) followedViewModel.combinedCircles else emptyList(),
                             onLogin = onLogin,
                             onViewFollowAll = {
                                 if (prefs.isLogin) {
@@ -337,7 +378,7 @@ fun HomeScreen(
                         )
 
                     TabType.APP -> AppListScreen(
-                        isActive = pagerState.currentPage == index,
+                        isActive = pagerState.settledPage == index,
                         refreshState = refreshState,
                         resetRefreshState = resetRefreshState,
                         onViewApp = onViewApp,
@@ -346,7 +387,7 @@ fun HomeScreen(
 
                     TabType.TOPIC, TabType.PRODUCT -> HomeTopicScreen(
                         type = type,
-                        isActive = pagerState.currentPage == index,
+                        isActive = pagerState.settledPage == index,
                         refreshState = refreshState,
                         resetRefreshState = resetRefreshState,
                         followedItems = if (type == TabType.TOPIC) {

@@ -86,11 +86,7 @@ fun MessageListCard(
                     .background(ios.surfaceCard, standaloneShape)
                     .border(0.5.dp, ios.cardBorder, standaloneShape)
             )
-            .clickable {
-                if (isLogin) {
-                    onViewNotice()
-                }
-            }
+            .clickable(onClick = onViewNotice)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

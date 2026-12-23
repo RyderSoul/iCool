@@ -1,5 +1,6 @@
 package com.example.c001apk.compose.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -221,6 +223,23 @@ enum class GlassEffectMode(val value: Int) {
     }
 }
 
+/**
+ * `true` when the platform offers GPU `RenderEffect` blur (Android 12 / API 31+). Below that Haze
+ * can only paint its fallback tint, so glass surfaces skip the Haze node entirely and draw the
+ * crisp translucent container colour directly (pixel-identical, but without Haze's per-frame
+ * position tracking / invalidation cost).
+ */
+val IosNativeBlurSupported: Boolean
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/**
+ * The user wants blur AND the device can render it natively. Use this (instead of
+ * [GlassEffectMode.isBlurEnabled]) to decide whether to attach `Modifier.haze` / provide
+ * [LocalHazeState] on hot screens.
+ */
+val GlassEffectMode.usesNativeBlur: Boolean
+    get() = isBlurEnabled && IosNativeBlurSupported
+
 val LocalIosColors = staticCompositionLocalOf { LightIosColors }
 
 val LocalBottomBarHeight = compositionLocalOf { 0.dp }
@@ -290,13 +309,32 @@ fun Modifier.iosHazeChild(
     state = state,
     style = style,
 ) {
-    blurEnabled = glassMode.isBlurEnabled
+    blurEnabled = glassMode.usesNativeBlur
     inputScale = when (glassMode) {
         GlassEffectMode.LIGHTWEIGHT -> HazeInputScale.Auto
         GlassEffectMode.REALTIME -> HazeInputScale.Fixed(0.62f)
         GlassEffectMode.OFF -> HazeInputScale.None
     }
 }
+
+// Glass rim / sheen brushes and shadow colours are theme-polarity constants: allocate them once
+// instead of per IosGlassSurface instance (no remember slots, no Brush allocation on recomposition).
+private val GlassRimBrushDark = Brush.linearGradient(
+    colors = listOf(Color(0x4DFFFFFF), Color(0x0DFFFFFF), Color(0x24FFFFFF))
+)
+private val GlassRimBrushLight = Brush.linearGradient(
+    colors = listOf(Color(0xF2FFFFFF), Color(0x26FFFFFF), Color(0x88FFFFFF))
+)
+private val GlassSheenBrushDark = Brush.linearGradient(
+    colors = listOf(Color(0x16FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF))
+)
+private val GlassSheenBrushLight = Brush.linearGradient(
+    colors = listOf(Color(0x30FFFFFF), Color(0x06FFFFFF), Color(0x16FFFFFF))
+)
+private val GlassAmbientShadowDark = Color.Black.copy(alpha = 0.36f)
+private val GlassAmbientShadowLight = Color.Black.copy(alpha = 0.11f)
+private val GlassSpotShadowDark = Color.Black.copy(alpha = 0.44f)
+private val GlassSpotShadowLight = Color.Black.copy(alpha = 0.16f)
 
 @Composable
 fun IosGlassSurface(
@@ -310,31 +348,16 @@ fun IosGlassSurface(
     val ios = LocalIosColors.current
     val hazeState = LocalHazeState.current
     val glassMode = LocalGlassEffectMode.current
+    // API < 31: Haze cannot blur and would only paint `fallbackTint` (= containerColor). Skip the
+    // Haze child node altogether and paint the same translucent colour ourselves.
+    val useHaze = hazeState != null && glassMode.usesNativeBlur
 
-    val specularRimBrush = remember(ios.isDark) {
-        Brush.linearGradient(
-            colors = listOf(
-                if (ios.isDark) Color(0x4DFFFFFF) else Color(0xF2FFFFFF),
-                if (ios.isDark) Color(0x0DFFFFFF) else Color(0x26FFFFFF),
-                if (ios.isDark) Color(0x24FFFFFF) else Color(0x88FFFFFF),
-            )
-        )
-    }
-    val surfaceSheenBrush = remember(ios.isDark) {
-        Brush.linearGradient(
-            colors = if (ios.isDark) {
-                listOf(Color(0x16FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF))
-            } else {
-                listOf(Color(0x30FFFFFF), Color(0x06FFFFFF), Color(0x16FFFFFF))
-            }
-        )
-    }
-    val effectiveBlurRadius = remember(glassMode, blurRadius) {
-        when (glassMode) {
-            GlassEffectMode.LIGHTWEIGHT -> (blurRadius * 0.58f).coerceIn(10.dp, 15.dp)
-            GlassEffectMode.REALTIME -> blurRadius.coerceAtMost(22.dp)
-            GlassEffectMode.OFF -> 0.dp
-        }
+    val specularRimBrush = if (ios.isDark) GlassRimBrushDark else GlassRimBrushLight
+    val surfaceSheenBrush = if (ios.isDark) GlassSheenBrushDark else GlassSheenBrushLight
+    val effectiveBlurRadius = when (glassMode) {
+        GlassEffectMode.LIGHTWEIGHT -> (blurRadius * 0.58f).coerceIn(10.dp, 15.dp)
+        GlassEffectMode.REALTIME -> blurRadius.coerceAtMost(22.dp)
+        GlassEffectMode.OFF -> 0.dp
     }
     val hazeStyle = remember(ios.bgGrouped, ios.hazeTintSurface, containerColor, effectiveBlurRadius, glassMode) {
         HazeStyle(
@@ -352,30 +375,36 @@ fun IosGlassSurface(
             modifier = modifier
                 .then(
                     if (effectiveShadow > 0.dp) {
+                        // One RenderNode: shadow + outline clip share the same graphics layer
+                        // (previously shadow(clip = false) + clip(shape) = two layers).
                         Modifier.shadow(
                             elevation = effectiveShadow,
                             shape = shape,
-                            clip = false,
-                            ambientColor = Color.Black.copy(alpha = if (ios.isDark) 0.36f else 0.11f),
-                            spotColor = Color.Black.copy(alpha = if (ios.isDark) 0.44f else 0.16f),
+                            clip = true,
+                            ambientColor = if (ios.isDark) GlassAmbientShadowDark else GlassAmbientShadowLight,
+                            spotColor = if (ios.isDark) GlassSpotShadowDark else GlassSpotShadowLight,
                         )
                     } else {
-                        Modifier
+                        Modifier.clip(shape)
                     }
                 )
-                .clip(shape)
                 .then(
-                    if (hazeState != null && glassMode.isBlurEnabled) {
+                    if (useHaze && hazeState != null) {
                         Modifier.iosHazeChild(
                             state = hazeState,
                             style = hazeStyle,
                             glassMode = glassMode,
                         )
                     } else {
-                        Modifier.background(containerColor, shape)
+                        Modifier
                     }
                 )
-                .background(surfaceSheenBrush, shape)
+                // Already clipped to `shape` above: plain rect fills are exact and skip per-shape
+                // outline work; container + sheen share a single draw node.
+                .drawBehind {
+                    if (!useHaze) drawRect(containerColor)
+                    drawRect(surfaceSheenBrush)
+                }
                 .border(width = 1.dp, brush = specularRimBrush, shape = shape),
             content = content,
         )

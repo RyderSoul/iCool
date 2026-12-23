@@ -111,12 +111,6 @@ private val licenseList = listOf(
     ),
     LicenseItem(
         "Google",
-        "Accompanist",
-        "https://github.com/google/accompanist",
-        LicenseType.Apache2
-    ),
-    LicenseItem(
-        "Google",
         "Material Design 3",
         "https://m3.material.io/",
         LicenseType.Apache2
@@ -155,12 +149,6 @@ private val licenseList = listOf(
         "coil-kt",
         "coil",
         "https://github.com/coil-kt/coil",
-        LicenseType.Apache2
-    ),
-    LicenseItem(
-        "wasabeef",
-        "transformers",
-        "https://github.com/wasabeef/transformers",
         LicenseType.Apache2
     ),
     LicenseItem(

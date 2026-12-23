@@ -3,5 +3,4 @@
     <string name="home">首页</string>
     <string name="message">消息</string>
     <string name="settings">设置</string>
-    <string name="about_source_code"><![CDATA[开源地址：%1$s]]></string>
 </resources>

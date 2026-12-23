@@ -83,8 +83,13 @@ fun MessageHeaderCard(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
+                        .background(ios.artworkPlaceholder, CircleShape)
                         .border(0.5.dp, ios.artworkBorder, CircleShape)
-                        .clickable { onViewUser(CookieUtil.uid) }
+                        .clickable {
+                            if (CookieUtil.uid.isNotBlank()) {
+                                onViewUser(CookieUtil.uid)
+                            }
+                        }
                 )
 
                 Spacer(modifier = Modifier.width(14.dp))

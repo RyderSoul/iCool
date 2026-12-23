@@ -34,9 +34,7 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
-import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.FilterBAndW
-import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.HighQuality
@@ -46,16 +44,20 @@ import androidx.compose.material.icons.automirrored.rounded.LabelOff
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PersonOff
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,9 +88,9 @@ import com.example.c001apk.compose.FollowType
 import com.example.c001apk.compose.ThemeMode
 import com.example.c001apk.compose.ThemeType
 import com.example.c001apk.compose.constant.Constants
-import com.example.c001apk.compose.constant.Constants.ICOOL_ISSUES_URL
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.blacklist.BlackListType
+import com.example.c001apk.compose.ui.component.BackButton
 import com.example.c001apk.compose.ui.component.settings.BasicListItem
 import com.example.c001apk.compose.ui.component.settings.DropdownListItem
 import com.example.c001apk.compose.ui.component.settings.SelectionItem
@@ -102,13 +104,13 @@ import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSectionHeader
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.IosSquircleIcon
+import com.example.c001apk.compose.ui.theme.IosTagPill
 import com.example.c001apk.compose.ui.theme.LightIosColors
-import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.ui.theme.LocalIosColors
+import com.example.c001apk.compose.util.AppVersionComparator
 import com.example.c001apk.compose.util.CacheDataManager.clearAllCache
 import com.example.c001apk.compose.util.CacheDataManager.getTotalCacheSize
 import com.example.c001apk.compose.util.makeToast
-import com.example.c001apk.compose.util.openInBrowser
 import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -119,12 +121,17 @@ import kotlin.math.roundToInt
 /**
  * Created by bggRGjQaUbCoE on 2024/5/30
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
+    onBackClick: () -> Unit = {},
     onParamsClick: () -> Unit,
     onAboutClick: () -> Unit,
     onViewBlackList: (String) -> Unit,
+    latestAppVersion: String? = null,
+    isCheckingAppUpdate: Boolean = false,
+    onCheckAppUpdate: () -> Unit = {},
 ) {
     val ios = LocalIosColors.current
     val prefs = LocalUserPreferences.current
@@ -132,8 +139,10 @@ fun SettingsScreen(
     val layoutDirection = LocalLayoutDirection.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val bottomBarHeight = LocalBottomBarHeight.current
     val cardShape = remember { RoundedCornerShape(IosRadii.Card) }
+    val currentVersionDisplay = remember {
+        AppVersionComparator.normalizeDisplayVersion(BuildConfig.VERSION_NAME)
+    }
 
     val supportsMaterialYou = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val isCustomThemeEnabled = !(supportsMaterialYou && prefs.materialYou)
@@ -174,7 +183,6 @@ fun SettingsScreen(
         )
     }
 
-    var showSZLMIDDialog by remember { mutableStateOf(false) }
     var showFontScaleDialog by remember { mutableStateOf(false) }
     var showContentScaleDialog by remember { mutableStateOf(false) }
     var showCleanCacheDialog by remember { mutableStateOf(false) }
@@ -205,6 +213,31 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = ios.bgGrouped,
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ios.glassTintBar)
+            ) {
+                TopAppBar(
+                    navigationIcon = {
+                        BackButton { onBackClick() }
+                    },
+                    title = {
+                        Text(
+                            text = "设置",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = ios.labelPrimary,
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+                IosHairlineDivider()
+            }
+        },
     ) { paddingValues ->
         val navBottomPadding = if (paddingValues.calculateBottomPadding() == 0.dp) {
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -218,24 +251,10 @@ fun SettingsScreen(
                 .padding(
                     start = paddingValues.calculateLeftPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
                     end = paddingValues.calculateRightPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
-                    top = paddingValues.calculateTopPadding() + 8.dp,
-                    bottom = 16.dp + paddingValues.calculateBottomPadding() + bottomBarHeight + navBottomPadding,
+                    top = paddingValues.calculateTopPadding() + 14.dp,
+                    bottom = 24.dp + paddingValues.calculateBottomPadding() + navBottomPadding,
                 ),
         ) {
-            Text(
-                text = "设置",
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = ios.labelPrimary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             IosSectionHeader(title = "外观与显示")
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 DropdownListItem(
@@ -262,15 +281,15 @@ fun SettingsScreen(
                     value = prefs.pureBlack,
                     isEnable = isDarkAvailable,
                     headlineText = "纯黑背景（OLED）",
-                    supportingText = if (isDarkAvailable) {
-                        "深色模式下启用纯黑画布，减少屏幕功耗"
-                    } else {
-                        "当前已强制浅色模式，切换深色后生效"
-                    },
+                    supportingText = if (isDarkAvailable) null else "切换深色模式后生效",
                     leadingIcon = {
                         IosSquircleIcon(
                             imageVector = Icons.Rounded.Contrast,
-                            backgroundColor = if (ios.isDark) ios.surfaceSecondaryFill else ios.labelPrimary.copy(alpha = 0.82f),
+                            backgroundColor = when {
+                                ios.isPureBlack -> ios.accentIndigo
+                                ios.isDark -> ios.surfaceSecondaryFill
+                                else -> ios.labelPrimary.copy(alpha = 0.82f)
+                            },
                         )
                     },
                 ) {
@@ -281,7 +300,6 @@ fun SettingsScreen(
                     SwitchListItem(
                         value = prefs.materialYou,
                         headlineText = "动态取色（Material You）",
-                        supportingText = "自动提取系统壁纸主色作为应用强调色",
                         leadingIcon = {
                             IosSquircleIcon(
                                 imageVector = Icons.Rounded.Palette,
@@ -296,11 +314,7 @@ fun SettingsScreen(
                 StateBasicListItem(
                     isEnable = isCustomThemeEnabled,
                     headlineText = "主题色彩",
-                    supportingText = if (isCustomThemeEnabled) {
-                        "包含 19 套预设色与自定义十六进制色"
-                    } else {
-                        "关闭动态取色后可手动选择主题色"
-                    },
+                    supportingText = if (isCustomThemeEnabled) null else "关闭动态取色后可手动选择",
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -338,7 +352,6 @@ fun SettingsScreen(
                 StateDropdownListItem(
                     isEnable = isCustomThemeEnabled,
                     headlineText = "调色风格",
-                    supportingText = "控制主题色板的饱和度与层次",
                     value = prefs.paletteStyle,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -356,7 +369,7 @@ fun SettingsScreen(
                 IosHairlineDivider(insetStart = 58.dp)
                 DropdownListItem(
                     headlineText = "液态玻璃效果",
-                    supportingText = "旧机型或追求极致流畅时可切换为纯半透明",
+                    supportingText = "旧机型或追求极致流畅可切换纯半透明",
                     value = prefs.glassEffectMode,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -405,7 +418,6 @@ fun SettingsScreen(
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 DropdownListItem(
                     headlineText = "关注页默认分组",
-                    supportingText = "进入「关注」频道时默认展示的分类",
                     value = prefs.followType.name,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -423,7 +435,6 @@ fun SettingsScreen(
                 IosHairlineDivider(insetStart = 58.dp)
                 DropdownListItem(
                     headlineText = "看图默认画质",
-                    supportingText = "控制全屏大图预览时是否默认加载原图",
                     value = prefs.imageQuality,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -443,7 +454,6 @@ fun SettingsScreen(
                     value = prefs.imageFilter,
                     isEnable = isDarkAvailable,
                     headlineText = "深色模式压暗图片",
-                    supportingText = "夜间浏览时轻度压暗高亮图片，降低视觉刺激",
                     leadingIcon = {
                         IosSquircleIcon(
                             imageVector = Icons.Rounded.FilterBAndW,
@@ -457,7 +467,6 @@ fun SettingsScreen(
                 SwitchListItem(
                     value = prefs.showEmoji,
                     headlineText = "解析酷安表情",
-                    supportingText = "将动态与评论中的 [表情] 文本渲染为表情图标",
                     leadingIcon = {
                         IosSquircleIcon(
                             imageVector = Icons.Rounded.EmojiEmotions,
@@ -471,7 +480,6 @@ fun SettingsScreen(
                 SwitchListItem(
                     value = prefs.showSquare,
                     headlineText = "推荐页显示快捷广场",
-                    supportingText = "在推荐动态流中显示快捷入口与精选横滑卡片",
                     leadingIcon = {
                         IosSquircleIcon(
                             imageVector = Icons.Rounded.GridView,
@@ -484,8 +492,7 @@ fun SettingsScreen(
                 IosHairlineDivider(insetStart = 58.dp)
                 SwitchListItem(
                     value = prefs.openInBrowser,
-                    headlineText = "使用外部浏览器打开链接",
-                    supportingText = "点击站外网址时调用系统默认浏览器",
+                    headlineText = "外部浏览器打开链接",
                     leadingIcon = {
                         IosSquircleIcon(
                             imageVector = Icons.Rounded.OpenInBrowser,
@@ -499,7 +506,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
-            IosSectionHeader(title = "数据与本地管理")
+            IosSectionHeader(title = "数据与隐私")
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 SwitchListItem(
                     value = prefs.recordHistory,
@@ -515,23 +522,8 @@ fun SettingsScreen(
                     viewModel.setRecordHistory(it)
                 }
                 IosHairlineDivider(insetStart = 58.dp)
-                SwitchListItem(
-                    value = prefs.checkUpdate,
-                    headlineText = "本地应用更新检测入口",
-                    supportingText = "在「应用」频道顶部展示已装应用更新检测",
-                    leadingIcon = {
-                        IosSquircleIcon(
-                            imageVector = Icons.Rounded.SystemUpdate,
-                            backgroundColor = ios.accentGreen,
-                        )
-                    },
-                ) {
-                    viewModel.setCheckUpdate(it)
-                }
-                IosHairlineDivider(insetStart = 58.dp)
                 BasicListItem(
                     headlineText = "用户黑名单",
-                    supportingText = "管理已屏蔽的酷安用户",
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -545,7 +537,6 @@ fun SettingsScreen(
                 IosHairlineDivider(insetStart = 58.dp)
                 BasicListItem(
                     headlineText = "话题黑名单",
-                    supportingText = "管理已屏蔽的话题关键词",
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -559,7 +550,6 @@ fun SettingsScreen(
                 IosHairlineDivider(insetStart = 58.dp)
                 BasicListItem(
                     headlineText = "清理应用缓存",
-                    supportingText = "清除本地图片与临时缓存文件",
                     trailingText = cacheSize,
                     showChevron = true,
                     leadingIcon = {
@@ -581,16 +571,16 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
-            IosSectionHeader(title = "高级与接口参数")
+            IosSectionHeader(title = "高级与关于")
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 BasicListItem(
-                    headlineText = "设备伪装参数",
+                    headlineText = "高级与设备参数",
                     supportingText = deviceSummary,
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
-                            imageVector = Icons.Rounded.Smartphone,
-                            backgroundColor = ios.accentBlue,
+                            imageVector = Icons.Rounded.Tune,
+                            backgroundColor = ios.accentPurple,
                         )
                     },
                 ) {
@@ -598,41 +588,35 @@ fun SettingsScreen(
                 }
                 IosHairlineDivider(insetStart = 58.dp)
                 BasicListItem(
-                    headlineText = "SZLM ID（风控标识）",
-                    supportingText = prefs.szlmId.ifBlank { "未设置，未登录查看评论遇验证码时可按需填入" },
+                    headlineText = "检查更新",
+                    supportingText = when {
+                        isCheckingAppUpdate -> "正在检查最新版本…"
+                        latestAppVersion != null -> "发现新版本 $latestAppVersion"
+                        else -> "当前已是 $currentVersionDisplay"
+                    },
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
-                            imageVector = Icons.Rounded.Fingerprint,
-                            backgroundColor = ios.accentPurple,
+                            imageVector = Icons.Rounded.SystemUpdateAlt,
+                            backgroundColor = ios.accentGreen,
                         )
                     },
-                ) {
-                    showSZLMIDDialog = true
-                }
-            }
-
-            Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
-
-            IosSectionHeader(title = "关于与支持")
-            IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
-                BasicListItem(
-                    headlineText = "问题反馈",
-                    supportingText = "前往 GitHub Issues 提交问题与建议",
-                    showChevron = true,
-                    leadingIcon = {
-                        IosSquircleIcon(
-                            imageVector = Icons.Rounded.Feedback,
-                            backgroundColor = ios.accentOrange,
-                        )
+                    trailingContent = {
+                        if (latestAppVersion != null) {
+                            IosTagPill(
+                                text = latestAppVersion,
+                                containerColor = ios.accentGreen.copy(alpha = if (ios.isDark) 0.24f else 0.14f),
+                                contentColor = ios.accentGreen,
+                            )
+                        }
                     },
                 ) {
-                    context.openInBrowser(ICOOL_ISSUES_URL)
+                    onCheckAppUpdate()
                 }
                 IosHairlineDivider(insetStart = 58.dp)
                 BasicListItem(
-                    headlineText = "关于应用",
-                    trailingText = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})",
+                    headlineText = "关于 iCool",
+                    trailingText = currentVersionDisplay,
                     showChevron = true,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -681,20 +665,6 @@ fun SettingsScreen(
                         } else {
                             context.makeToast("请输入完整的 6 位十六进制色值")
                         }
-                    },
-                )
-            }
-
-            showSZLMIDDialog -> {
-                EditTextDialog(
-                    data = prefs.szlmId,
-                    hint = "留空则清除自定义标识",
-                    title = "SZLM ID",
-                    onDismiss = {
-                        showSZLMIDDialog = false
-                    },
-                    setData = {
-                        viewModel.setSZLMId(it)
                     },
                 )
             }
@@ -1020,6 +990,12 @@ fun EditTextDialog(
                     value = text,
                     singleLine = maxLength != null,
                     shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = ios.surfaceElevated,
+                        unfocusedContainerColor = ios.surfaceElevated,
+                        unfocusedBorderColor = ios.cardBorder,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
                     leadingIcon = if (showColorPreview) {
                         {
                             Box(

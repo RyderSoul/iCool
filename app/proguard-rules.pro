@@ -36,10 +36,6 @@
     public static final android.os.Parcelable$Creator CREATOR;
 }
 
--keepclassmembers class **.R$* {
-    public static <fields>;
-}
-
 # Preserve annotated Javascript interface methods.
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
@@ -107,7 +103,6 @@
 -keep,allowobfuscation,allowshrinking interface retrofit2.Call
 -keep,allowobfuscation,allowshrinking class retrofit2.Response
 -keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
--keep class retrofit2.** { *; }
 -keepclasseswithmembers interface * {
     @retrofit2.http.* <methods>;
 }
@@ -120,7 +115,6 @@
 
 ## Coil & Haze
 -dontwarn dev.chrisbanes.haze.**
--keep class coil.** { *; }
 -dontwarn coil.**
 
 ## Aliyun OSS SDK & Commons

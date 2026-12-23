@@ -58,7 +58,7 @@ class AppListViewModel : ViewModel() {
                             return@forEach
                         }
 
-                        if (info.packageName != "com.example.c001apk.compose") {
+                        if (info.packageName != c001Application.packageName) {
                             itemList.add(
                                 AppItem(
                                     label = info.loadLabel(pm).toString(),

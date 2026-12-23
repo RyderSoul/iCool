@@ -22,7 +22,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
+import com.example.c001apk.compose.logic.repository.AppUpdateManager
+import com.example.c001apk.compose.logic.repository.AppUpdateState
 import com.example.c001apk.compose.logic.repository.UserPreferencesRepository
+import com.example.c001apk.compose.ui.component.AppUpdateDialogHost
 import com.example.c001apk.compose.ui.theme.C001apkComposeTheme
 import com.example.c001apk.compose.ui.theme.GlassEffectMode
 import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
@@ -56,6 +59,10 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var userPreferencesRepository: UserPreferencesRepository
+
+    @Inject
+    lateinit var appUpdateManager: AppUpdateManager
+
     private lateinit var navController: NavHostController
     private val viewModel by viewModels<MainViewModel>()
     private var pendingDeepLink by mutableStateOf<String?>(null)
@@ -127,6 +134,9 @@ class MainActivity : ComponentActivity() {
 
                 val deviceReady = preferences.xAppDevice.isNotEmpty()
                 val versionReady = deviceReady && preferences.versionCode.isNotEmpty() && preferences.versionCode != "2611121"
+                val updateState by appUpdateManager.state.collectAsStateWithLifecycle()
+                val availableUpdate by appUpdateManager.availableUpdate.collectAsStateWithLifecycle()
+                val hasUnreadUpdate by appUpdateManager.hasUnreadUpdate.collectAsStateWithLifecycle()
                 LaunchedEffect(deviceReady) {
                     if (!deviceReady) {
                         viewModel.regenerateParams()
@@ -140,6 +150,7 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (versionReady) {
                         viewModel.ensureLoginChecked()
+                        appUpdateManager.checkOnLaunchIfNeeded()
                     }
                 }
 
@@ -164,9 +175,17 @@ class MainActivity : ComponentActivity() {
                                 badge = viewModel.badge,
                                 resetBadge = viewModel::resetBadge,
                                 widthSizeClass = widthSizeClass,
+                                hasAppUpdate = hasUnreadUpdate,
+                                latestAppVersion = availableUpdate?.displayVersion,
+                                isCheckingAppUpdate = updateState is AppUpdateState.Checking,
+                                onCheckAppUpdate = { appUpdateManager.checkForUpdate(manual = true) },
                             )
                         }
                     }
+                    AppUpdateDialogHost(
+                        updateState = updateState,
+                        appUpdateManager = appUpdateManager,
+                    )
                 }
             }
 

@@ -36,6 +36,7 @@ import androidx.navigation.NavType
 import androidx.navigation.Navigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import com.example.c001apk.compose.constant.Constants.CHANNEL
 import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
@@ -75,6 +76,7 @@ import com.example.c001apk.compose.ui.search.SearchScreen
 import com.example.c001apk.compose.ui.settings.AboutScreen
 import com.example.c001apk.compose.ui.settings.LicenseScreen
 import com.example.c001apk.compose.ui.settings.ParamsScreen
+import com.example.c001apk.compose.ui.settings.SettingsScreen
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.ui.topic.TopicScreen
 import com.example.c001apk.compose.ui.user.UserScreen
@@ -100,12 +102,25 @@ fun MainNavigation(
     badge: Int,
     resetBadge: () -> Unit,
     widthSizeClass: WindowWidthSizeClass,
+    hasAppUpdate: Boolean = false,
+    latestAppVersion: String? = null,
+    isCheckingAppUpdate: Boolean = false,
+    onCheckAppUpdate: () -> Unit = {},
 ) {
 
     val context = LocalContext.current
     var initialPage by rememberSaveable { mutableIntStateOf(0) }
     var selectIndex by rememberSaveable { mutableIntStateOf(0) }
     val isCompat = widthSizeClass == WindowWidthSizeClass.Compact
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentBackStackEntry?.destination?.route
+    val isSettingsSection = remember(currentRoute) {
+        currentRoute == Router.SETTINGS.name ||
+            currentRoute == Router.PARAMS.name ||
+            currentRoute == Router.ABOUT.name ||
+            currentRoute == Router.LICENSE.name ||
+            currentRoute?.startsWith("${Router.BLACKLIST.name}/") == true
+    }
     var compatId by remember { mutableStateOf<String?>(null) }
     var compatReply by remember { mutableStateOf<Boolean?>(null) }
 
@@ -114,7 +129,7 @@ fun MainNavigation(
     }
 
     fun onViewFeed(viewId: String, isViewReply: Boolean) {
-        if (selectIndex != 2 && !isCompat) {
+        if (!isSettingsSection && !isCompat) {
             compatId = viewId
             compatReply = isViewReply
         } else {
@@ -160,11 +175,9 @@ fun MainNavigation(
                     badge = badge,
                     resetBadge = resetBadge,
                     widthSizeClass = widthSizeClass,
-                    onParamsClick = {
-                        navController.navigate(Router.PARAMS.name)
-                    },
-                    onAboutClick = {
-                        navController.navigate(Router.ABOUT.name)
+                    hasAppUpdate = hasAppUpdate,
+                    onOpenSettings = {
+                        navController.navigate(Router.SETTINGS.name)
                     },
                     onViewUser = navController::navigateToUser,
                     onViewFeed = ::onViewFeed,
@@ -188,8 +201,23 @@ fun MainNavigation(
                     },
                     onReport = ::onReport,
                     onViewNotice = navController::navigateToNotice,
-                    onViewBlackList = navController::navigateToBlackList,
                     onViewHistory = navController::navigateToHistory,
+                )
+            }
+
+            composable(route = Router.SETTINGS.name) {
+                SettingsScreen(
+                    onBackClick = navController::popBackStack,
+                    onParamsClick = {
+                        navController.navigate(Router.PARAMS.name)
+                    },
+                    onAboutClick = {
+                        navController.navigate(Router.ABOUT.name)
+                    },
+                    onViewBlackList = navController::navigateToBlackList,
+                    latestAppVersion = latestAppVersion,
+                    isCheckingAppUpdate = isCheckingAppUpdate,
+                    onCheckAppUpdate = onCheckAppUpdate,
                 )
             }
 
@@ -204,7 +232,10 @@ fun MainNavigation(
                     onBackClick = navController::popBackStack,
                     onLicenseClick = {
                         navController.navigate(Router.LICENSE.name)
-                    }
+                    },
+                    latestAppVersion = latestAppVersion,
+                    isCheckingAppUpdate = isCheckingAppUpdate,
+                    onCheckAppUpdate = onCheckAppUpdate,
                 )
             }
 
@@ -696,7 +727,7 @@ fun MainNavigation(
             }
 
         }
-        if (selectIndex != 2 && !isCompat) {
+        if (!isSettingsSection && !isCompat) {
             if (compatId.isNullOrEmpty()) {
                 val ios = LocalIosColors.current
                 Box(

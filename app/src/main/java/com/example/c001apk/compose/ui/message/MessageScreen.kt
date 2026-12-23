@@ -1,17 +1,28 @@
 package com.example.c001apk.compose.ui.message
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +73,9 @@ import com.example.c001apk.compose.util.makeToast
 @Composable
 fun MessageScreen(
     isActive: Boolean = true,
+    hasAppUpdate: Boolean = false,
+    showSettingsAction: Boolean = true,
+    onOpenSettings: () -> Unit = {},
     onLogin: () -> Unit,
     onViewUser: (String) -> Unit,
     onViewFeed: (String, Boolean) -> Unit,
@@ -100,6 +115,7 @@ fun MessageScreen(
                 .padding(
                     top = paddingValues.calculateTopPadding(),
                     start = paddingValues.calculateLeftPadding(layoutDirection),
+                    end = paddingValues.calculateRightPadding(layoutDirection),
                 ),
             state = state,
             isRefreshing = viewModel.isRefreshing,
@@ -109,6 +125,7 @@ fun MessageScreen(
                     modifier = Modifier.align(Alignment.TopCenter),
                     isRefreshing = viewModel.isRefreshing,
                     state = state,
+                    containerColor = ios.surfaceElevated,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -127,17 +144,58 @@ fun MessageScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item(key = "largeTitle") {
-                    Text(
-                        text = "消息",
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = ios.labelPrimary,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 4.dp),
-                    )
+                            .padding(
+                                start = 20.dp,
+                                end = IosSpacing.ScreenHorizontal,
+                                top = 4.dp,
+                                bottom = 4.dp,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "消息",
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = ios.labelPrimary,
+                        )
+                        if (showSettingsAction) {
+                            Box(modifier = Modifier.size(36.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .background(ios.surfaceCard, CircleShape)
+                                        .border(0.5.dp, ios.cardBorder, CircleShape)
+                                        .clickable(onClick = onOpenSettings),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = if (hasAppUpdate) "设置（有新版本）" else "设置",
+                                        tint = ios.labelPrimary.copy(alpha = 0.82f),
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
+                                if (hasAppUpdate) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = (-1).dp, y = 1.dp)
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(ios.accentRed, CircleShape)
+                                            .border(1.5.dp, ios.bgGrouped, CircleShape)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 item(key = "header") {

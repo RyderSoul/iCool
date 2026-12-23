@@ -1,7 +1,5 @@
 package com.example.c001apk.compose.ui.feed.reply
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import com.example.c001apk.compose.logic.dao.StringEntityDao
 import com.example.c001apk.compose.logic.model.CreateFeedResponse
 import com.example.c001apk.compose.logic.model.FeedContentResponse
@@ -185,7 +183,6 @@ class ReplyViewModelTest {
         override suspend fun insert(data: StringEntity) {}
         override suspend fun insertList(list: List<StringEntity>) {}
         override suspend fun loadAllList(): List<StringEntity> = emptyList()
-        override fun loadAllListLive(): LiveData<List<StringEntity>> = MutableLiveData(emptyList())
         override fun loadAllListFlow(): Flow<List<StringEntity>> = flowOf(emptyList())
         override suspend fun isExist(data: String): Boolean = false
         override suspend fun isContain(data: String): Boolean = false

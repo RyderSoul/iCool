@@ -108,6 +108,7 @@ fun AppListScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
                 isRefreshing = viewModel.isRefreshing,
                 state = state,
+                containerColor = ios.surfaceElevated,
                 color = MaterialTheme.colorScheme.primary,
             )
         }

@@ -8,13 +8,11 @@ import android.os.Build.VERSION.SDK_INT
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.widget.ImageView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.example.c001apk.compose.R
 import com.example.c001apk.compose.constant.Constants.SUFFIX_THUMBNAIL
 import com.example.c001apk.compose.ui.viewer.ImageViewerActivity
-import com.example.c001apk.compose.view.NineGridImageView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,24 +21,29 @@ import java.io.File
 
 object ImageShowUtil {
 
+    /**
+     * View-free entry used by the pure Compose nine-grid. Same thumbnail / origin mapping as the
+     * legacy nine-grid: list items keep their `.s.jpg` thumbnail for the placeholder and the
+     * suffix is stripped for the original image.
+     */
     fun startBigImgView(
-        nineGridView: NineGridImageView,
-        imageView: ImageView,
+        context: Context,
         urlList: List<String>,
         position: Int,
         cookie: String? = null,
         userAgent: String? = null,
     ) {
+        if (urlList.isEmpty()) return
         val thumbnailList = urlList.map { it.http2https }
         val originList = urlList.map {
             if (it.endsWith(SUFFIX_THUMBNAIL)) it.removeSuffix(SUFFIX_THUMBNAIL).http2https
             else it.http2https
         }
         ImageViewerActivity.start(
-            context = imageView.context,
+            context = context,
             thumbnailUrls = thumbnailList,
             originUrls = originList,
-            initialPosition = position,
+            initialPosition = position.coerceIn(0, urlList.lastIndex),
             cookie = cookie,
             userAgent = userAgent,
         )
@@ -70,8 +73,13 @@ object ImageShowUtil {
         )
     }
 
+    /**
+     * View-free single image entry used by the pure Compose [ImageView][com.example.c001apk.compose.ui.component.ImageView].
+     * Unlike the `List` overload it does NOT append `.s.jpg`: the given url is its own thumbnail
+     * (avatars / covers / chat images have no Coolapk thumbnail variant).
+     */
     fun startBigImgViewSimple(
-        imageView: ImageView,
+        context: Context,
         url: String,
         cookie: String? = null,
         userAgent: String? = null,
@@ -82,7 +90,7 @@ object ImageShowUtil {
             url
         }
         ImageViewerActivity.start(
-            context = imageView.context,
+            context = context,
             thumbnailUrls = listOf(url),
             originUrls = listOf(originUrl),
             initialPosition = 0,
