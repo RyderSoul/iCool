@@ -24,7 +24,7 @@ fun String.execute(currentWorkingDir: File = file("./")): String {
 
 val gitCommitCount = "git rev-list HEAD --count".execute().toInt()
 val gitCommitHash = "git rev-parse --verify --short HEAD".execute()
-val appBaseVersion = "1.2.0"
+val appBaseVersion = "1.2.1"
 val isWorkingTreeClean = runCatching {
     "git status --porcelain".execute().isBlank()
 }.getOrDefault(false)

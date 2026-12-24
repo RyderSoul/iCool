@@ -1,7 +1,7 @@
 # iCool 跨设备项目交接与真机调试台账
 
 - **项目**：`RyderSoul/iCool`
-- **最后更新**：`2026-12-23`
+- **最后更新**：`2026-12-24`
 
 ---
 
@@ -12,9 +12,9 @@
 | 仓库地址 | `https://github.com/RyderSoul/iCool`（Public，AGPL-3.0） |
 | 上游基线 | `bggRGjQaUbCoE/c001apk-compose` @ `d44c471` |
 | 应用包名 | `com.rydersoul.icool`（自 `v1.2.0` 起与上游 `com.example.c001apk.compose` 彻底独立） |
-| 已发布版本 | `v1.2.0`（前序版本 `v1.1.0` @ `b26dfd6`、`v1.0.0` @ `47b7593`） |
-| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.2.0` |
-| 直链 APK（**4.65 MiB**，正式签名 + R8 资源与代码深度裁剪） | `https://github.com/RyderSoul/iCool/releases/download/v1.2.0/iCool-v1.2.0.apk` |
+| 已发布版本 | `v1.2.1`（前序版本 `v1.2.0` @ `8771a14`、`v1.1.0` @ `b26dfd6`、`v1.0.0` @ `47b7593`） |
+| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.2.1` |
+| 直链 APK（**4.65 MiB**，正式签名 + R8 资源与代码深度裁剪） | `https://github.com/RyderSoul/iCool/releases/download/v1.2.1/iCool-v1.2.1.apk` |
 | 正式签名配置 | 已配置独立永久 Keystore 至 GitHub Secrets（`KEYSTORE_BASE64` 等，本地备份于 `~/.config/icool/icool-release.jks`，不入库），支持 `v1.2.0+` 永久无损覆盖更新 |
 
 ### 本地设备状态
@@ -88,6 +88,11 @@
   - **体积深度瘦身**：解除 `proguard-rules.pro` 中 `-keepclassmembers class **.R$*` 对 `isShrinkResources` 的阻塞，启用 `resourceConfigurations += listOf("zh", "zh-rCN")`；151 张表情 PNG 全量无损转 WebP（省 `324.8 KB`）；移除 5 个零引用依赖（`wasabeef`、`adaptive-navigation-suite`、`constraintlayout-compose`、`accompanist-drawablepainter`、`lifecycle-livedata-ktx`）及 2 个废弃 Room 数据库与 22 个冗余文件。
 - **酷安基因新图标（方案 B）**：
   - 替换为极简翠绿渐变六棱白标 `C` + 菱形微光点全套自适应前/背景图标、5 套 `mipmap`、关于页图标与 Android 13+ 单色主题矢量图标。
+
+### 2026-12-24 `v1.2.1` 图标圆润精修（B3 流体超椭圆 `C` + 圆珠点）
+
+- **纯透明前景 SDF 重绘新图标（B3）**：基于用户选定的 **B3 · 流体超椭圆 `C` + 圆珠点**，通过高精度 SDF 渲染输出零绿边纯透明自适应前景、无损顺滑翠绿渐变背景、5 套 `mipmap`、关于页图标与 Android 13+ 单色主题矢量图标。
+- **自动更新实测里程碑**：与 `v1.2.0` 共享 `com.rydersoul.icool` 包名与同一永久正式签名证书，支持 `v1.2.0` 客户端内直接检测并一键覆盖升级到 `v1.2.1`。
 
 ### 已验证结果（2026-12-23 `v1.2.0` 复核）
 
