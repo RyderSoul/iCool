@@ -7,6 +7,7 @@ import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import com.example.c001apk.compose.di.BaseHttpClient
+import com.example.c001apk.compose.logic.network.CaptchaV2Coordinator
 import com.example.c001apk.compose.util.SessionCookieStore
 import com.example.c001apk.compose.util.dp
 import dagger.hilt.android.HiltAndroidApp
@@ -31,6 +32,7 @@ class C001Application : Application(), ImageLoaderFactory {
         super.onCreate()
         c001Application = this
         SessionCookieStore.init(this)
+        registerActivityLifecycleCallbacks(CaptchaV2Coordinator)
     }
 
     override fun newImageLoader(): ImageLoader {

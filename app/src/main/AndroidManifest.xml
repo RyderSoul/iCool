@@ -37,6 +37,11 @@
             android:theme="@style/AppThemeTranslucent" />
 
         <activity
+            android:name=".ui.captcha.CaptchaV2Activity"
+            android:exported="false"
+            android:theme="@style/Theme.C001apkCompose" />
+
+        <activity
             android:name=".ui.main.MainActivity"
             android:alwaysRetainTaskState="true"
             android:exported="true"

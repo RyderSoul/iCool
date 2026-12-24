@@ -8,6 +8,7 @@ import com.example.c001apk.compose.constant.Constants.MODE
 import com.example.c001apk.compose.constant.Constants.REQUEST_WITH
 import com.example.c001apk.compose.constant.Constants.VERSION_CODE
 import com.example.c001apk.compose.constant.Constants.VERSION_NAME
+import com.example.c001apk.compose.logic.network.CaptchaV2Proof
 import com.example.c001apk.compose.util.CookieUtil.SESSID
 import com.example.c001apk.compose.util.TokenDeviceUtils.getTokenV2
 import okhttp3.Interceptor
@@ -59,12 +60,15 @@ object AddCookiesInterceptor : Interceptor {
             if (original.body !is MultipartBody && original.header("Content-Type") == null) {
                 header("Content-Type", "application/x-www-form-urlencoded")
             }
+            val v2Validation = original.tag(CaptchaV2Proof::class.java)?.encoded
+                ?: SessionCookieStore.getV2ValidationCookie()
             val cookieHeader = SessionCookieStore.buildCoolapkCookieHeader(
                 isLogin = CookieUtil.isLogin,
                 uid = CookieUtil.uid,
                 username = CookieUtil.username,
                 token = CookieUtil.token,
                 sessId = SESSID,
+                v2Validation = v2Validation,
             )
             if (cookieHeader.isNotEmpty()) {
                 header("Cookie", cookieHeader)
@@ -78,13 +82,19 @@ object AddCookiesInterceptor : Interceptor {
         } else {
             emptyList()
         }
+        val hasV2Cookie = if (shouldLogDiag) {
+            original.tag(CaptchaV2Proof::class.java) != null ||
+                SessionCookieStore.getV2ValidationCookie() != null
+        } else {
+            false
+        }
         val response = chain.proceed(finalRequest)
         val recvCookieKeys = captureCoolapkResponseCookies(response)
         if (shouldLogDiag) {
             CaptchaDiagLog.i(
                 "http path=${finalRequest.url.encodedPath} host=${finalRequest.url.host} code=${response.code} " +
                     "ver=${finalRequest.header("X-App-Version")}/${finalRequest.header("X-App-Code")}/api${finalRequest.header("X-Api-Version")} " +
-                    "login=${CookieUtil.isLogin} szlm=${CookieUtil.szlmId.isNotBlank()} " +
+                    "login=${CookieUtil.isLogin} szlm=${CookieUtil.szlmId.isNotBlank()} v2Cookie=$hasV2Cookie " +
                     "sess=$beforeSessTag->${CaptchaDiagLog.sessTag(SESSID)} " +
                     "sentExtra=$sentExtraKeys recvSetCookie=$recvCookieKeys"
             )

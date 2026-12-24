@@ -1,14 +1,20 @@
 package com.example.c001apk.compose.util
 
 import com.example.c001apk.compose.logic.model.LikeResponse
+import com.example.c001apk.compose.logic.network.CaptchaV2Challenge
+import com.example.c001apk.compose.logic.network.CaptchaV2Interceptor
+import com.example.c001apk.compose.logic.network.CaptchaV2Proof
 import com.example.c001apk.compose.logic.repository.NetworkRepo
 import com.example.c001apk.compose.ui.feed.FeedViewModel
+import com.google.gson.JsonParser
+import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Timeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -290,5 +296,124 @@ class SessionCookieAndCaptchaTest {
         assertFalse(snippet.contains("abc123"))
         assertTrue(snippet.contains("\"token\":\"<redacted>\""))
         assertTrue(snippet.contains("\"sessid\":\"<redacted>\""))
+    }
+
+    @Test
+    fun captchaV2Challenge_parsesDefaultAndCustomExtrasAndFormatsProof() {
+        val defaultJson = JsonParser.parseString(
+            """{"messageStatus":"err_request_captcha_v2","message":"当前访问需要验证码"}"""
+        ).asJsonObject
+        val defaultChallenge = CaptchaV2Challenge.fromJson(defaultJson)
+        assertEquals(CaptchaV2Challenge.DEFAULT_COOLAPK_CAPTCHA_ID, defaultChallenge?.captchaId)
+        assertEquals(CaptchaV2Challenge.DEFAULT_CAPTCHA_FIELD, defaultChallenge?.captchaField)
+        assertEquals(
+            "NEC:414e5c9b:val_token_123",
+            defaultChallenge?.formatProof("val_token_123")
+        )
+        assertNull(defaultChallenge?.formatProof("bad token with space"))
+
+        val cookieModeJson = JsonParser.parseString(
+            """{"messageStatus":"err_request_captcha_v2","messageExtra":"{\"captchaId\":\"abcdef1234567890abcd\",\"captchaField\":\"\"}"}"""
+        ).asJsonObject
+        val cookieChallenge = CaptchaV2Challenge.fromJson(cookieModeJson)
+        assertEquals("abcdef1234567890abcd", cookieChallenge?.captchaId)
+        assertEquals("", cookieChallenge?.captchaField)
+        assertEquals("CaptchaV2Proof(redacted)", CaptchaV2Proof("NEC:abcdef12:tok").toString())
+    }
+
+    @Test
+    fun sessionCookieStore_v2ValidationBoundToSessIdAndClearedOnRotation() {
+        CookieUtil.uid = "1001"
+        SessionCookieStore.updateSessId("SESSID=sess_one")
+        SessionCookieStore.acceptV2ValidationCookie(
+            encodedProof = "NEC%3A414e5c9b%3Atok",
+            sessId = CookieUtil.SESSID,
+            uid = CookieUtil.uid,
+            nowMs = 1_000L,
+        )
+        assertEquals(
+            "NEC%3A414e5c9b%3Atok",
+            SessionCookieStore.getV2ValidationCookie(nowMs = 2_000L)
+        )
+
+        val header = SessionCookieStore.buildCoolapkCookieHeader(
+            isLogin = true,
+            uid = "1001",
+            username = "ryder",
+            token = "tok",
+            sessId = CookieUtil.SESSID,
+            v2Validation = SessionCookieStore.getV2ValidationCookie(nowMs = 2_000L),
+        )
+        assertTrue(header.contains("validate=NEC%3A414e5c9b%3Atok"))
+
+        // Rotating SESSID invalidates previous V2 validation cookie
+        SessionCookieStore.updateSessId("SESSID=sess_two")
+        assertNull(SessionCookieStore.getV2ValidationCookie(nowMs = 2_000L))
+    }
+
+    @Test
+    fun captchaV2Interceptor_replaysOnceWithQueryParamOrCookieAndNeverLoops() {
+        CookieUtil.isLogin = true
+        CookieUtil.uid = "42"
+        CookieUtil.SESSID = "SESSID=sess_v2"
+        val seenRequests = ArrayList<Request>()
+        var promptCount = 0
+
+        val interceptor = CaptchaV2Interceptor { challenge, _ ->
+            promptCount++
+            challenge.formatProof("verified_token_xyz")
+        }
+
+        val dummyCall = object : Call {
+            override fun request(): Request = Request.Builder().url("https://api2.coolapk.com/v6/feed/replyList").build()
+            override fun execute(): Response = throw UnsupportedOperationException()
+            override fun enqueue(responseCallback: okhttp3.Callback) = throw UnsupportedOperationException()
+            override fun cancel() {}
+            override fun isExecuted(): Boolean = false
+            override fun isCanceled(): Boolean = false
+            override fun timeout(): Timeout = Timeout.NONE
+            override fun clone(): Call = this
+        }
+
+        val chain = object : Interceptor.Chain {
+            private val initialReq = Request.Builder()
+                .url("https://api2.coolapk.com/v6/feed/replyList?id=123&page=1")
+                .build()
+
+            override fun request(): Request = initialReq
+            override fun proceed(request: Request): Response {
+                seenRequests.add(request)
+                val body = if (seenRequests.size == 1) {
+                    """{"messageStatus":"err_request_captcha_v2","message":"当前访问需要验证码"}"""
+                } else {
+                    """{"data":[{"id":"1"}]}"""
+                }
+                return Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+
+            override fun connection() = null
+            override fun call(): Call = dummyCall
+            override fun connectTimeoutMillis() = 0
+            override fun withConnectTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit) = this
+            override fun readTimeoutMillis() = 0
+            override fun withReadTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit) = this
+            override fun writeTimeoutMillis() = 0
+            override fun withWriteTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit) = this
+        }
+
+        val finalResp = interceptor.intercept(chain)
+        assertEquals(200, finalResp.code)
+        assertEquals(1, promptCount)
+        assertEquals(2, seenRequests.size)
+        assertEquals(
+            "NEC:414e5c9b:verified_token_xyz",
+            seenRequests[1].url.queryParameter("_v2_post_token")
+        )
     }
 }

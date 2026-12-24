@@ -853,6 +853,11 @@ class FeedViewModel @AssistedInject constructor(
     ) {
         activeCaptchaType = captchaType ?: "err_request_captcha"
         pendingCaptchaRetryTarget = retryTarget
+        if (activeCaptchaType.equals("err_request_captcha_v2", ignoreCase = true)) {
+            CaptchaDiagLog.i("dialog_v2_retry target=$retryTarget")
+            retryAfterCaptcha()
+            return
+        }
         val justPassedGraphicCaptcha =
             lastGraphicCaptchaPassedAtMs > 0L &&
                 (System.currentTimeMillis() - lastGraphicCaptchaPassedAtMs) < RECENT_VALIDATE_WINDOW_MS &&

@@ -15,12 +15,29 @@ object SessionCookieStore {
 
     private const val PREFS_NAME = "icool_session_prefs"
     private const val KEY_SESSID = "coolapk_sessid"
+    private const val KEY_V2_VALIDATION = "coolapk_v2_validation"
+    private const val KEY_V2_VALIDATION_SESS = "coolapk_v2_validation_sess"
+    private const val KEY_V2_VALIDATION_UID = "coolapk_v2_validation_uid"
+    private const val KEY_V2_VALIDATION_EXPIRES = "coolapk_v2_validation_expires"
+    private const val V2_VALIDATION_TTL_MS = 24L * 60L * 60L * 1000L
 
-    private val AUTH_MANAGED_COOKIE_NAMES = setOf("uid", "username", "token")
+    private val AUTH_MANAGED_COOKIE_NAMES = setOf("uid", "username", "token", "validate")
     private val COOKIE_NAME_REGEX = Regex("^[A-Za-z0-9_.-]+$")
 
     @Volatile
     private var prefs: SharedPreferences? = null
+
+    @Volatile
+    private var v2ValidationCookie: String = EMPTY_STRING
+
+    @Volatile
+    private var v2ValidationSess: String = EMPTY_STRING
+
+    @Volatile
+    private var v2ValidationUid: String = EMPTY_STRING
+
+    @Volatile
+    private var v2ValidationExpiresAtMs: Long = 0L
 
     private val extraSessionCookies = ConcurrentHashMap<String, String>()
 
@@ -32,15 +49,73 @@ object SessionCookieStore {
         if (normalized.isNotEmpty() && CookieUtil.SESSID.isBlank()) {
             CookieUtil.SESSID = normalized
         }
+        v2ValidationCookie = HeaderSanitizer.sanitizeHeaderValue(
+            sp.getString(KEY_V2_VALIDATION, EMPTY_STRING).orEmpty()
+        )
+        v2ValidationSess = normalizeSessId(sp.getString(KEY_V2_VALIDATION_SESS, EMPTY_STRING))
+        v2ValidationUid = sp.getString(KEY_V2_VALIDATION_UID, EMPTY_STRING).orEmpty()
+        v2ValidationExpiresAtMs = sp.getLong(KEY_V2_VALIDATION_EXPIRES, 0L)
     }
 
     fun updateSessId(rawCookiePair: String?) {
         val normalized = normalizeSessId(rawCookiePair)
         if (normalized.isEmpty()) return
+        val previous = normalizeSessId(CookieUtil.SESSID)
+        if (previous.isNotEmpty() && previous != normalized) {
+            clearV2ValidationCookie()
+        }
         if (CookieUtil.SESSID != normalized) {
             CookieUtil.SESSID = normalized
         }
         prefs?.edit()?.putString(KEY_SESSID, normalized)?.apply()
+    }
+
+    fun getV2ValidationCookie(
+        sessId: String = CookieUtil.SESSID,
+        uid: String = CookieUtil.uid,
+        nowMs: Long = System.currentTimeMillis(),
+    ): String? {
+        val cookie = v2ValidationCookie
+        if (cookie.isEmpty()) return null
+        val currentSess = normalizeSessId(sessId)
+        if (v2ValidationExpiresAtMs <= nowMs) return null
+        if (v2ValidationSess != currentSess || v2ValidationUid != uid) return null
+        return cookie
+    }
+
+    fun acceptV2ValidationCookie(
+        encodedProof: String,
+        sessId: String = CookieUtil.SESSID,
+        uid: String = CookieUtil.uid,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        val safeProof = HeaderSanitizer.sanitizeHeaderValue(encodedProof)
+        val safeSess = normalizeSessId(sessId)
+        if (safeProof.isEmpty()) return
+        val expiresAt = nowMs + V2_VALIDATION_TTL_MS
+        v2ValidationCookie = safeProof
+        v2ValidationSess = safeSess
+        v2ValidationUid = uid
+        v2ValidationExpiresAtMs = expiresAt
+        prefs?.edit()
+            ?.putString(KEY_V2_VALIDATION, safeProof)
+            ?.putString(KEY_V2_VALIDATION_SESS, safeSess)
+            ?.putString(KEY_V2_VALIDATION_UID, uid)
+            ?.putLong(KEY_V2_VALIDATION_EXPIRES, expiresAt)
+            ?.apply()
+    }
+
+    fun clearV2ValidationCookie() {
+        v2ValidationCookie = EMPTY_STRING
+        v2ValidationSess = EMPTY_STRING
+        v2ValidationUid = EMPTY_STRING
+        v2ValidationExpiresAtMs = 0L
+        prefs?.edit()
+            ?.remove(KEY_V2_VALIDATION)
+            ?.remove(KEY_V2_VALIDATION_SESS)
+            ?.remove(KEY_V2_VALIDATION_UID)
+            ?.remove(KEY_V2_VALIDATION_EXPIRES)
+            ?.apply()
     }
 
     fun updateFromSetCookies(setCookieHeaders: List<String>) {
@@ -93,6 +168,7 @@ object SessionCookieStore {
     fun clearSessId() {
         CookieUtil.SESSID = EMPTY_STRING
         extraSessionCookies.clear()
+        clearV2ValidationCookie()
         prefs?.edit()?.remove(KEY_SESSID)?.apply()
     }
 
@@ -155,8 +231,9 @@ object SessionCookieStore {
         token: String,
         sessId: String,
         extraCookies: Map<String, String> = extraSessionCookies,
+        v2Validation: String? = null,
     ): String {
-        val parts = ArrayList<String>(4 + extraCookies.size)
+        val parts = ArrayList<String>(5 + extraCookies.size)
         val safeSessId = normalizeSessId(sessId)
         if (safeSessId.isNotEmpty()) {
             parts.add(safeSessId)
@@ -184,6 +261,10 @@ object SessionCookieStore {
             parts.add("uid=$safeUid")
             parts.add("username=$safeUsername")
             parts.add("token=$safeToken")
+        }
+        val safeValidation = HeaderSanitizer.sanitizeHeaderValue(v2Validation)
+        if (safeValidation.isNotEmpty()) {
+            parts.add("validate=$safeValidation")
         }
         return parts.joinToString("; ")
     }

@@ -2,6 +2,7 @@ package com.example.c001apk.compose.di
 
 import com.example.c001apk.compose.BuildConfig
 import com.example.c001apk.compose.logic.network.ApiService
+import com.example.c001apk.compose.logic.network.CaptchaV2Interceptor
 import com.example.c001apk.compose.util.AddCookiesInterceptor
 import com.example.c001apk.compose.util.LoginCookiesInterceptor
 import dagger.Module
@@ -131,6 +132,7 @@ object NetworkModule {
     @Provides
     fun provideOkHttpClient(@BaseHttpClient baseClient: OkHttpClient): OkHttpClient {
         return baseClient.newBuilder()
+            .addInterceptor(CaptchaV2Interceptor())
             .addInterceptor(AddCookiesInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().setLevel(
