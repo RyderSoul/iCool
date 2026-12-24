@@ -262,7 +262,7 @@ object SessionCookieStore {
             parts.add("username=$safeUsername")
             parts.add("token=$safeToken")
         }
-        val safeValidation = HeaderSanitizer.sanitizeHeaderValue(v2Validation)
+        val safeValidation = HeaderSanitizer.sanitizeHeaderValue(v2Validation.orEmpty())
         if (safeValidation.isNotEmpty()) {
             parts.add("validate=$safeValidation")
         }
