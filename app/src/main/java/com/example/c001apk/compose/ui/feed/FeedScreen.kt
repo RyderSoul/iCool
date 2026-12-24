@@ -933,7 +933,7 @@ fun FeedScreen(
             isSubmitting = viewModel.isSubmittingCaptcha,
             errorMessage = viewModel.captchaErrorText,
             isLoggedIn = isLogin,
-            onRefreshImage = viewModel::refreshCaptchaImage,
+            onRefreshImage = { viewModel.refreshCaptchaImage(clearError = true) },
             onSubmitCode = viewModel::submitManualCaptcha,
             onOpenWebFallback = { onOpenWebPage(feedWebUrl) },
             onLoginClick = onLogin,

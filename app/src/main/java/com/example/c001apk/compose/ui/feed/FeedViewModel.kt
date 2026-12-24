@@ -11,6 +11,7 @@ import com.example.c001apk.compose.constant.Constants.EMPTY_STRING
 import com.example.c001apk.compose.logic.model.FeedArticleContentBean
 import com.example.c001apk.compose.logic.model.FeedEntity
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
+import com.example.c001apk.compose.logic.model.LikeResponse
 import com.example.c001apk.compose.logic.repository.BlackListRepo
 import com.example.c001apk.compose.logic.repository.HistoryFavoriteRepo
 import com.example.c001apk.compose.logic.repository.NetworkRepo
@@ -19,6 +20,7 @@ import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.base.BaseViewModel
 import com.example.c001apk.compose.ui.base.LikeType
 import com.example.c001apk.compose.ui.history.HistoryType
+import com.example.c001apk.compose.util.CaptchaDiagLog
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.FeedItemKeys
 import com.google.gson.Gson
@@ -81,6 +83,7 @@ class FeedViewModel @AssistedInject constructor(
     var captchaErrorText by mutableStateOf<String?>(null)
         private set
     private var pendingCaptchaRetryTarget: CaptchaRetryTarget = CaptchaRetryTarget.REPLY_LIST
+    private var lastGraphicCaptchaPassedAtMs: Long = 0L
 
     var replyType: String = "feed"
     private var discussMode: Int = 1
@@ -850,15 +853,28 @@ class FeedViewModel @AssistedInject constructor(
     ) {
         activeCaptchaType = captchaType ?: "err_request_captcha"
         pendingCaptchaRetryTarget = retryTarget
-        captchaErrorText = null
+        val justPassedGraphicCaptcha =
+            lastGraphicCaptchaPassedAtMs > 0L &&
+                (System.currentTimeMillis() - lastGraphicCaptchaPassedAtMs) < RECENT_VALIDATE_WINDOW_MS &&
+                activeCaptchaType.equals("err_request_captcha_v2", ignoreCase = true)
+        captchaErrorText = if (justPassedGraphicCaptcha) {
+            "刚刚图形验证已通过，但酷安服务端对该评论接口仍返回 V2 风控校验，建议直接点击下方「打开酷安官方网页」查看评论。"
+        } else {
+            null
+        }
+        CaptchaDiagLog.i(
+            "dialog_open type=$activeCaptchaType target=$retryTarget justPassed=$justPassedGraphicCaptcha"
+        )
         showCaptchaDialog = true
-        refreshCaptchaImage()
+        refreshCaptchaImage(clearError = !justPassedGraphicCaptcha)
     }
 
-    fun refreshCaptchaImage() {
+    fun refreshCaptchaImage(clearError: Boolean = true) {
         captchaImageJob?.cancel()
         isLoadingCaptchaImage = true
-        captchaErrorText = null
+        if (clearError) {
+            captchaErrorText = null
+        }
         val url = "/v6/account/captchaImage?t=${System.currentTimeMillis() / 1000}&w=270&h=113"
         captchaImageJob = viewModelScope.launch(Dispatchers.IO) {
             networkRepo.getValidateCaptcha(url)
@@ -883,10 +899,7 @@ class FeedViewModel @AssistedInject constructor(
         if (trimmed.isEmpty() || isSubmittingCaptcha) return
         isSubmittingCaptcha = true
         captchaErrorText = null
-        val payload = hashMapOf<String, String?>(
-            "type" to (activeCaptchaType ?: "err_request_captcha"),
-            "code" to trimmed,
-        )
+        val payload = buildRequestValidatePayload(trimmed)
         captchaValidateJob?.cancel()
         captchaValidateJob = viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -895,22 +908,29 @@ class FeedViewModel @AssistedInject constructor(
                         val response = result.getOrNull()
                         withContext(Dispatchers.Main) {
                             if (response != null) {
-                                val countMsg = response.data?.count
-                                if (countMsg == "验证通过") {
+                                if (isValidateSuccess(response)) {
+                                    CaptchaDiagLog.i("submit_outcome ok=true target=$pendingCaptchaRetryTarget")
+                                    lastGraphicCaptchaPassedAtMs = System.currentTimeMillis()
                                     showCaptchaDialog = false
                                     captchaBitmap = null
                                     captchaErrorText = null
                                     toastText = "验证通过，正在重新加载"
                                     retryAfterCaptcha()
                                 } else {
-                                    val msg = response.message?.takeIf { it.isNotBlank() }
-                                        ?: countMsg?.takeIf { it.isNotBlank() }
-                                        ?: "验证未通过，请重试或前往酷安官方网页验证"
+                                    val msg = formatValidateFailureMessage(response)
+                                    val willAutoRefresh = shouldAutoRefreshCaptchaOnFailure(response)
+                                    CaptchaDiagLog.i(
+                                        "submit_outcome ok=false status=${response.status} err=${response.error} msgStatus=${response.messageStatus} autoRefresh=$willAutoRefresh msg=${CaptchaDiagLog.sanitizeBodySnippet(msg, 120)}"
+                                    )
                                     captchaErrorText = msg
-                                    refreshCaptchaImage()
+                                    if (willAutoRefresh) {
+                                        refreshCaptchaImage(clearError = false)
+                                    }
                                 }
                             } else {
-                                captchaErrorText = result.exceptionOrNull()?.message ?: "提交验证失败，请检查网络"
+                                val errMsg = result.exceptionOrNull()?.message ?: "提交验证失败，请检查网络"
+                                CaptchaDiagLog.i("submit_outcome ok=false exception=${CaptchaDiagLog.sanitizeBodySnippet(errMsg, 120)}")
+                                captchaErrorText = errMsg
                             }
                         }
                     }
@@ -973,6 +993,45 @@ class FeedViewModel @AssistedInject constructor(
 
     companion object {
         private val SHARED_GSON = Gson()
+        private const val RECENT_VALIDATE_WINDOW_MS = 30_000L
+
+        internal fun buildRequestValidatePayload(code: String): HashMap<String, String?> {
+            return hashMapOf(
+                "type" to "err_request_captcha",
+                "code" to code.trim(),
+                "mobile" to "",
+                "idcard" to "",
+                "name" to "",
+            )
+        }
+
+        internal fun isValidateSuccess(response: LikeResponse): Boolean {
+            if (!response.error.isNullOrBlank()) return false
+            if (!response.messageStatus.isNullOrBlank() && response.messageStatus != "0") return false
+            if (!response.message.isNullOrBlank()) return false
+            val status = response.status
+            if (status != null && status != 0 && status != 1) return false
+            val countMsg = response.data?.count?.trim().orEmpty()
+            return countMsg == "验证通过" || countMsg.contains("通过") || countMsg.contains("成功")
+        }
+
+        internal fun formatValidateFailureMessage(response: LikeResponse): String {
+            val primary = response.message?.trim()?.takeIf { it.isNotEmpty() }
+                ?: response.data?.count?.trim()?.takeIf { it.isNotEmpty() }
+                ?: "验证未通过，请重试或前往酷安官方网页验证"
+            val codeTag = response.messageStatus?.trim()?.takeIf { it.isNotEmpty() && it != "0" }
+                ?: response.error?.trim()?.takeIf { it.isNotEmpty() && it != "0" }
+            return if (codeTag != null && !primary.contains(codeTag)) {
+                "$primary（$codeTag）"
+            } else {
+                primary
+            }
+        }
+
+        internal fun shouldAutoRefreshCaptchaOnFailure(response: LikeResponse): Boolean {
+            val msg = response.message.orEmpty()
+            return msg.contains("验证码") || msg.contains("过期")
+        }
 
         internal fun calculateArticleHeaderItemSize(
             response: HomeFeedResponse.Data,

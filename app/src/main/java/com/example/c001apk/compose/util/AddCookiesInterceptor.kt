@@ -70,8 +70,48 @@ object AddCookiesInterceptor : Interceptor {
                 header("Cookie", cookieHeader)
             }
         }
-        val response = chain.proceed(builder.build().withReplyApiCompatibility())
-        SessionCookieStore.updateFromSetCookies(response.headers("Set-Cookie"))
+        val finalRequest = builder.build().withReplyApiCompatibility()
+        val shouldLogDiag = CaptchaDiagLog.isDiagEndpoint(finalRequest.url.encodedPath)
+        val beforeSessTag = if (shouldLogDiag) CaptchaDiagLog.sessTag(SESSID) else ""
+        val sentExtraKeys = if (shouldLogDiag) {
+            SessionCookieStore.snapshotExtraCookies().map { it.first }
+        } else {
+            emptyList()
+        }
+        val response = chain.proceed(finalRequest)
+        val recvCookieKeys = captureCoolapkResponseCookies(response)
+        if (shouldLogDiag) {
+            CaptchaDiagLog.i(
+                "http path=${finalRequest.url.encodedPath} host=${finalRequest.url.host} code=${response.code} " +
+                    "ver=${finalRequest.header("X-App-Version")}/${finalRequest.header("X-App-Code")}/api${finalRequest.header("X-Api-Version")} " +
+                    "login=${CookieUtil.isLogin} szlm=${CookieUtil.szlmId.isNotBlank()} " +
+                    "sess=$beforeSessTag->${CaptchaDiagLog.sessTag(SESSID)} " +
+                    "sentExtra=$sentExtraKeys recvSetCookie=$recvCookieKeys"
+            )
+        }
         return response
+    }
+
+    private fun captureCoolapkResponseCookies(response: Response): List<String> {
+        val chainResponses = ArrayList<Response>(2)
+        var cursor: Response? = response
+        while (cursor != null) {
+            chainResponses.add(cursor)
+            cursor = cursor.priorResponse
+        }
+        val observedKeys = ArrayList<String>()
+        for (resp in chainResponses.asReversed()) {
+            val respHost = resp.request.url.host
+            if (respHost == "coolapk.com" || respHost.endsWith(".coolapk.com")) {
+                val headers = resp.headers("Set-Cookie")
+                headers.forEach { raw ->
+                    SessionCookieStore.parseSetCookiePair(raw)?.let { parsed ->
+                        observedKeys.add(if (parsed.isExpired) "${parsed.name}(exp)" else parsed.name)
+                    }
+                }
+                SessionCookieStore.updateFromSetCookies(headers)
+            }
+        }
+        return observedKeys
     }
 }

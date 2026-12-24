@@ -7,8 +7,11 @@ import com.example.c001apk.compose.di.Api1ServiceNoRedirect
 import com.example.c001apk.compose.di.Api2Service
 import com.example.c001apk.compose.logic.model.FeedContentResponse
 import com.example.c001apk.compose.logic.model.HomeFeedResponse
+import com.example.c001apk.compose.logic.model.LikeResponse
 import com.example.c001apk.compose.logic.network.ApiService
 import com.example.c001apk.compose.logic.state.LoadingState
+import com.example.c001apk.compose.util.CaptchaDiagLog
+import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
@@ -155,7 +158,11 @@ class NetworkRepo @Inject constructor(
     }
 
     suspend fun getValidateCaptcha(url: String) = fire {
-        Result.success(apiService.getValidateCaptcha(url).response())
+        val response = apiService.getValidateCaptcha(url).response()
+        CaptchaDiagLog.i(
+            "captcha_img http=${response.code()} ct=${response.headers()["Content-Type"]} len=${response.headers()["Content-Length"]}"
+        )
+        Result.success(response)
     }
 
     suspend fun postReply(data: HashMap<String, String>, id: String, type: String) = fire {
@@ -191,7 +198,25 @@ class NetworkRepo @Inject constructor(
     }
 
     suspend fun postRequestValidate(data: HashMap<String, String?>) = fire {
-        Result.success(apiService.postRequestValidate(data).await())
+        val response = apiService.postRequestValidate(data).response()
+        val raw = response.body()?.use { it.string() }
+            ?: response.errorBody()?.use { it.string() }
+        CaptchaDiagLog.i(
+            "validate_resp http=${response.code()} ok=${response.isSuccessful} type=${data["type"]} rawLen=${raw?.length ?: -1} raw=${CaptchaDiagLog.sanitizeBodySnippet(raw)}"
+        )
+        val parsedBody = raw?.takeIf { it.isNotBlank() }?.let { bodyText ->
+            runCatching { VALIDATE_GSON.fromJson(bodyText, LikeResponse::class.java) }.getOrNull()
+        }
+        if (parsedBody != null) {
+            Result.success(parsedBody)
+        } else {
+            Result.failure(
+                RuntimeException(
+                    if (response.isSuccessful) "返回数据无法解析"
+                    else "请求失败 (HTTP ${response.code()})"
+                )
+            )
+        }
     }
 
     suspend fun getVoteComment(
@@ -356,6 +381,11 @@ class NetworkRepo @Inject constructor(
             val response = block()
             val isCaptcha = isCaptchaError(response.error, response.messageStatus)
             val captchaType = extractCaptchaType(response.error, response.messageStatus)
+            if (isCaptcha) {
+                CaptchaDiagLog.i(
+                    "list_captcha status=${response.status} err=${response.error} msgStatus=${response.messageStatus} msg=${CaptchaDiagLog.sanitizeBodySnippet(response.message, 120)}"
+                )
+            }
             if (isCaptcha || !response.message.isNullOrEmpty()) {
                 LoadingState.Error(
                     errMsg = mapServerError(response.error, response.messageStatus, response.message),
@@ -382,6 +412,11 @@ class NetworkRepo @Inject constructor(
             val response = block()
             val isCaptcha = isCaptchaError(response.error, response.messageStatus)
             val captchaType = extractCaptchaType(response.error, response.messageStatus)
+            if (isCaptcha) {
+                CaptchaDiagLog.i(
+                    "data_captcha status=${response.status} err=${response.error} msgStatus=${response.messageStatus} msg=${CaptchaDiagLog.sanitizeBodySnippet(response.message, 120)}"
+                )
+            }
             if (isCaptcha || !response.message.isNullOrEmpty()) {
                 LoadingState.Error(
                     errMsg = mapServerError(response.error, response.messageStatus, response.message),
@@ -402,6 +437,8 @@ class NetworkRepo @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     companion object {
+        private val VALIDATE_GSON = Gson()
+
         internal fun isCaptchaError(error: String?, messageStatus: String?): Boolean {
             return extractCaptchaType(error, messageStatus) != null
         }

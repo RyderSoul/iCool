@@ -200,11 +200,22 @@ fun CaptchaVerificationDialog(
                 )
 
                 if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                        color = ios.accentRed,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ios.accentRed.copy(alpha = if (ios.isDark) 0.16f else 0.10f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = errorMessage,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                            ),
+                            color = ios.accentRed,
+                        )
+                    }
                 }
 
                 Row(

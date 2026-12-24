@@ -30,6 +30,7 @@ import com.example.c001apk.compose.constant.Constants.UTF8
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.ui.webview.ActionType
+import com.example.c001apk.compose.util.CaptchaDiagLog
 import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.HeaderSanitizer
 import com.example.c001apk.compose.util.SessionCookieStore
@@ -141,6 +142,9 @@ fun WebView(
                         if (sessId.isNotEmpty()) {
                             cm.setCookie(".coolapk.com", sessId)
                         }
+                        SessionCookieStore.snapshotExtraCookies().forEach { (name, value) ->
+                            cm.setCookie(".coolapk.com", "$name=$value")
+                        }
                         loadUrl(url, mapOf("X-Requested-With" to APP_ID))
                     }
                 }
@@ -200,6 +204,9 @@ fun WebView(
                         if (host == "coolapk.com" || host.endsWith(".coolapk.com")) {
                             val cookieStr = CookieManager.getInstance().getCookie(loadedUrl)
                             SessionCookieStore.updateFromCookieHeader(cookieStr)
+                            CaptchaDiagLog.i(
+                                "webview_sync host=$host sess=${CaptchaDiagLog.sessTag(CookieUtil.SESSID)} extraKeys=${SessionCookieStore.snapshotExtraCookies().map { it.first }}"
+                            )
                         }
                     }
 

@@ -227,7 +227,7 @@ interface ApiService {
     @FormUrlEncoded
     fun postRequestValidate(
         @FieldMap data: HashMap<String, String?>
-    ): Call<LikeResponse>
+    ): Call<ResponseBody>
 
     @GET("/v6/vote/commentList")
     fun getVoteComment(

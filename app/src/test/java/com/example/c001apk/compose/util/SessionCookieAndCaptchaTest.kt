@@ -1,6 +1,8 @@
 package com.example.c001apk.compose.util
 
+import com.example.c001apk.compose.logic.model.LikeResponse
 import com.example.c001apk.compose.logic.repository.NetworkRepo
+import com.example.c001apk.compose.ui.feed.FeedViewModel
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
@@ -32,10 +34,12 @@ class SessionCookieAndCaptchaTest {
         origToken = CookieUtil.token
         origSessId = CookieUtil.SESSID
         origDevice = CookieUtil.xAppDevice
+        SessionCookieStore.clearSessId()
     }
 
     @After
     fun tearDown() {
+        SessionCookieStore.clearSessId()
         CookieUtil.isLogin = origIsLogin
         CookieUtil.uid = origUid
         CookieUtil.username = origUsername
@@ -79,6 +83,47 @@ class SessionCookieAndCaptchaTest {
     }
 
     @Test
+    fun updateFromSetCookies_tracksAuxiliarySessionCookiesRespectsExpiryAndIgnoresAuthCookies() {
+        SessionCookieStore.updateFromSetCookies(
+            listOf(
+                "SESSID=sess_abc; Path=/; HttpOnly",
+                "acw_tc=waf_123; Path=/",
+                "captcha_sid=cap_456; Path=/",
+                "uid=hijack; Path=/",
+                "token=hijack_tok; Path=/",
+            )
+        )
+        assertEquals("SESSID=sess_abc", CookieUtil.SESSID)
+        assertEquals(
+            "SESSID=sess_abc; acw_tc=waf_123; captcha_sid=cap_456; uid=1001; username=ryder; token=tok123",
+            SessionCookieStore.buildCoolapkCookieHeader(
+                isLogin = true,
+                uid = "1001",
+                username = "ryder",
+                token = "tok123",
+                sessId = CookieUtil.SESSID,
+            )
+        )
+
+        // Expiring an auxiliary cookie removes it without clobbering SESSID
+        SessionCookieStore.updateFromSetCookies(listOf("captcha_sid=deleted; Max-Age=0; Path=/"))
+        assertEquals(
+            "SESSID=sess_abc; acw_tc=waf_123",
+            SessionCookieStore.buildCoolapkCookieHeader(
+                isLogin = false,
+                uid = "",
+                username = "",
+                token = "",
+                sessId = CookieUtil.SESSID,
+            )
+        )
+
+        SessionCookieStore.clearSessId()
+        assertEquals("", CookieUtil.SESSID)
+        assertTrue(SessionCookieStore.snapshotExtraCookies().isEmpty())
+    }
+
+    @Test
     fun buildCoolapkCookieHeader_preservesSessIdWhenLoggedInAndLoggedOut() {
         val loggedInWithSess = SessionCookieStore.buildCoolapkCookieHeader(
             isLogin = true,
@@ -86,6 +131,7 @@ class SessionCookieAndCaptchaTest {
             username = "ryder",
             token = "tok123",
             sessId = "SESSID=sess888",
+            extraCookies = emptyMap(),
         )
         assertEquals("SESSID=sess888; uid=1001; username=ryder; token=tok123", loggedInWithSess)
 
@@ -95,6 +141,7 @@ class SessionCookieAndCaptchaTest {
             username = "ryder",
             token = "tok123",
             sessId = "",
+            extraCookies = emptyMap(),
         )
         assertEquals("uid=1001; username=ryder; token=tok123", loggedInNoSess)
 
@@ -104,6 +151,7 @@ class SessionCookieAndCaptchaTest {
             username = "",
             token = "",
             sessId = "SESSID=guest777",
+            extraCookies = emptyMap(),
         )
         assertEquals("SESSID=guest777", guestWithSess)
     }
@@ -126,11 +174,19 @@ class SessionCookieAndCaptchaTest {
             override fun request(): Request = req
             override fun proceed(request: Request): Response {
                 capturedRequest = request
+                val prior = Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .addHeader("Set-Cookie", "redirect_cookie=from_302; Path=/")
+                    .build()
                 return Response.Builder()
                     .request(request)
                     .protocol(Protocol.HTTP_1_1)
                     .code(200)
                     .message("OK")
+                    .priorResponse(prior)
                     .addHeader("Set-Cookie", "SESSID=refreshed_sess_99; Path=/; HttpOnly")
                     .body("{}".toResponseBody("application/json".toMediaType()))
                     .build()
@@ -153,6 +209,9 @@ class SessionCookieAndCaptchaTest {
         assertTrue("Expected uid in Cookie header: $cookie", cookie.contains("uid=42"))
         assertTrue("Expected token in Cookie header: $cookie", cookie.contains("token=secret_token"))
         assertEquals("SESSID=refreshed_sess_99", CookieUtil.SESSID)
+        assertTrue(
+            SessionCookieStore.snapshotExtraCookies().contains("redirect_cookie" to "from_302")
+        )
     }
 
     @Test
@@ -170,5 +229,66 @@ class SessionCookieAndCaptchaTest {
             NetworkRepo.extractCaptchaType("err_request_captcha", null)
         )
         assertNull(NetworkRepo.extractCaptchaType(null, "normal_error"))
+    }
+
+    @Test
+    fun feedViewModel_requestValidatePayloadMatchesUpstreamContract() {
+        val payload = FeedViewModel.buildRequestValidatePayload(" ab12 ")
+        assertEquals("err_request_captcha", payload["type"])
+        assertEquals("ab12", payload["code"])
+        assertEquals("", payload["mobile"])
+        assertEquals("", payload["idcard"])
+        assertEquals("", payload["name"])
+    }
+
+    @Test
+    fun feedViewModel_validateResponseParsingAndAutoRefreshRules() {
+        val ok = LikeResponse(
+            data = LikeResponse.Data(count = "验证通过"),
+            status = 0,
+            error = null,
+            message = null,
+            messageStatus = null,
+        )
+        assertTrue(FeedViewModel.isValidateSuccess(ok))
+
+        val wrongCode = LikeResponse(
+            data = null,
+            status = -2,
+            error = null,
+            message = "请输入正确的图形验证码",
+            messageStatus = "err_request_captcha",
+        )
+        assertFalse(FeedViewModel.isValidateSuccess(wrongCode))
+        assertEquals("请输入正确的图形验证码（err_request_captcha）", FeedViewModel.formatValidateFailureMessage(wrongCode))
+        assertTrue(FeedViewModel.shouldAutoRefreshCaptchaOnFailure(wrongCode))
+
+        val unsupportedChallenge = LikeResponse(
+            data = null,
+            status = -1,
+            error = "err_request_captcha_v2",
+            message = "当前请求需要安全验证",
+            messageStatus = null,
+        )
+        assertFalse(FeedViewModel.isValidateSuccess(unsupportedChallenge))
+        assertEquals("当前请求需要安全验证（err_request_captcha_v2）", FeedViewModel.formatValidateFailureMessage(unsupportedChallenge))
+        assertFalse(FeedViewModel.shouldAutoRefreshCaptchaOnFailure(unsupportedChallenge))
+    }
+
+    @Test
+    fun captchaDiagLog_masksSensitiveFieldsAndFingerprintsSessIdWithoutLeakingValue() {
+        assertEquals("empty", CaptchaDiagLog.sessTag(""))
+        val tag = CaptchaDiagLog.sessTag("SESSID=super_secret_session_value")
+        assertTrue(tag.startsWith("len=26#"))
+        assertFalse(tag.contains("super_secret"))
+
+        val snippet = CaptchaDiagLog.sanitizeBodySnippet(
+            """{"status":-2,"message":"图形验证码错误","token":"secret_tok","sessid":"abc123"}"""
+        )
+        assertTrue(snippet.contains("图形验证码错误"))
+        assertFalse(snippet.contains("secret_tok"))
+        assertFalse(snippet.contains("abc123"))
+        assertTrue(snippet.contains("\"token\":\"<redacted>\""))
+        assertTrue(snippet.contains("\"sessid\":\"<redacted>\""))
     }
 }
