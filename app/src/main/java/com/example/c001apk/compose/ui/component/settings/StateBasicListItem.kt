@@ -58,14 +58,14 @@ fun StateBasicListItem(
     Row(
         modifier = clickableModifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 54.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
             .alpha(contentAlpha),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
             leadingIcon()
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
         } else if (leadingText != null) {
             Text(
                 text = leadingText,
@@ -73,7 +73,7 @@ fun StateBasicListItem(
                 style = MaterialTheme.typography.titleSmall,
             )
             if (headlineText != null || supportingText != null) {
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
             }
         } else if (leadingImageVector != null) {
             Icon(
@@ -82,7 +82,7 @@ fun StateBasicListItem(
                 tint = subColor,
                 modifier = Modifier.size(22.dp),
             )
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
         } else if (leadingPainter != null) {
             Image(
                 painter = leadingPainter,
@@ -91,7 +91,7 @@ fun StateBasicListItem(
                     .clip(MaterialTheme.shapes.medium)
                     .size(24.dp),
             )
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
         }
 
         Column(
@@ -101,7 +101,8 @@ fun StateBasicListItem(
                 Text(
                     text = headlineText,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 16.sp,
+                        fontSize = 15.5.sp,
+                        lineHeight = 21.sp,
                         fontWeight = FontWeight.Medium,
                     ),
                     color = textColor,
@@ -109,11 +110,14 @@ fun StateBasicListItem(
             }
             if (supportingText != null) {
                 if (headlineText != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.5.dp))
                 }
                 Text(
                     text = supportingText,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                    ),
                     color = subColor,
                 )
             }
@@ -123,7 +127,7 @@ fun StateBasicListItem(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = trailingText,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 color = subColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

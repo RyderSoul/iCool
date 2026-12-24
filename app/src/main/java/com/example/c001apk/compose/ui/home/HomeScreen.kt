@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,9 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,8 +55,10 @@ import com.example.c001apk.compose.ui.component.CoilLoader
 import com.example.c001apk.compose.ui.home.app.AppListScreen
 import com.example.c001apk.compose.ui.home.feed.HomeFeedScreen
 import com.example.c001apk.compose.ui.home.topic.HomeTopicScreen
+import com.example.c001apk.compose.ui.theme.IosDimens
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.util.ReportType
 import kotlinx.coroutines.launch
@@ -117,7 +115,6 @@ fun HomeScreen(
             tabList.size
         }
     )
-    val channelListState = rememberLazyListState()
 
     LaunchedEffect(prefs.isLogin, prefs.uid) {
         followedViewModel.loadIfNeeded(isLogin = prefs.isLogin, uid = prefs.uid)
@@ -131,15 +128,6 @@ fun HomeScreen(
         if (refreshState && prefs.isLogin && usesFollowed) {
             followedViewModel.loadIfNeeded(isLogin = true, uid = prefs.uid, force = true)
         }
-    }
-
-    LaunchedEffect(pagerState.currentPage) {
-        val current = pagerState.currentPage
-        val targetIndex = when {
-            current <= 2 -> 0
-            else -> (current - 2).coerceAtLeast(0)
-        }
-        channelListState.animateScrollToItem(index = targetIndex)
     }
 
     Scaffold(
@@ -167,16 +155,16 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = IosSpacing.CardListHorizontal, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (prefs.isLogin) {
                         if (prefs.userAvatar.isNotBlank()) {
                             CoilLoader(
                                 url = prefs.userAvatar,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(IosDimens.AvatarS)
                                     .clip(CircleShape)
                                     .background(ios.artworkPlaceholder, CircleShape)
                                     .border(0.5.dp, ios.artworkBorder, CircleShape)
@@ -189,7 +177,7 @@ fun HomeScreen(
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(IosDimens.AvatarS)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                                     .clickable {
@@ -203,14 +191,14 @@ fun HomeScreen(
                                     imageVector = Icons.Rounded.Person,
                                     contentDescription = "个人主页",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(19.dp),
+                                    modifier = Modifier.size(17.5.dp),
                                 )
                             }
                         }
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(IosDimens.AvatarS)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                                 .clickable(onClick = onLogin),
@@ -220,7 +208,7 @@ fun HomeScreen(
                                 imageVector = Icons.Rounded.Person,
                                 contentDescription = "登录",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(17.5.dp),
                             )
                         }
                     }
@@ -228,24 +216,24 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp)
+                            .height(34.dp)
                             .clip(CircleShape)
                             .background(ios.surfaceElevated, CircleShape)
                             .border(0.5.dp, ios.cardBorder, CircleShape)
                             .clickable(onClick = onSearch)
-                            .padding(horizontal = 13.dp),
+                            .padding(horizontal = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Search,
                             contentDescription = "搜索",
                             tint = ios.labelTertiary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                         Text(
                             text = "搜索动态、话题、应用",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = ios.labelSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -254,7 +242,7 @@ fun HomeScreen(
                     }
 
                     if (showSettingsAction) {
-                        Box(modifier = Modifier.size(36.dp)) {
+                        Box(modifier = Modifier.size(IosDimens.AvatarS)) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -268,7 +256,7 @@ fun HomeScreen(
                                     imageVector = Icons.Rounded.Settings,
                                     contentDescription = if (hasAppUpdate) "设置（有新版本）" else "设置",
                                     tint = ios.labelPrimary.copy(alpha = 0.82f),
-                                    modifier = Modifier.size(19.dp),
+                                    modifier = Modifier.size(17.5.dp),
                                 )
                             }
                             if (hasAppUpdate) {
@@ -276,7 +264,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .offset(x = (-1).dp, y = 1.dp)
-                                        .size(8.dp)
+                                        .size(7.5.dp)
                                         .clip(CircleShape)
                                         .background(ios.accentRed, CircleShape)
                                         .border(1.5.dp, ios.surfaceCard, CircleShape)
@@ -286,16 +274,13 @@ fun HomeScreen(
                     }
                 }
 
-                LazyRow(
-                    state = channelListState,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 0.dp, bottom = 4.dp),
+                        .padding(start = 8.dp, end = 8.dp, top = 0.dp, bottom = 3.dp),
                 ) {
-                    itemsIndexed(tabList) { index, tab ->
+                    tabList.forEachIndexed { index, tab ->
                         val selected = pagerState.currentPage == index
                         val textColor by animateColorAsState(
                             targetValue = if (selected) ios.labelPrimary else ios.labelSecondary,
@@ -303,13 +288,14 @@ fun HomeScreen(
                             label = "homeTabText",
                         )
                         val indicatorWidth by animateDpAsState(
-                            targetValue = if (selected) 18.dp else 0.dp,
+                            targetValue = if (selected) 16.dp else 0.dp,
                             animationSpec = tween(200),
                             label = "homeTabIndicator",
                         )
 
                         Column(
                             modifier = Modifier
+                                .weight(1f)
                                 .clip(RoundedCornerShape(IosRadii.Thumb))
                                 .clickable {
                                     if (selected) {
@@ -318,23 +304,25 @@ fun HomeScreen(
                                         scope.launch { pagerState.animateScrollToPage(index) }
                                     }
                                 }
-                                .padding(horizontal = 4.dp, vertical = 3.dp),
+                                .padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 text = tab.displayTitle(),
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 15.sp,
+                                    fontSize = 14.5.sp,
+                                    lineHeight = 18.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 ),
                                 color = textColor,
                                 maxLines = 1,
+                                softWrap = false,
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
                             Box(
                                 modifier = Modifier
                                     .width(indicatorWidth)
-                                    .height(2.5.dp)
+                                    .height(2.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (selected) MaterialTheme.colorScheme.primary

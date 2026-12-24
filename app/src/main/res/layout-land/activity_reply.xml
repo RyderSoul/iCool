@@ -31,8 +31,8 @@
                 android:id="@+id/title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="18dp"
-                android:paddingVertical="16dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="12dp"
                 android:textSize="17sp"
                 android:textStyle="bold"
                 app:layout_constraintStart_toStartOf="parent"
@@ -45,8 +45,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:background="?attr/actionBarItemBackground"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="7dp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="6dp"
                 android:text="发布"
                 android:textColor="@android:color/darker_gray"
                 android:textSize="14sp"
@@ -61,8 +61,6 @@
                 android:layout_height="0dp"
                 android:layout_marginLeft="16dp"
                 android:layout_marginRight="16dp"
-                app:counterEnabled="true"
-                app:counterMaxLength="500"
                 app:layout_constraintBottom_toTopOf="@id/input_bottom"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -93,11 +91,13 @@
                     android:id="@+id/checkBox"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="12dp"
                     android:background="@null"
                     android:button="@null"
                     android:drawableStart="?android:attr/listChoiceIndicatorMultiple"
-                    android:text="回复并转发" />
+                    android:minHeight="36dp"
+                    android:text="回复并转发"
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:id="@+id/imageBtn"
@@ -129,6 +129,15 @@
                     android:padding="8dp"
                     android:src="@drawable/outline_tag_24" />
 
+                <TextView
+                    android:id="@+id/counter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="18dp"
+                    android:fontFeatureSettings="tnum"
+                    android:textSize="12sp"
+                    tools:text="0/500" />
+
             </LinearLayout>
 
             <HorizontalScrollView
@@ -143,7 +152,7 @@
                 <LinearLayout
                     android:id="@+id/imageLayout"
                     android:layout_width="wrap_content"
-                    android:layout_height="65dp"
+                    android:layout_height="56dp"
                     android:orientation="horizontal"
                     android:paddingStart="11dp"
                     android:paddingEnd="16dp"

@@ -23,16 +23,25 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <View
+            android:id="@+id/grabber"
+            android:layout_width="36dp"
+            android:layout_height="5dp"
+            android:layout_marginTop="6dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
         <TextView
             android:id="@+id/title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="16dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="7dp"
             android:textSize="17sp"
             android:textStyle="bold"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/grabber"
             tools:text="回复" />
 
         <TextView
@@ -42,8 +51,8 @@
             android:layout_gravity="end"
             android:layout_marginEnd="16dp"
             android:foreground="@drawable/selector_reply"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="7dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp"
             android:text="发布"
             android:textColor="@android:color/darker_gray"
             android:textSize="14sp"
@@ -58,8 +67,6 @@
             android:layout_height="wrap_content"
             android:layout_marginLeft="16dp"
             android:layout_marginRight="16dp"
-            app:counterEnabled="true"
-            app:counterMaxLength="500"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/title">
@@ -72,23 +79,50 @@
                 android:gravity="start"
                 android:lineSpacingMultiplier="1.25"
                 android:maxLength="500"
-                android:maxLines="8"
-                android:minLines="4"
+                android:maxLines="6"
+                android:minLines="3"
                 android:textSize="15sp" />
 
         </com.google.android.material.textfield.TextInputLayout>
 
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkBox"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/optionRow"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:background="@null"
-            android:button="@null"
-            android:drawableStart="?android:attr/listChoiceIndicatorMultiple"
-            android:text="回复并转发"
+            android:gravity="center_vertical"
+            android:minHeight="36dp"
+            android:orientation="horizontal"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/textInputLayout" />
+            app:layout_constraintTop_toBottomOf="@id/textInputLayout">
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/checkBox"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:background="@null"
+                android:button="@null"
+                android:drawableStart="?android:attr/listChoiceIndicatorMultiple"
+                android:minHeight="36dp"
+                android:text="回复并转发"
+                android:textSize="14sp" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/counter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="18dp"
+                android:fontFeatureSettings="tnum"
+                android:textSize="12sp"
+                tools:text="0/500" />
+
+        </LinearLayout>
 
         <HorizontalScrollView
             android:id="@+id/imageScrollLayout"
@@ -97,12 +131,12 @@
             android:scrollbars="none"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/checkBox">
+            app:layout_constraintTop_toBottomOf="@id/optionRow">
 
             <LinearLayout
                 android:id="@+id/imageLayout"
                 android:layout_width="wrap_content"
-                android:layout_height="65dp"
+                android:layout_height="56dp"
                 android:orientation="horizontal"
                 android:paddingStart="11dp"
                 android:paddingEnd="16dp"
@@ -134,7 +168,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="?attr/actionBarItemBackground"
-                android:padding="8dp"
+                android:padding="12dp"
                 android:src="@drawable/outline_emoji_emotions_24" />
 
             <ImageView
@@ -143,7 +177,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="?attr/actionBarItemBackground"
-                android:padding="8dp"
+                android:padding="12dp"
                 android:src="@drawable/outline_image_24" />
 
             <ImageView
@@ -152,7 +186,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="?attr/actionBarItemBackground"
-                android:padding="8dp"
+                android:padding="12dp"
                 android:src="@drawable/outline_alternate_email_24" />
 
             <ImageView
@@ -161,7 +195,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="?attr/actionBarItemBackground"
-                android:padding="8dp"
+                android:padding="12dp"
                 android:src="@drawable/outline_tag_24" />
 
             <ImageView
@@ -170,7 +204,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="?attr/actionBarItemBackground"
-                android:padding="8dp"
+                android:padding="12dp"
                 android:src="@drawable/outline_keyboard_hide_24" />
 
         </LinearLayout>

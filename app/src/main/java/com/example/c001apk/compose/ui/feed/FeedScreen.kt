@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -74,6 +76,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -104,8 +107,11 @@ import com.example.c001apk.compose.ui.component.cards.FeedReplySortCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
 import com.example.c001apk.compose.ui.theme.GlassEffectMode
+import com.example.c001apk.compose.ui.theme.IosDimens
 import com.example.c001apk.compose.ui.theme.IosGlassSurface
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
+import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
 import com.example.c001apk.compose.ui.theme.LocalHazeState
 import com.example.c001apk.compose.ui.theme.LocalIosColors
@@ -284,6 +290,7 @@ fun FeedScreen(
                     )
             ) {
                 TopAppBar(
+                    expandedHeight = IosDimens.NavBarHeight,
                     windowInsets = WindowInsets.systemBars
                         .only(
                             WindowInsetsSides.Top
@@ -304,7 +311,10 @@ fun FeedScreen(
                     title = {
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth()
+                                // Exactly the bar height: TopAppBarLayout centres the title slot, so an
+                                // equal-height box keeps both the type name and collapsed author centred.
+                                .height(IosDimens.NavBarHeight)
                                 .noRippleClickable {
                                     scope.launch {
                                         lazyListState.scrollToItem(
@@ -333,21 +343,21 @@ fun FeedScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                        }
-                        if (viewModel.feedState is LoadingState.Success) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = shouldShowTopCard,
-                                enter = fadeIn(animationSpec = spring(stiffness = StiffnessLow)),
-                                exit = fadeOut(animationSpec = spring(stiffness = StiffnessLow))
-                            ) {
-                                FeedHeader(
-                                    data = (viewModel.feedState as LoadingState.Success).response,
-                                    onViewUser = onViewUser,
-                                    isFeedContent = true,
-                                    onReport = onReport,
-                                    isFeedTop = true,
-                                    onBlockUser = {},
-                                )
+                            if (viewModel.feedState is LoadingState.Success) {
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = shouldShowTopCard,
+                                    enter = fadeIn(animationSpec = spring(stiffness = StiffnessLow)),
+                                    exit = fadeOut(animationSpec = spring(stiffness = StiffnessLow))
+                                ) {
+                                    FeedHeader(
+                                        data = (viewModel.feedState as LoadingState.Success).response,
+                                        onViewUser = onViewUser,
+                                        isFeedContent = true,
+                                        onReport = onReport,
+                                        isFeedTop = true,
+                                        onBlockUser = {},
+                                    )
+                                }
                             }
                         }
                     },
@@ -413,7 +423,11 @@ fun FeedScreen(
                         }
                     }
                 )
-                IosHairlineDivider()
+                // Keep the 0.5 dp in layout (stable Scaffold top padding) but hide the seam while the
+                // sticky comment header is merged under the nav bar.
+                IosHairlineDivider(
+                    modifier = Modifier.alpha(if (shouldShowSortCard) 0f else 1f)
+                )
             }
         },
         bottomBar = {
@@ -444,15 +458,18 @@ fun FeedScreen(
                                                 + if (isCompat) WindowInsetsSides.Start else WindowInsetsSides.End
                                     )
                                 )
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(
+                                    horizontal = IosSpacing.L,
+                                    vertical = IosDimens.ToolbarVerticalPadding,
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(IosSpacing.M),
                         ) {
                             IosGlassSurface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .widthIn(min = 96.dp)
-                                    .height(54.dp),
+                                    .height(IosDimens.ToolbarHeight),
                                 shape = CircleShape,
                                 containerColor = ios.glassTintSurface,
                                 shadowElevation = 12.dp,
@@ -471,9 +488,9 @@ fun FeedScreen(
                                                 onLogin()
                                             }
                                         }
-                                        .padding(horizontal = 16.dp),
+                                        .padding(horizontal = IosSpacing.L),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(IosSpacing.M),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Edit,
@@ -495,15 +512,17 @@ fun FeedScreen(
                             }
 
                             IosGlassSurface(
-                                modifier = Modifier.height(54.dp),
+                                modifier = Modifier.height(IosDimens.ToolbarHeight),
                                 shape = CircleShape,
                                 containerColor = ios.glassTintSurface,
                                 shadowElevation = 12.dp,
                             ) {
+                                // fillMaxHeight: without it the Row wraps and sits ~5 dp high in the capsule.
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(horizontal = IosSpacing.Xs),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     FeedBottomPillAction(
                                         icon = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
@@ -641,7 +660,7 @@ fun FeedScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(ios.surfaceCard)
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = IosSpacing.ScreenHorizontal, vertical = 10.dp),
                                     data = response,
                                     onViewUser = onViewUser,
                                     isFeedContent = true,
@@ -710,7 +729,7 @@ fun FeedScreen(
                                                 launchReply()
                                             },
                                         )
-                                        IosHairlineDivider(insetStart = 60.dp)
+                                        IosHairlineDivider(insetStart = IosSpacing.ScreenHorizontal)
                                     }
                                 }
                             }
@@ -743,7 +762,7 @@ fun FeedScreen(
                                                 launchReply()
                                             },
                                         )
-                                        IosHairlineDivider(insetStart = 60.dp)
+                                        IosHairlineDivider(insetStart = IosSpacing.ScreenHorizontal)
                                     }
                                 }
                             }
@@ -816,6 +835,7 @@ fun FeedScreen(
                     FeedReplySortCard(
                         replyCount = viewModel.replyCount,
                         selected = selected,
+                        containerColor = ios.glassTintBar,
                         updateSortReply = { index ->
                             setReplyType(index)
                             viewModel.isViewReply = true
@@ -842,7 +862,7 @@ fun FeedScreen(
                 resetBottomSheet()
             },
             sheetState = bottomSheetState,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = RoundedCornerShape(topStart = IosRadii.GroupedCard, topEnd = IosRadii.GroupedCard),
             containerColor = ios.surfaceCard,
         ) {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -960,10 +980,10 @@ private fun FeedBottomPillAction(
 ) {
     Column(
         modifier = Modifier
-            .height(44.dp)
+            .width(46.dp)
+            .fillMaxHeight()
             .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -976,8 +996,8 @@ private fun FeedBottomPillAction(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.5.sp,
-                lineHeight = 12.sp,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
                 fontWeight = FontWeight.Medium,
                 fontFeatureSettings = "tnum",
             ),

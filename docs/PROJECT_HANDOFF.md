@@ -12,9 +12,9 @@
 | 仓库地址 | `https://github.com/RyderSoul/iCool`（Public，AGPL-3.0） |
 | 上游基线 | `bggRGjQaUbCoE/c001apk-compose` @ `d44c471` |
 | 应用包名 | `com.rydersoul.icool`（自 `v1.2.0` 起与上游 `com.example.c001apk.compose` 彻底独立） |
-| 已发布版本 | `v1.2.2`（前序版本 `v1.2.1` @ `d2c1322`、`v1.2.0` @ `8771a14`、`v1.1.0` @ `b26dfd6`、`v1.0.0` @ `47b7593`） |
-| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.2.2` |
-| 直链 APK（**4.65 MiB**，正式签名 + R8 资源与代码深度裁剪） | `https://github.com/RyderSoul/iCool/releases/download/v1.2.2/iCool-v1.2.2.apk` |
+| 已发布版本 | `v1.2.3`（前序版本 `v1.2.2` @ `71862e0`、`v1.2.1` @ `d2c1322`、`v1.2.0` @ `8771a14`、`v1.1.0` @ `b26dfd6`、`v1.0.0` @ `47b7593`） |
+| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.2.3` |
+| 直链 APK（**4.67 MiB**，正式签名 + R8 资源与代码深度裁剪） | `https://github.com/RyderSoul/iCool/releases/download/v1.2.3/iCool-v1.2.3.apk` |
 | 正式签名配置 | 已配置独立永久 Keystore 至 GitHub Secrets（`KEYSTORE_BASE64` 等，本地备份于 `~/.config/icool/icool-release.jks`，不入库），支持 `v1.2.0+` 永久无损覆盖更新 |
 
 ### 本地设备状态
@@ -105,6 +105,25 @@
   - 保留「高级与设备参数」中的 `SZLM ID` 手动配置入口；顺手将 `FeedScreen` 毛玻璃判定对齐为 `usesNativeBlur`。
 - **单测补齐**：新增 `SessionCookieAndCaptchaTest.kt`（5 项 JVM 测试覆盖 `SESSID` 归一化、Header 拼接、响应提取与验证码错误识别），全量单测增至 **16 类 / 74 用例全绿**。
 
+### 2026-12-24 `v1.2.3` 易盾 V2 人机验证、Android 15 丝滑回复与全应用 iOS 26 空间比例重构（Carbon + Astra + Opus + Neon）
+
+- **网易易盾 V2 交互式人机验证与会话复用**：
+  - 新增 `CaptchaV2Challenge`、`CaptchaV2Coordinator`、`CaptchaV2Interceptor` 与 iOS 26 风格 `CaptchaV2Activity`：遇到 `err_request_captcha_v2` 时拉起官方易盾交互式验证页，通过受限 `WebMessageListener` 回传一次性凭证并严格最多重放一次原请求。
+  - 支持会话级 `validate` Cookie 复用与并发刷新去重，对齐验证载荷、加强 `SessionCookieStore` 持久化与脱敏诊断日志，修复 `HeaderSanitizer` 非空参数传递及 `CaptchaV2Coordinator` 主线程 `Handler` 懒加载。
+- **帖子详情顶栏/底部胶囊对齐与 Android 15 Edge-to-Edge 回复面板**：
+  - 修复 `FeedScreen` 顶栏折叠作者头垂直对齐与行高紧贴；修复底部右侧毛玻璃胶囊内层 `Row` 缺少 `fillMaxHeight()` 导致的约 `5dp` 整体上偏，并统一 `46dp` 固定等宽操作槽位避免点赞数变化引起左右胶囊比例抖动。
+  - `ReplyActivity` 与 `SmoothInputLayout` 接入 `WindowInsetsAnimationCompat` 逐帧同步软键盘与表情面板高度，修复 Android 15 Edge-to-Edge 下输入法切换跳变；新增顶部拖拽条（Grabber）、收紧标题栏与无边框 `surfaceElevated` 输入框、字数统计并入复选框行并收紧配图缩略图高度。
+- **全应用 iOS 26 空间比例与信息密度重构（Carbon + Astra + Opus 三模型联合）**：
+  - **共享紧凑令牌**：`IosDesignSystem.kt` 与 `Type.kt` 引入 `4pt` 间距网格、`IosDimens`（`NavBarHeight 50dp`、`DockHeight 52dp`、`ToolbarHeight 48dp`、`AvatarS 32dp`、`AvatarFeed 36dp`、`GroupedRowIconInset 54dp`）及 `IosTextSize`，浅色 / 深色 / 纯黑 OLED 三套主题全量对齐。
+  - **首页、悬浮 Dock 与动态流**：首页顶栏收紧至 `42dp`、7 频道改为等宽 `Row` 彻底消除高字号下「酷图」裁切；双瓣悬浮 Dock 收紧至 `52dp`（同步更新 `LocalBottomBarHeight = 70dp` 与 `74dp` 底部渐隐遮罩）；卡片流内外留白收紧为 `12+12dp`，`NineImageView` 增加单竖图限高、`20:9` 细长截屏裁剪防留白及双图 `1:0.84` 比例；修复关注页筛选栏双重留白并收紧关注圈子条。
+  - **帖子详情、评论区与次级页**：详情正文移除重复点赞/评论操作行仅留紧凑 IP 属地；`FeedReplyCard` 重构为全宽「悬垂头」布局消除 `~60dp` 左侧死区空白槽；`FeedReplySortCard` 收紧至 `40dp` 与同心圆角分段控制；消息中心合并并前置「互动通知」、个人主页补齐 `PullToRefreshBox` 右侧 `WindowInsets` 并完整保留 `item("userInfo")=0` 沉浸封面、设置页修复 `SwitchListItem` 双触控过高（`72dp → 48dp`）并消除小屏双行折行。
+- **中英双语文档与 Release 说明**：
+  - 全面重写 `README.md` 为中英双语版本（覆盖 `com.rydersoul.icool`、2 栏悬浮 Dock、三档液态玻璃、v1.2.3 紧凑空间令牌、纯 Compose 管线、V2 易盾验证、Android 15 回复面板与 GitHub Releases 自动更新），并备妥中英双语 `v1.2.3` Release Notes。
+- **真机与构建验收（2026-12-24）**：
+  - **JVM 单元测试**：**16 类 / 81 用例全绿**（0 失败 / 0 错误 / 0 跳过）。
+  - **Mac mini 正式签名 Release 构建**：R8 + 资源裁剪一次通过，产物 `4,896,206 bytes`（`4.67 MiB`，`CN=iCool` 正式签名）。
+  - **vivo V2405A 真机（Android 15，`1260×2800` @ `525 dpi`，有效视口 `384×853 dp`）实包覆盖安装与实机走查通过**：覆盖验证易盾 V2 人机验证与会话复用、Android 15 Edge-to-Edge 回复面板、详情顶栏与底部胶囊对齐及全应用紧凑比例重构，已获用户确认正式发布 `v1.2.3`。
+
 ### 已验证结果（2026-12-23 `v1.2.0` 复核）
 
 - **JVM 单元测试**：`testDebugUnitTest --rerun` **15 类 / 69 用例全绿**（0 失败 / 0 错误 / 0 跳过，新增 `AppVersionComparatorTest` 16 项）。
@@ -121,7 +140,7 @@
 - [x] 完成热点渲染纯 Compose 化与极致轻量化瘦身（Release APK 降至 `4.65 MiB`），69 项单测与 Android 15 模拟器 R8 实包零崩溃验收通过。
 - [x] 推送 `v1.2.0` / `v1.2.1` 至 `origin/main` 并打标签触发 GitHub Release 自动发版。
 - [x] 完成 `v1.2.2` 会话 `SESSID` 持久化与动态/评论区官方人机验证弹窗及内置网页直达闭环（74 项单测与正式签名构建全绿）。
-- [ ] 真机升级 `v1.2.2` 实测：登录态下评论加载、`SESSID` 复用效果、偶发验证码手动验证与内置网页兜底体验。
+- [x] 真机实测（vivo V2405A / Android 15，`384×853 dp`）并完成 `v1.2.3` 易盾 V2 交互式验证 + 会话复用、Android 15 Edge-to-Edge 丝滑回复面板、详情顶栏/底部胶囊精修、全应用 iOS 26 空间比例重构与中英双语 `README.md` / Release Notes（16 类 / 81 用例全绿，正式发布就绪）。
 - [ ] （可选下一阶段极简瘦身）用轻量正则替代 `jsoup`（~450 KB）、精简 Aliyun OSS SDK 与合并 6 个小 SQLite 数据库。
 
 ---

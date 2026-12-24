@@ -159,7 +159,7 @@ fun UserInfoCard(
                                         context.makeToast("请先登录")
                                     }
                                 }
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -179,7 +179,7 @@ fun UserInfoCard(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = data.username.orEmpty(),
@@ -197,7 +197,7 @@ fun UserInfoCard(
                     }
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -228,10 +228,13 @@ fun UserInfoCard(
             }
 
             if (!data.bio.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = data.bio,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.5.sp,
+                        lineHeight = 20.sp,
+                    ),
                     color = ios.labelSecondary,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -241,7 +244,7 @@ fun UserInfoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             val statShape = RoundedCornerShape(IosRadii.Card)
             Row(
@@ -258,7 +261,7 @@ fun UserInfoCard(
                     label = "动态",
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 9.dp),
                 )
                 UserStatDivider(ios.separatorHairline)
                 UserStatColumn(
@@ -266,7 +269,7 @@ fun UserInfoCard(
                     label = "获赞",
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 9.dp),
                 )
                 UserStatDivider(ios.separatorHairline)
                 UserStatColumn(
@@ -277,7 +280,7 @@ fun UserInfoCard(
                         .clickable {
                             onViewFFFList(data.uid.orEmpty(), FFFListType.USER_FOLLOW.name)
                         }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 9.dp),
                 )
                 UserStatDivider(ios.separatorHairline)
                 UserStatColumn(
@@ -288,11 +291,11 @@ fun UserInfoCard(
                         .clickable {
                             onViewFFFList(data.uid.orEmpty(), FFFListType.FAN.name)
                         }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 9.dp),
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
@@ -301,7 +304,7 @@ fun UserInfoCard(
 private fun UserStatDivider(color: Color) {
     Box(
         modifier = Modifier
-            .padding(vertical = 12.dp)
+            .padding(vertical = 9.dp)
             .width(0.5.dp)
             .fillMaxHeight()
             .background(color)

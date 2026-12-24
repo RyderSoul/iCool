@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -56,6 +57,7 @@ import com.example.c001apk.compose.ui.component.cards.backgroundList
 import com.example.c001apk.compose.ui.component.cards.iconList
 import com.example.c001apk.compose.ui.component.cards.titleList
 import com.example.c001apk.compose.ui.notification.NoticeType
+import com.example.c001apk.compose.ui.theme.IosDimens
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosRadii
@@ -138,20 +140,20 @@ fun MessageScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = 8.dp,
-                    bottom = 16.dp + paddingValues.calculateBottomPadding() + LocalBottomBarHeight.current + navBottomPadding,
+                    top = 4.dp,
+                    bottom = 12.dp + paddingValues.calculateBottomPadding() + LocalBottomBarHeight.current + navBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap)
             ) {
                 item(key = "largeTitle") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                start = 20.dp,
-                                end = IosSpacing.ScreenHorizontal,
-                                top = 4.dp,
-                                bottom = 4.dp,
+                                start = IosSpacing.CardListHorizontal + 4.dp,
+                                end = IosSpacing.CardListHorizontal,
+                                top = 2.dp,
+                                bottom = 0.dp,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -159,13 +161,14 @@ fun MessageScreen(
                         Text(
                             text = "消息",
                             style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = 32.sp,
+                                fontSize = 26.sp,
+                                lineHeight = 32.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = ios.labelPrimary,
                         )
                         if (showSettingsAction) {
-                            Box(modifier = Modifier.size(36.dp)) {
+                            Box(modifier = Modifier.size(IosDimens.AvatarS)) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -179,7 +182,7 @@ fun MessageScreen(
                                         imageVector = Icons.Rounded.Settings,
                                         contentDescription = if (hasAppUpdate) "设置（有新版本）" else "设置",
                                         tint = ios.labelPrimary.copy(alpha = 0.82f),
-                                        modifier = Modifier.size(19.dp),
+                                        modifier = Modifier.size(17.5.dp),
                                     )
                                 }
                                 if (hasAppUpdate) {
@@ -187,7 +190,7 @@ fun MessageScreen(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .offset(x = (-1).dp, y = 1.dp)
-                                            .size(8.dp)
+                                            .size(7.5.dp)
                                             .clip(CircleShape)
                                             .background(ios.accentRed, CircleShape)
                                             .border(1.5.dp, ios.bgGrouped, CircleShape)
@@ -200,7 +203,7 @@ fun MessageScreen(
 
                 item(key = "header") {
                     MessageHeaderCard(
-                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                        modifier = Modifier.padding(horizontal = IosSpacing.CardListHorizontal),
                         isLogin = prefs.isLogin,
                         userAvatar = prefs.userAvatar,
                         userName = prefs.username,
@@ -218,58 +221,60 @@ fun MessageScreen(
                 if (prefs.isLogin) {
                     item(key = "fff") {
                         MessageFFFCard(
-                            modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                            modifier = Modifier.padding(horizontal = IosSpacing.CardListHorizontal),
                             fffList = viewModel.fffList,
                             onViewFFFList = onViewFFFList,
                         )
                     }
                 }
 
+                item(key = "noticeGroup") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = IosSpacing.CardListHorizontal),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        IosSectionHeader(
+                            title = "互动通知",
+                            compact = true,
+                        )
+                        IosGroupedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(IosRadii.Card),
+                        ) {
+                            repeat(5) { index ->
+                                MessageListCard(
+                                    background = backgroundList[index],
+                                    imageVector = iconList[index],
+                                    title = titleList[index],
+                                    count = if (prefs.isLogin) viewModel.badgeList.getOrNull(index) else null,
+                                    onViewNotice = {
+                                        if (prefs.isLogin) {
+                                            viewModel.clearBadge(index)
+                                            onViewNotice(NoticeType.entries[index].name)
+                                        } else {
+                                            onLogin()
+                                        }
+                                    },
+                                    inGroup = true,
+                                )
+                                if (index < 4) {
+                                    IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item(key = "widget") {
                     MessageWidgetCard(
-                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                        modifier = Modifier.padding(horizontal = IosSpacing.CardListHorizontal),
                         isLogin = prefs.isLogin,
                         onLogin = onLogin,
                         onViewFFFList = onViewFFFList,
                         onViewHistory = onViewHistory,
                     )
-                }
-
-                item(key = "noticeSectionTitle") {
-                    IosSectionHeader(
-                        title = "互动通知",
-                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
-                    )
-                }
-
-                item(key = "noticeGroup") {
-                    IosGroupedCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = IosSpacing.ScreenHorizontal),
-                        shape = RoundedCornerShape(IosRadii.Card),
-                    ) {
-                        repeat(5) { index ->
-                            MessageListCard(
-                                background = backgroundList[index],
-                                imageVector = iconList[index],
-                                title = titleList[index],
-                                count = if (prefs.isLogin) viewModel.badgeList.getOrNull(index) else null,
-                                onViewNotice = {
-                                    if (prefs.isLogin) {
-                                        viewModel.clearBadge(index)
-                                        onViewNotice(NoticeType.entries[index].name)
-                                    } else {
-                                        onLogin()
-                                    }
-                                },
-                                inGroup = true,
-                            )
-                            if (index < 4) {
-                                IosHairlineDivider(insetStart = 58.dp)
-                            }
-                        }
-                    }
                 }
 
                 if (prefs.isLogin) {
@@ -293,7 +298,7 @@ fun MessageScreen(
                     )
 
                     FooterCard(
-                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                        modifier = Modifier.padding(horizontal = IosSpacing.CardListHorizontal),
                         footerState = viewModel.footerState,
                         loadMore = viewModel::loadMore,
                         isFeed = false

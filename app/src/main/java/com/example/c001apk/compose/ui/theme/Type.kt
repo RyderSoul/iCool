@@ -102,3 +102,21 @@ val Typography = Typography(
         fontFeatureSettings = "tnum",
     ),
 )
+
+/**
+ * Raw sp sizes (Float) shared between Compose text and `AndroidView` text such as `LinkText`,
+ * so both render on the same typographic rhythm.
+ */
+object IosTextSize {
+    const val Body = 15f
+    const val BodyLineMult = 1.32f
+    const val Name = 15f
+    const val Nested = 14f
+    const val NestedLineMult = 1.28f
+    const val Caption = 12f
+    const val Quote = 13f
+    const val FeedTitle = 15.5f
+    const val FeedTitleLineMult = 1.28f
+    const val FeedBody = 14.5f
+    const val FeedBodyLineMult = 1.30f
+}

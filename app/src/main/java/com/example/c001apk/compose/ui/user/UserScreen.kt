@@ -63,6 +63,7 @@ import com.example.c001apk.compose.ui.component.FooterCard
 import com.example.c001apk.compose.ui.component.ItemCard
 import com.example.c001apk.compose.ui.component.cards.LoadingCard
 import com.example.c001apk.compose.ui.component.cards.UserInfoCard
+import com.example.c001apk.compose.ui.theme.IosDimens
 import com.example.c001apk.compose.ui.theme.IosGlassIconButton
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosSpacing
@@ -122,19 +123,20 @@ fun UserScreen(
         topBar = {
             Column {
                 TopAppBar(
+                    expandedHeight = IosDimens.NavBarHeight,
                     windowInsets = WindowInsets.systemBars
                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     navigationIcon = {
-                        Box(modifier = Modifier.padding(start = 8.dp)) {
+                        Box(modifier = Modifier.padding(start = IosSpacing.CardListHorizontal)) {
                             IosGlassIconButton(
                                 onClick = composeClick { onBackClick() },
-                                size = 38.dp,
+                                size = 34.dp,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowBackIosNew,
                                     contentDescription = "返回",
                                     tint = ios.labelPrimary,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(17.dp),
                                 )
                             }
                         }
@@ -148,7 +150,7 @@ fun UserScreen(
                             Text(
                                 text = (viewModel.userState as? LoadingState.Success)?.response?.username
                                     ?: uid,
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = ios.labelPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -160,33 +162,33 @@ fun UserScreen(
                             Row(
                                 modifier = Modifier
                                     .wrapContentSize(Alignment.TopEnd)
-                                    .padding(end = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    .padding(end = IosSpacing.CardListHorizontal),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 IosGlassIconButton(
                                     onClick = {
                                         onSearch(viewModel.username, "user", viewModel.uid)
                                     },
-                                    size = 38.dp,
+                                    size = 34.dp,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Search,
                                         contentDescription = "搜索",
                                         tint = ios.labelPrimary,
-                                        modifier = Modifier.size(19.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                                 Box {
                                     IosGlassIconButton(
                                         onClick = { dropdownMenuExpanded = true },
-                                        size = 38.dp,
+                                        size = 34.dp,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.MoreHoriz,
                                             contentDescription = "更多",
                                             tint = ios.labelPrimary,
-                                            modifier = Modifier.size(20.dp),
+                                            modifier = Modifier.size(19.dp),
                                         )
                                     }
                                     DropdownMenu(
@@ -262,6 +264,7 @@ fun UserScreen(
         PullToRefreshBox(
             modifier = Modifier.padding(
                 start = paddingValues.calculateLeftPadding(layoutDirection),
+                end = paddingValues.calculateRightPadding(layoutDirection),
             ),
             state = state,
             isRefreshing = viewModel.isRefreshing,
@@ -284,9 +287,9 @@ fun UserScreen(
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(
-                    bottom = 16.dp + paddingValues.calculateBottomPadding() + bottomBarHeight
+                    bottom = 12.dp + paddingValues.calculateBottomPadding() + bottomBarHeight
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(IosSpacing.CardGap),
                 state = lazyListState
             ) {
 
@@ -343,7 +346,7 @@ fun UserScreen(
                     )
 
                     FooterCard(
-                        modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                        modifier = Modifier.padding(horizontal = IosSpacing.CardListHorizontal),
                         footerState = viewModel.footerState,
                         loadMore = viewModel::loadMore,
                     )

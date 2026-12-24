@@ -34,7 +34,7 @@ object CaptchaV2Coordinator : Application.ActivityLifecycleCallbacks {
     private var resumedActivity = WeakReference<Activity>(null)
     private val currentPending = AtomicReference<Pending?>()
     val epoch = AtomicLong(0L)
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     fun pending(id: String?): Pending? = currentPending.get()?.takeIf { it.id == id }
 

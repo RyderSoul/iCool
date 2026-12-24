@@ -1,10 +1,13 @@
 package com.example.c001apk.compose.ui.component.settings
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 @Composable
@@ -19,6 +22,12 @@ fun SwitchListItem(
 ) {
     val ios = LocalIosColors.current
     StateBasicListItem(
+        modifier = Modifier.toggleable(
+            value = value,
+            enabled = isEnable,
+            role = Role.Switch,
+            onValueChange = onValueChanged,
+        ),
         isEnable = isEnable,
         leadingImageVector = leadingImageVector,
         leadingIcon = leadingIcon,
@@ -28,7 +37,7 @@ fun SwitchListItem(
             Switch(
                 checked = value,
                 enabled = isEnable,
-                onCheckedChange = { onValueChanged(it) },
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = ios.mediaOverlayContent,
                     checkedTrackColor = ios.accentGreen,
@@ -45,7 +54,6 @@ fun SwitchListItem(
                 ),
             )
         },
-    ) {
-        onValueChanged(!value)
-    }
+        onClick = null,
+    )
 }

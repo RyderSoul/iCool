@@ -98,6 +98,7 @@ import com.example.c001apk.compose.ui.component.settings.StateBasicListItem
 import com.example.c001apk.compose.ui.component.settings.StateDropdownListItem
 import com.example.c001apk.compose.ui.component.settings.SwitchListItem
 import com.example.c001apk.compose.ui.theme.GlassEffectMode
+import com.example.c001apk.compose.ui.theme.IosDimens
 import com.example.c001apk.compose.ui.theme.IosGroupedCard
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
 import com.example.c001apk.compose.ui.theme.IosRadii
@@ -153,9 +154,9 @@ fun SettingsScreen(
     val followList = remember { listOf("全部", "好友", "话题", "数码", "应用") }
     val glassModeSelections = remember {
         listOf(
-            SelectionItem("轻量模糊（推荐）", GlassEffectMode.LIGHTWEIGHT.value),
-            SelectionItem("精致实时模糊", GlassEffectMode.REALTIME.value),
-            SelectionItem("纯半透明（省电）", GlassEffectMode.OFF.value),
+            SelectionItem("轻量模糊", GlassEffectMode.LIGHTWEIGHT.value),
+            SelectionItem("实时模糊", GlassEffectMode.REALTIME.value),
+            SelectionItem("纯半透明", GlassEffectMode.OFF.value),
         )
     }
     val themeTypeLabels = remember {
@@ -220,13 +221,14 @@ fun SettingsScreen(
                     .background(ios.glassTintBar)
             ) {
                 TopAppBar(
+                    expandedHeight = IosDimens.NavBarHeight,
                     navigationIcon = {
                         BackButton { onBackClick() }
                     },
                     title = {
                         Text(
                             text = "设置",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             color = ios.labelPrimary,
                         )
                     },
@@ -249,13 +251,13 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .verticalScroll(scrollState)
                 .padding(
-                    start = paddingValues.calculateLeftPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
-                    end = paddingValues.calculateRightPadding(layoutDirection) + IosSpacing.ScreenHorizontal,
-                    top = paddingValues.calculateTopPadding() + 14.dp,
-                    bottom = 24.dp + paddingValues.calculateBottomPadding() + navBottomPadding,
+                    start = paddingValues.calculateLeftPadding(layoutDirection) + IosSpacing.CardListHorizontal,
+                    end = paddingValues.calculateRightPadding(layoutDirection) + IosSpacing.CardListHorizontal,
+                    top = paddingValues.calculateTopPadding() + 8.dp,
+                    bottom = 16.dp + paddingValues.calculateBottomPadding() + navBottomPadding,
                 ),
         ) {
-            IosSectionHeader(title = "外观与显示")
+            IosSectionHeader(title = "外观与显示", compact = true)
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 DropdownListItem(
                     headlineText = "深色模式",
@@ -276,7 +278,7 @@ fun SettingsScreen(
                         viewModel.setDarkTheme(ThemeMode.forNumber(index))
                     },
                 )
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 SwitchListItem(
                     value = prefs.pureBlack,
                     isEnable = isDarkAvailable,
@@ -296,7 +298,7 @@ fun SettingsScreen(
                     viewModel.setPureBlack(it)
                 }
                 if (supportsMaterialYou) {
-                    IosHairlineDivider(insetStart = 58.dp)
+                    IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                     SwitchListItem(
                         value = prefs.materialYou,
                         headlineText = "动态取色（Material You）",
@@ -310,7 +312,7 @@ fun SettingsScreen(
                         viewModel.setMaterialYou(it)
                     }
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 StateBasicListItem(
                     isEnable = isCustomThemeEnabled,
                     headlineText = "主题色彩",
@@ -348,7 +350,7 @@ fun SettingsScreen(
                 ) {
                     showColorPickerDialog = true
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 StateDropdownListItem(
                     isEnable = isCustomThemeEnabled,
                     headlineText = "调色风格",
@@ -366,10 +368,10 @@ fun SettingsScreen(
                         viewModel.setPaletteStyle(index)
                     },
                 )
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 DropdownListItem(
                     headlineText = "液态玻璃效果",
-                    supportingText = "旧机型或追求极致流畅可切换纯半透明",
+                    supportingText = "关闭模糊可显著省电",
                     value = prefs.glassEffectMode,
                     leadingIcon = {
                         IosSquircleIcon(
@@ -382,7 +384,7 @@ fun SettingsScreen(
                         viewModel.setGlassEffectMode(value)
                     },
                 )
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 BasicListItem(
                     headlineText = "字体大小",
                     trailingText = String.format(Locale.US, "%.2fx", prefs.fontScale),
@@ -396,7 +398,7 @@ fun SettingsScreen(
                 ) {
                     showFontScaleDialog = true
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 BasicListItem(
                     headlineText = "界面缩放",
                     trailingText = String.format(Locale.US, "%.2fx", prefs.contentScale),
@@ -414,7 +416,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
-            IosSectionHeader(title = "浏览与媒体")
+            IosSectionHeader(title = "浏览与媒体", compact = true)
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 DropdownListItem(
                     headlineText = "关注页默认分组",
@@ -432,7 +434,7 @@ fun SettingsScreen(
                         viewModel.setFollowType(FollowType.forNumber(index))
                     },
                 )
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 DropdownListItem(
                     headlineText = "看图默认画质",
                     value = prefs.imageQuality,
@@ -449,7 +451,7 @@ fun SettingsScreen(
                         viewModel.setImageQuality(index)
                     },
                 )
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 SwitchListItem(
                     value = prefs.imageFilter,
                     isEnable = isDarkAvailable,
@@ -463,7 +465,7 @@ fun SettingsScreen(
                 ) {
                     viewModel.setImageFilter(it)
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 SwitchListItem(
                     value = prefs.showEmoji,
                     headlineText = "解析酷安表情",
@@ -476,7 +478,7 @@ fun SettingsScreen(
                 ) {
                     viewModel.setShowEmoji(it)
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 SwitchListItem(
                     value = prefs.showSquare,
                     headlineText = "推荐页显示快捷广场",
@@ -489,7 +491,7 @@ fun SettingsScreen(
                 ) {
                     viewModel.setShowSquare(it)
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 SwitchListItem(
                     value = prefs.openInBrowser,
                     headlineText = "外部浏览器打开链接",
@@ -506,12 +508,12 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
-            IosSectionHeader(title = "数据与隐私")
+            IosSectionHeader(title = "数据与隐私", compact = true)
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 SwitchListItem(
                     value = prefs.recordHistory,
                     headlineText = "记录浏览历史",
-                    supportingText = "本地保存看过的动态，可在「消息」页回看",
+                    supportingText = "本地保存，可在消息页回看",
                     leadingIcon = {
                         IosSquircleIcon(
                             imageVector = Icons.Rounded.History,
@@ -521,7 +523,7 @@ fun SettingsScreen(
                 ) {
                     viewModel.setRecordHistory(it)
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 BasicListItem(
                     headlineText = "用户黑名单",
                     showChevron = true,
@@ -534,7 +536,7 @@ fun SettingsScreen(
                 ) {
                     onViewBlackList(BlackListType.USER.name)
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 BasicListItem(
                     headlineText = "话题黑名单",
                     showChevron = true,
@@ -547,7 +549,7 @@ fun SettingsScreen(
                 ) {
                     onViewBlackList(BlackListType.TOPIC.name)
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 BasicListItem(
                     headlineText = "清理应用缓存",
                     trailingText = cacheSize,
@@ -571,7 +573,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(IosSpacing.SectionGap))
 
-            IosSectionHeader(title = "高级与关于")
+            IosSectionHeader(title = "高级与关于", compact = true)
             IosGroupedCard(modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                 BasicListItem(
                     headlineText = "高级与设备参数",
@@ -586,7 +588,7 @@ fun SettingsScreen(
                 ) {
                     onParamsClick()
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 BasicListItem(
                     headlineText = "检查更新",
                     supportingText = when {
@@ -613,7 +615,7 @@ fun SettingsScreen(
                 ) {
                     onCheckAppUpdate()
                 }
-                IosHairlineDivider(insetStart = 58.dp)
+                IosHairlineDivider(insetStart = IosDimens.GroupedRowIconInset)
                 BasicListItem(
                     headlineText = "关于 iCool",
                     trailingText = currentVersionDisplay,
@@ -788,7 +790,7 @@ private fun ThemeColorPickerDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 repeat(rows) { row ->
                     Row(
@@ -816,7 +818,7 @@ private fun ThemeColorPickerDialog(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(32.dp)
                                             .clip(CircleShape)
                                             .background(swatchColor)
                                             .border(

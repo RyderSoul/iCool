@@ -159,9 +159,9 @@ fun HomeFeedScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(ios.bgGrouped)
-                    .padding(top = 10.dp, bottom = 2.dp),
-                contentPadding = PaddingValues(horizontal = IosSpacing.ScreenHorizontal),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(top = 7.dp, bottom = 5.dp),
+                contentPadding = PaddingValues(horizontal = IosSpacing.CardListHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 items(
@@ -205,13 +205,13 @@ fun HomeFeedScreen(
                             .clickable {
                                 selectedFollowType = option.type
                             }
-                            .padding(horizontal = 13.dp, vertical = 6.dp),
+                            .padding(horizontal = 11.dp, vertical = 4.5.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = option.label,
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 13.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = textColor,
@@ -235,7 +235,11 @@ fun HomeFeedScreen(
             isHomeFeed = type == TabType.FEED,
             isScrollingUp = isScrollingUp,
             lazyListState = lazyListState,
-            contentTopPadding = if (reserveFollowedSlot && followedCircles.isEmpty()) 0.dp else 12.dp,
+            contentTopPadding = when {
+                reserveFollowedSlot && followedCircles.isEmpty() -> 0.dp
+                type == TabType.FOLLOW && prefs.isLogin -> 2.dp
+                else -> 8.dp
+            },
             headerContent = {
                 if (reserveFollowedSlot) {
                     item(key = "home_followed_circles_strip", contentType = "followed_strip") {
@@ -261,7 +265,7 @@ fun HomeFeedScreen(
                             onOpenLink = onOpenLink,
                             onMoreClick = { onViewFollowAll?.invoke() },
                             onLoginClick = onLogin,
-                            modifier = Modifier.padding(horizontal = IosSpacing.ScreenHorizontal),
+                            modifier = Modifier.padding(horizontal = IosSpacing.CardListHorizontal),
                         )
                     }
                 }

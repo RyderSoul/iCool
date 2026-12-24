@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,12 +26,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.c001apk.compose.ui.theme.IosDimens
 import com.example.c001apk.compose.ui.theme.IosHairlineDivider
+import com.example.c001apk.compose.ui.theme.IosRadii
 import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 
 /**
  * Created by bggRGjQaUbCoE on 2024/6/12
+ *
+ * Compact 40 dp comment header: "评论 142" + concentric 28 dp segmented control.
+ * [containerColor] lets the sticky overlay share the nav bar's glass tint.
  */
 @Composable
 fun FeedReplySortCard(
@@ -40,22 +44,20 @@ fun FeedReplySortCard(
     replyCount: String,
     selected: Int = 0,
     showTopGap: Boolean = false,
+    containerColor: Color = LocalIosColors.current.surfaceCard,
     updateSortReply: (Int) -> Unit,
 ) {
     val ios = LocalIosColors.current
-    val segmentShape = RoundedCornerShape(10.dp)
+    val segmentShape = RoundedCornerShape(IosRadii.Segment)
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(ios.surfaceCard),
+        modifier = modifier.fillMaxWidth(),
     ) {
         if (showTopGap) {
-            IosHairlineDivider()
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
+                    .height(IosSpacing.SectionBand)
                     .background(ios.bgGrouped)
             )
             IosHairlineDivider()
@@ -63,50 +65,44 @@ fun FeedReplySortCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = IosSpacing.ScreenHorizontal, vertical = 10.dp),
+                .background(containerColor)
+                .padding(horizontal = IosSpacing.ScreenHorizontal, vertical = IosSpacing.S),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(IosSpacing.M),
         ) {
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(IosSpacing.Xs),
             ) {
                 Text(
                     text = "评论",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     ),
                     color = ios.labelPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
 
                 if (replyCount.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(ios.surfaceElevated)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = replyCount,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ios.labelSecondary,
-                            maxLines = 1,
-                        )
-                    }
+                    Text(
+                        text = replyCount,
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                        color = ios.labelSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
             Row(
                 modifier = Modifier
+                    .height(28.dp)
                     .clip(segmentShape)
                     .background(ios.surfaceElevated, segmentShape)
-                    .padding(3.dp),
+                    .padding(IosSpacing.Xxs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(IosSpacing.Xxs),
             ) {
                 val tabs = listOf("默认", "最新", "热门", "楼主")
                 tabs.forEachIndexed { index, title ->
@@ -131,9 +127,11 @@ fun FeedReplySortCardItem(
     updateSortReply: () -> Unit,
 ) {
     val ios = LocalIosColors.current
-    val pillShape = RoundedCornerShape(7.dp)
+    val pillShape = RoundedCornerShape(IosRadii.SegmentThumb)
+    // surfaceCard is ~invisible on the Pure Black segment track; lift the thumb one step.
+    val selectedBg = if (ios.isPureBlack) ios.surfaceSecondaryFill else ios.surfaceCard
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) ios.surfaceCard else Color.Transparent,
+        targetValue = if (isSelected) selectedBg else Color.Transparent,
         animationSpec = tween(durationMillis = 160),
         label = "sortPillBg",
     )
@@ -148,17 +146,17 @@ fun FeedReplySortCardItem(
             .clip(pillShape)
             .background(bgColor, pillShape)
             .let {
-                if (isSelected) it.border(0.5.dp, ios.cardBorder, pillShape)
+                if (isSelected) it.border(IosDimens.Hairline, ios.cardBorder, pillShape)
                 else it
             }
             .clickable(onClick = updateSortReply)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
+                fontSize = 12.5.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = textColor,

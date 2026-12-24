@@ -43,6 +43,7 @@ import kotlin.math.min
 
 private const val MAX_VISIBLE_CELLS = 9
 private const val LONG_IMAGE_RATIO = 22f / 9f
+private const val TALL_SCREENSHOT_RATIO = 2.05f
 
 private data class PreparedNineImages(
     val urlList: List<String>,
@@ -55,6 +56,7 @@ private class NineCell(
     val url: String,
     val badge: String?,
     val isLong: Boolean,
+    val isTallScreenshot: Boolean,
 )
 
 @Immutable
@@ -93,13 +95,14 @@ private fun buildNineGrid(prepared: PreparedNineImages): NineGrid {
             imgHeight = 1
         }
         val isLong = lpHeight > lpWidth * LONG_IMAGE_RATIO
+        val isTallScreenshot = lpHeight > lpWidth * TALL_SCREENSHOT_RATIO
         val badge = when {
             index == MAX_VISIBLE_CELLS - 1 && extraCount > 0 -> null // `+N` overlay instead
             origin.endsWith(SUFFIX_GIF) -> "GIF"
             isLong -> "长图"
             else -> null
         }
-        NineCell(url = url, badge = badge, isLong = isLong)
+        NineCell(url = url, badge = badge, isLong = isLong, isTallScreenshot = isTallScreenshot)
     }
     return NineGrid(fullUrls, cells, extraCount, imgWidth, imgHeight)
 }
@@ -175,11 +178,15 @@ fun NineImageView(
                     url = cell.url,
                     userAgent = safeUserAgent,
                     contentScale = when {
-                        isSingleCell && cell.isLong -> ContentScale.Crop
+                        isSingleCell && (!isSingle || cell.isLong) -> ContentScale.Crop
                         isSingleCell -> ContentScale.Fit
                         else -> ContentScale.Crop
                     },
-                    alignment = if (isSingleCell && cell.isLong) Alignment.TopCenter else Alignment.Center,
+                    alignment = if (isSingleCell && (cell.isLong || (!isSingle && cell.isTallScreenshot))) {
+                        Alignment.TopCenter
+                    } else {
+                        Alignment.Center
+                    },
                     colorFilter = colorFilter,
                     shape = cellShape,
                     badgeShape = badgeShape,
@@ -229,32 +236,32 @@ fun NineImageView(
                 } else {
                     (sizeWidth.toLong() * h / w).toInt()
                 }
-            } else if (h < w) {
-                singleHeight = defaultWidth * 2
-                singleWidth = (singleHeight.toLong() * w / h).toInt()
-                if (singleWidth > sizeWidth) {
-                    singleWidth = sizeWidth
-                    singleHeight = (singleWidth.toLong() * h / w).toInt()
-                }
-            } else if (h > w) {
-                if (h < w * 1.5) {
-                    singleWidth = defaultWidth * 2
-                    singleHeight = (singleWidth.toLong() * h / w).toInt()
-                } else if (h <= w * LONG_IMAGE_RATIO) {
-                    singleWidth = defaultWidth
-                    singleHeight = (singleWidth.toLong() * h / w).toInt()
-                } else {
-                    singleWidth = defaultWidth
-                    singleHeight = singleWidth * 22 / 9
-                }
             } else {
-                singleWidth = defaultWidth * 2
-                singleHeight = defaultWidth * 2
+                val maxSingleHeight = (sizeWidth * 0.58f).toInt().coerceAtLeast(1)
+                if (h < w) {
+                    singleHeight = min(defaultWidth * 2, maxSingleHeight)
+                    singleWidth = (singleHeight.toLong() * w / h).toInt()
+                    if (singleWidth > sizeWidth) {
+                        singleWidth = sizeWidth
+                        singleHeight = (singleWidth.toLong() * h / w).toInt().coerceAtMost(maxSingleHeight)
+                    }
+                } else if (h > w) {
+                    val minPortraitWidth = (sizeWidth * 0.42f).toInt()
+                    val maxPortraitWidth = (sizeWidth * 0.64f).toInt()
+                    val naturalWidthFromMaxHeight = (maxSingleHeight.toLong() * w / h).toInt()
+                    singleWidth = naturalWidthFromMaxHeight.coerceIn(minPortraitWidth, maxPortraitWidth)
+                    val naturalHeight = (singleWidth.toLong() * h / w).toInt()
+                    singleHeight = naturalHeight.coerceAtMost(maxSingleHeight)
+                } else {
+                    val squareSide = (sizeWidth * 0.56f).toInt()
+                    singleWidth = squareSide
+                    singleHeight = squareSide
+                }
             }
         } else if (count == 2) {
             defaultWidth = (sizeWidth - gap) / 2
             singleWidth = defaultWidth
-            singleHeight = defaultWidth
+            singleHeight = (defaultWidth * 0.84f).toInt()
         } else {
             singleWidth = defaultWidth
             singleHeight = defaultWidth

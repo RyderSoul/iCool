@@ -38,9 +38,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
@@ -256,13 +258,60 @@ object IosRadii {
     val Card = 18.dp
     val GroupedCard = 24.dp
     val Sheet = 32.dp
+
+    /** Segmented-control container; [SegmentThumb] = Segment − 2 dp inset (concentric). */
+    val Segment = 9.dp
+    val SegmentThumb = 7.dp
+
+    /** Filled text field (reply sheet, search-like inputs). */
+    val Field = 12.dp
 }
 
+/** 4-pt spacing grid + semantic spacings, tuned for compact width (≈384 dp). */
 object IosSpacing {
+    val Xxs = 2.dp
+    val Xs = 4.dp
+    val S = 6.dp
+    val M = 8.dp
+    val L = 12.dp
+    val Xl = 16.dp
+    val Xxl = 20.dp
+
+    /** Text rows / full-bleed lists. */
     val ScreenHorizontal = 16.dp
-    val CardPadding = 14.dp
-    val CardGap = 12.dp
-    val SectionGap = 24.dp
+
+    /** Outer margin of floating card lists on compact width. */
+    val CardListHorizontal = 12.dp
+    val CardPadding = 12.dp
+    val CardGap = 10.dp
+    val SectionGap = 16.dp
+
+    /** Grouped-background band separating post content from the comment section. */
+    val SectionBand = 8.dp
+}
+
+/** Shared component dimensions. */
+object IosDimens {
+    /** Compact iOS-style navigation bar (`TopAppBar(expandedHeight = …)`). */
+    val NavBarHeight = 50.dp
+
+    /** Floating glass toolbar capsules (detail bottom bar). */
+    val ToolbarHeight = 48.dp
+    val ToolbarVerticalPadding = 8.dp
+
+    /** Main split floating dock capsule / orb height. */
+    val DockHeight = 52.dp
+
+    val AvatarS = 32.dp
+    val AvatarFeed = 36.dp
+    val AvatarM = 40.dp
+
+    /** Divider inset for grouped rows with a 28 dp squircle icon: 14 + 28 + 12. */
+    val GroupedRowIconInset = 54.dp
+
+    /** Visually compact controls extend their hit area to at least this via padding. */
+    val MinTouch = 40.dp
+    val Hairline = 0.5.dp
 }
 
 @Composable
@@ -443,19 +492,30 @@ fun IosGlassIconButton(
 fun IosSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val ios = LocalIosColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .then(
+                if (compact) Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 4.dp)
+                else Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = ios.labelPrimary,
+            style = if (compact) {
+                MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
+            color = if (compact) ios.labelSecondary else ios.labelPrimary,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -505,7 +565,7 @@ fun IosTagPill(
         modifier = modifier
             .clip(CircleShape)
             .background(containerColor)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 6.dp, vertical = 1.5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

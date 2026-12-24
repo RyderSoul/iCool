@@ -122,7 +122,7 @@ fun FFFCardRow(
             if (index != dataList.lastIndex) {
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 14.dp)
+                        .padding(vertical = 10.dp)
                         .width(0.5.dp)
                         .fillMaxHeight()
                         .background(ios.separatorHairline)
@@ -146,15 +146,16 @@ fun FFFCardItem(
             .clickable {
                 onViewFFFList()
             }
-            .padding(vertical = 14.dp),
+            .padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (imageVector == null) {
             Text(
                 text = if (value.isNullOrEmpty()) "—" else value,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),

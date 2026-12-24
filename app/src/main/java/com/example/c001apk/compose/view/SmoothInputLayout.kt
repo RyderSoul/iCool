@@ -56,6 +56,10 @@ class SmoothInputLayout : LinearLayout {
     private var mAutoSaveKeyboardHeight = false
     private var mKeyboardProcessor: KeyboardProcessor? = null
     private var isShowEmojiPanel = false
+    private var usesInsetsImeTracking = false
+
+    val isPendingEmojiPanel: Boolean
+        get() = isShowEmojiPanel
 
     constructor(context: Context) : super(context) {
         initView(null)
@@ -118,18 +122,59 @@ class SmoothInputLayout : LinearLayout {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val heightSize = MeasureSpec.getSize(heightMeasureSpec)
-        if (heightSize > mMaxKeyboardHeight) {
-            mMaxKeyboardHeight = heightSize
+        if (!usesInsetsImeTracking) {
+            val heightSize = MeasureSpec.getSize(heightMeasureSpec)
+            if (heightSize > mMaxKeyboardHeight) {
+                mMaxKeyboardHeight = heightSize
+            }
+            val heightChange = mMaxKeyboardHeight - heightSize
+            if (heightChange > mMinKeyboardHeight) {
+                if (mKeyboardHeight != heightChange) {
+                    mKeyboardHeight = heightChange
+                    saveKeyboardHeight()
+                }
+                isKeyBoardOpen = true
+                // 输入法弹出，隐藏功能面板
+                if (mEmojiPanel != null && mEmojiPanel?.visibility == VISIBLE) {
+                    mEmojiPanel?.visibility = GONE
+                    mListener?.onVisibilityChange(GONE)
+                }
+            } else {
+                isKeyBoardOpen = false
+                if (isShowEmojiPanel) {
+                    isShowEmojiPanel = false
+                    if (mEmojiPanel != null && mEmojiPanel?.visibility == GONE) {
+                        updateLayout()
+                        mEmojiPanel?.visibility = VISIBLE
+                        mListener?.onVisibilityChange(VISIBLE)
+                        forceLayout()
+                    }
+                }
+            }
         }
-        val heightChange = mMaxKeyboardHeight - heightSize
-        if (heightChange > mMinKeyboardHeight) {
-            if (mKeyboardHeight != heightChange) {
-                mKeyboardHeight = heightChange
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (!usesInsetsImeTracking) {
+            keyboardChangeListener?.onKeyboardChanged(isKeyBoardOpen)
+        }
+    }
+
+    /**
+     * Edge-to-edge / Android 15 (API 35+) IME inset bridge so keyboard state and emoji-panel
+     * height stay accurate even when the window does not shrink under adjustResize.
+     */
+    fun onImeInsetsChanged(imeVisible: Boolean, imeHeightPx: Int) {
+        usesInsetsImeTracking = true
+        val wasOpen = isKeyBoardOpen
+        if (imeVisible && imeHeightPx > mMinKeyboardHeight) {
+            if (mKeyboardHeight != imeHeightPx) {
+                mKeyboardHeight = imeHeightPx
                 saveKeyboardHeight()
             }
             isKeyBoardOpen = true
-            // 输入法弹出，隐藏功能面板
             if (mEmojiPanel != null && mEmojiPanel?.visibility == VISIBLE) {
                 mEmojiPanel?.visibility = GONE
                 mListener?.onVisibilityChange(GONE)
@@ -142,16 +187,12 @@ class SmoothInputLayout : LinearLayout {
                     updateLayout()
                     mEmojiPanel?.visibility = VISIBLE
                     mListener?.onVisibilityChange(VISIBLE)
-                    forceLayout()
                 }
             }
         }
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        keyboardChangeListener?.onKeyboardChanged(isKeyBoardOpen)
+        if (wasOpen != isKeyBoardOpen) {
+            keyboardChangeListener?.onKeyboardChanged(isKeyBoardOpen)
+        }
     }
 
     private val keyboardSharedPreferences: SharedPreferences
@@ -322,6 +363,7 @@ class SmoothInputLayout : LinearLayout {
      * @param clearFocus 是否清除输入框焦点
      */
     fun closeKeyboard(clearFocus: Boolean) {
+        isShowEmojiPanel = false
         imm.hideSoftInputFromWindow(windowToken, InputMethodManager.HIDE_NOT_ALWAYS)
         if (clearFocus && mInputView != null) {
             isFocusable = true
@@ -334,6 +376,7 @@ class SmoothInputLayout : LinearLayout {
      * 打开键盘
      */
     fun showKeyboard() {
+        isShowEmojiPanel = false
         mInputView?.let {
             it.requestFocus()
             it.requestFocusFromTouch()

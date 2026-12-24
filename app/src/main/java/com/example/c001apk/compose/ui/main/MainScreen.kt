@@ -91,8 +91,10 @@ import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.feed.reply.ReplyActivity
 import com.example.c001apk.compose.ui.home.HomeScreen
 import com.example.c001apk.compose.ui.message.MessageScreen
+import com.example.c001apk.compose.ui.theme.IosDimens
 import com.example.c001apk.compose.ui.theme.IosGlassIconButton
 import com.example.c001apk.compose.ui.theme.IosGlassSurface
+import com.example.c001apk.compose.ui.theme.IosSpacing
 import com.example.c001apk.compose.ui.theme.LocalBottomBarHeight
 import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
 import com.example.c001apk.compose.ui.theme.LocalHazeState
@@ -145,7 +147,7 @@ fun MainScreen(
         Brush.verticalGradient(
             colors = listOf(
                 Color.Transparent,
-                ios.bgGrouped.copy(alpha = if (ios.isDark) 0.78f else 0.86f),
+                ios.bgGrouped.copy(alpha = if (ios.isDark) 0.68f else 0.78f),
             )
         )
     }
@@ -212,7 +214,7 @@ fun MainScreen(
                 .background(ios.bgGrouped)
         ) {
             CompositionLocalProvider(
-                LocalBottomBarHeight provides 88.dp,
+                LocalBottomBarHeight provides 70.dp,
                 LocalHazeState provides null,
             ) {
                 MainPagerContent(
@@ -249,7 +251,7 @@ fun MainScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(92.dp)
+                    .height(74.dp)
                     .background(bottomScrimBrush)
             )
 
@@ -261,7 +263,7 @@ fun MainScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                        .padding(horizontal = IosSpacing.ScreenHorizontal, vertical = 7.dp),
                     screens = screens,
                     pagerState = pagerState,
                     badge = badge,
@@ -448,14 +450,14 @@ private fun SplitFloatingGlassDock(
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IosGlassSurface(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .widthIn(min = 160.dp, max = 196.dp)
-                .height(58.dp),
+                .widthIn(min = 148.dp, max = 176.dp)
+                .height(IosDimens.DockHeight),
             shape = CircleShape,
             shadowElevation = 14.dp,
             blurRadius = 26.dp,
@@ -463,7 +465,7 @@ private fun SplitFloatingGlassDock(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 5.dp, vertical = 5.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
                     .pointerInput(tabCount) {
                         detectHorizontalDragGestures(
                             onDragStart = { startOffset ->
@@ -599,13 +601,13 @@ private fun SplitFloatingGlassDock(
                                 badgeColor = ios.accentRed,
                                 badgeContentColor = ios.mediaOverlayContent,
                                 tint = contentColor,
-                                iconSize = 21.dp,
+                                iconSize = 20.dp,
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(1.dp))
                             Text(
                                 text = stringResource(id = screen.stringId!!),
-                                fontSize = 11.sp,
-                                lineHeight = 13.sp,
+                                fontSize = 10.5.sp,
+                                lineHeight = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                                 color = contentColor,
                                 maxLines = 1,
@@ -619,7 +621,7 @@ private fun SplitFloatingGlassDock(
 
         IosGlassIconButton(
             onClick = if (isHomeTab) onCreateFeed else onSearch,
-            size = 58.dp,
+            size = IosDimens.DockHeight,
         ) {
             Crossfade(
                 targetState = isHomeTab,
@@ -631,14 +633,14 @@ private fun SplitFloatingGlassDock(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = "发布动态",
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(23.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = "搜索",
                         tint = ios.labelPrimary,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }

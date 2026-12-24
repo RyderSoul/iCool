@@ -64,7 +64,7 @@ fun LazyListScope.ItemCard(
     onOpenWebFallback: (() -> Unit)? = null,
     compactLoading: Boolean = false,
 ) {
-    val horizontalGutter = IosSpacing.ScreenHorizontal
+    val horizontalGutter = IosSpacing.CardListHorizontal
 
     when (loadingState) {
         LoadingState.Loading, LoadingState.Empty, is LoadingState.Error -> {
@@ -194,7 +194,7 @@ fun LazyListScope.ItemCard(
                             onReply = onReply,
                         )
                         if (item.fetchType == "feed_reply") {
-                            IosHairlineDivider(insetStart = 60.dp)
+                            IosHairlineDivider(insetStart = IosSpacing.ScreenHorizontal)
                         }
                     }
 

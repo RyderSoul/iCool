@@ -42,6 +42,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsAnimationCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.Lifecycle
@@ -81,6 +83,7 @@ import com.example.c001apk.compose.view.SmoothInputLayout
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -143,6 +146,12 @@ class ReplyActivity : AppCompatActivity(),
     private var emojiTextWatcher: EmojiTextWatcher? = null
     private lateinit var atTopicResultLauncher: ActivityResultLauncher<Intent>
     private var isFromAt = false
+    private var lastLeftInset = 0
+    private var lastTopInset = 0
+    private var lastRightInset = 0
+    private var lastNavBottomInset = 0
+    private var lastImeBottomInset = 0
+    private var lastImeVisible = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         delegate.localNightMode = if (CookieUtil.isDarkMode) {
@@ -153,6 +162,7 @@ class ReplyActivity : AppCompatActivity(),
         if (materialYou)
             DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityReplyBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -160,6 +170,7 @@ class ReplyActivity : AppCompatActivity(),
         viewModel.rid = rid
 
         initView()
+        setupWindowInsets()
         initEditText()
         initPage()
         initEmojiPanel()
@@ -234,9 +245,9 @@ class ReplyActivity : AppCompatActivity(),
                                 uriList.add(prepared.uri)
 
                                 val safeH = prepared.height.coerceAtLeast(1)
-                                val thumbWidth = (65.dp * prepared.width.toFloat() / safeH.toFloat())
+                                val thumbWidth = (56.dp * prepared.width.toFloat() / safeH.toFloat())
                                     .toInt()
-                                    .coerceIn(48.dp, 140.dp)
+                                    .coerceIn(42.dp, 120.dp)
                                 val imageView = ImageView(this@ReplyActivity).apply {
                                     scaleType = ImageView.ScaleType.CENTER_CROP
                                     clipToOutline = true
@@ -245,7 +256,7 @@ class ReplyActivity : AppCompatActivity(),
                                             outline.setRoundRect(0, 0, view.width, view.height, thumbRadiusPx)
                                         }
                                     }
-                                    layoutParams = LinearLayout.LayoutParams(thumbWidth, 65.dp).apply {
+                                    layoutParams = LinearLayout.LayoutParams(thumbWidth, 56.dp).apply {
                                         setMargins(6.dp, 0, 0, 0)
                                     }
                                     setOnClickListener {
@@ -299,6 +310,71 @@ class ReplyActivity : AppCompatActivity(),
         (binding.main as? SmoothInputLayout)?.setOnKeyboardChangeListener(this)
     }
 
+    private fun setupWindowInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
+            val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
+
+            lastLeftInset = sysBars.left
+            lastTopInset = sysBars.top
+            lastRightInset = sysBars.right
+            lastNavBottomInset = sysBars.bottom
+            lastImeBottomInset = ime.bottom
+            lastImeVisible = imeVisible
+
+            (binding.main as? SmoothInputLayout)?.onImeInsetsChanged(imeVisible, ime.bottom)
+            applyCurrentSheetInsets(imeBottomOverride = if (imeVisible) ime.bottom else 0)
+            windowInsets
+        }
+
+        ViewCompat.setWindowInsetsAnimationCallback(
+            binding.root,
+            object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                override fun onProgress(
+                    insets: WindowInsetsCompat,
+                    runningAnimations: MutableList<WindowInsetsAnimationCompat>,
+                ): WindowInsetsCompat {
+                    val smooth = binding.main as? SmoothInputLayout
+                    val switchingToEmoji = smooth != null &&
+                        (smooth.isEmojiPanelOpen || smooth.isPendingEmojiPanel)
+                    if (!switchingToEmoji) {
+                        val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                        applyCurrentSheetInsets(imeBottomOverride = imeBottom)
+                    }
+                    return insets
+                }
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    applyCurrentSheetInsets(
+                        imeBottomOverride = if (lastImeVisible) lastImeBottomInset else 0
+                    )
+                }
+            }
+        )
+        ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    private fun applyCurrentSheetInsets(imeBottomOverride: Int) {
+        val smooth = binding.main as? SmoothInputLayout
+        if (smooth != null) {
+            val emojiVisible = binding.emojiLayout.isVisible
+            val effectiveImeBottom = if (emojiVisible) 0 else imeBottomOverride
+            binding.main.setPadding(lastLeftInset, lastTopInset, lastRightInset, effectiveImeBottom)
+            val inputBottomPad = if (emojiVisible) {
+                0
+            } else {
+                (lastNavBottomInset - effectiveImeBottom).coerceAtLeast(0)
+            }
+            binding.inputLayout.setPadding(0, 0, 0, inputBottomPad)
+            binding.emojiLayout.setPadding(0, 0, 0, lastNavBottomInset)
+        } else {
+            binding.main.setPadding(lastLeftInset, lastTopInset, lastRightInset, imeBottomOverride)
+            val bottomPad = (lastNavBottomInset - imeBottomOverride).coerceAtLeast(0)
+            binding.bottomLayout?.setPadding(0, 0, 0, bottomPad)
+        }
+    }
+
     private fun resolveAccentArgb(prefs: UserPreferencesCompat, ios: IosColors): Int {
         if (prefs.materialYou) {
             return MaterialColors.getColor(
@@ -336,6 +412,17 @@ class ReplyActivity : AppCompatActivity(),
         binding.publish.setTextColor(
             if (enabled) onAccentArgb else currentIos.labelTertiary.toArgb()
         )
+        updateCounter()
+    }
+
+    /** Live "n/500" counter shown inline on the option row (replaces TextInputLayout's own row). */
+    private fun updateCounter() {
+        val length = binding.editText.text?.length ?: 0
+        binding.counter.text = "$length/$MAX_REPLY_LENGTH"
+        binding.counter.setTextColor(
+            if (length >= MAX_REPLY_LENGTH) currentIos.accentRed.toArgb()
+            else currentIos.labelTertiary.toArgb()
+        )
     }
 
     private fun applyIosSheetColors(ios: IosColors, accentArgb: Int, fontScale: Float = 1f) {
@@ -362,7 +449,7 @@ class ReplyActivity : AppCompatActivity(),
         }
 
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = ios.surfaceCard.toArgb()
+        window.navigationBarColor = Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightNavigationBars = !ios.isDark
         }
@@ -379,11 +466,40 @@ class ReplyActivity : AppCompatActivity(),
         binding.editText.setTextColor(ios.labelPrimary.toArgb())
         binding.editText.setHintTextColor(ios.labelTertiary.toArgb())
         binding.editText.highlightColor = ColorUtils.setAlphaComponent(accentArgb, 96)
+        binding.editText.setPadding(12.dp, 10.dp, 12.dp, 10.dp)
         emojiTextWatcher?.updateEmojiSize(binding.editText.textSize, binding.editText.editableText)
         emojiTextWatcher?.updateAccentColor(accentArgb, binding.editText.editableText)
-        binding.textInputLayout.counterTextColor = ColorStateList.valueOf(ios.labelTertiary.toArgb())
+        // iOS filled field: tinted surface, no outline ring in either state (focus = caret only).
+        val fieldRadius = 12.dp.toFloat()
+        binding.textInputLayout.apply {
+            boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
+            setBoxCornerRadii(fieldRadius, fieldRadius, fieldRadius, fieldRadius)
+            boxBackgroundColor = ios.surfaceElevated.toArgb()
+            boxStrokeWidth = 0
+            boxStrokeWidthFocused = 0
+            setBoxStrokeColorStateList(
+                ColorStateList(
+                    arrayOf(
+                        intArrayOf(android.R.attr.state_focused),
+                        intArrayOf(),
+                    ),
+                    intArrayOf(
+                        accentArgb,
+                        ios.cardBorder.toArgb(),
+                    ),
+                )
+            )
+            defaultHintTextColor = ColorStateList.valueOf(ios.labelTertiary.toArgb())
+            hintTextColor = ColorStateList.valueOf(accentArgb)
+            counterTextColor = ColorStateList.valueOf(ios.labelTertiary.toArgb())
+        }
         binding.checkBox.setTextColor(ios.labelSecondary.toArgb())
         binding.checkBox.compoundDrawableTintList = ColorStateList.valueOf(accentArgb)
+        binding.grabber?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999.dp.toFloat()
+            setColor(ios.labelTertiary.toArgb())
+        }
 
         val hairlineColor = ios.separatorHairline.toArgb()
         binding.line?.setBackgroundColor(hairlineColor)
@@ -605,6 +721,11 @@ class ReplyActivity : AppCompatActivity(),
         else "回复并转发"
         binding.title.text = if (type == "createFeed") "发布动态"
         else "回复"
+        // Replies are short: 3 lines by default (layout). New posts keep a roomier 4-line field.
+        if (type == "createFeed" && binding.main is SmoothInputLayout) {
+            binding.editText.minLines = 4
+            binding.editText.maxLines = 8
+        }
         if (type != "createFeed" && !username.isNullOrEmpty())
             binding.editText.hint = "回复: $username"
         binding.publish.isClickable = false
@@ -722,18 +843,17 @@ class ReplyActivity : AppCompatActivity(),
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = currentIos.surfaceCard.toArgb()
+        window.navigationBarColor = Color.TRANSPARENT
     }
 
     private fun showInput() {
+        binding.editText.requestFocus()
+        binding.editText.requestFocusFromTouch()
+        WindowCompat.getInsetsController(window, binding.editText).show(WindowInsetsCompat.Type.ime())
         if (binding.main is SmoothInputLayout)
             (binding.main as? SmoothInputLayout)?.showKeyboard()
         else
-            binding.editText.let {
-                it.requestFocus()
-                it.requestFocusFromTouch()
-                imm.showSoftInput(it, InputMethodManager.SHOW_IMPLICIT)
-            }
+            imm.showSoftInput(binding.editText, InputMethodManager.SHOW_IMPLICIT)
     }
 
     private fun showEmoji() {
@@ -896,6 +1016,9 @@ class ReplyActivity : AppCompatActivity(),
             binding.keyboardBtn?.setImageResource(R.drawable.outline_keyboard_hide_24)
         if (binding.emojiBtn?.isSelected == false && (binding.main as? SmoothInputLayout)?.isKeyBoardOpen == false)
             binding.keyboardBtn?.setImageResource(R.drawable.outline_keyboard_show_24)
+        applyCurrentSheetInsets(
+            imeBottomOverride = if (lastImeVisible) lastImeBottomInset else 0
+        )
     }
 
     override fun onKeyboardChanged(open: Boolean) {
@@ -914,3 +1037,4 @@ class ReplyActivity : AppCompatActivity(),
     }
 
 }
+private const val MAX_REPLY_LENGTH = 500

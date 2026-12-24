@@ -78,7 +78,7 @@ fun MessageListCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 54.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .then(
                 if (inGroup) Modifier
                 else Modifier
@@ -87,7 +87,7 @@ fun MessageListCard(
                     .border(0.5.dp, ios.cardBorder, standaloneShape)
             )
             .clickable(onClick = onViewNotice)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IosSquircleIcon(
@@ -97,12 +97,13 @@ fun MessageListCard(
             iconSize = 17.dp,
         )
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.sp,
+                fontSize = 15.5.sp,
+                lineHeight = 21.sp,
                 fontWeight = FontWeight.Medium,
             ),
             color = ios.labelPrimary,
@@ -114,11 +115,11 @@ fun MessageListCard(
         if ((count ?: 0) > 0) {
             Box(
                 modifier = Modifier
-                    .padding(end = 8.dp)
-                    .defaultMinSize(minWidth = 22.dp, minHeight = 20.dp)
+                    .padding(end = 6.dp)
+                    .defaultMinSize(minWidth = 20.dp, minHeight = 19.dp)
                     .clip(CircleShape)
                     .background(ios.accentRed)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 5.5.dp, vertical = 1.5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -136,7 +137,7 @@ fun MessageListCard(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
             tint = ios.labelTertiary,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
         )
     }
 }

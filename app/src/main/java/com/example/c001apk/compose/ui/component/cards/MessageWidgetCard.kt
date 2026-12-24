@@ -123,7 +123,7 @@ fun MessageWidgetCard(
         shape = RoundedCornerShape(IosRadii.Card),
     ) {
         WidgetShortcutRow(items = topRow)
-        IosHairlineDivider(insetStart = 16.dp, insetEnd = 16.dp)
+        IosHairlineDivider(insetStart = 14.dp, insetEnd = 14.dp)
         WidgetShortcutRow(items = bottomRow)
     }
 }
@@ -142,15 +142,15 @@ private fun WidgetShortcutRow(
                 modifier = Modifier
                     .weight(1f)
                     .clickable(onClick = item.onClick)
-                    .padding(vertical = 14.dp),
+                    .padding(vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 IosSquircleIcon(
                     imageVector = item.imageVector,
                     backgroundColor = item.accentColor,
-                    size = 34.dp,
-                    iconSize = 19.dp,
+                    size = 30.dp,
+                    iconSize = 17.5.dp,
                 )
                 Text(
                     text = item.title,

@@ -52,8 +52,8 @@ fun FollowedCirclesStrip(
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = IosSpacing.ScreenHorizontal),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = IosSpacing.CardListHorizontal),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item(key = "followed_prefix_label") {
@@ -66,13 +66,13 @@ fun FollowedCirclesStrip(
                         ),
                         chipShape,
                     )
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "常去",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
                     color = MaterialTheme.colorScheme.primary,
@@ -93,14 +93,14 @@ fun FollowedCirclesStrip(
                     .clickable {
                         onOpenLink(item.url.orEmpty(), item.title)
                     }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 CoilLoader(
                     url = item.logo,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(18.dp)
                         .clip(logoShape)
                         .background(ios.artworkPlaceholder, logoShape)
                         .border(0.5.dp, ios.artworkBorder, logoShape),
@@ -108,7 +108,7 @@ fun FollowedCirclesStrip(
                 Text(
                     text = item.title.orEmpty(),
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                     ),
                     color = ios.labelPrimary,
@@ -125,14 +125,14 @@ fun FollowedCirclesStrip(
                     .background(ios.surfaceCard, chipShape)
                     .border(0.5.dp, ios.cardBorder, chipShape)
                     .clickable(onClick = onMoreClick)
-                    .padding(start = 10.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                    .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = "全部",
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                     ),
                     color = ios.labelSecondary,
@@ -142,7 +142,7 @@ fun FollowedCirclesStrip(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = ios.labelSecondary,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }
@@ -173,13 +173,13 @@ fun FollowedCirclesGridCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onLoginClick)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = IosSpacing.CardPadding, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
@@ -188,17 +188,17 @@ fun FollowedCirclesGridCard(
                         imageVector = Icons.Rounded.BookmarkBorder,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         color = ios.labelPrimary,
@@ -216,7 +216,7 @@ fun FollowedCirclesGridCard(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -242,8 +242,8 @@ fun FollowedCirclesGridCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = IosSpacing.CardPadding, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -252,7 +252,7 @@ fun FollowedCirclesGridCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
                     color = ios.labelPrimary,
@@ -268,24 +268,24 @@ fun FollowedCirclesGridCard(
                 ) {
                     Text(
                         text = "更多",
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
                         color = ios.labelSecondary,
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = ios.labelSecondary,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                     )
                 }
             }
 
             val rowCount = (displayItems.size + 1) / 2
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(rowCount) { rowIndex ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         for (col in 0..1) {
@@ -298,14 +298,14 @@ fun FollowedCirclesGridCard(
                                         .clickable {
                                             onOpenLink(item.url.orEmpty(), item.title)
                                         }
-                                        .padding(vertical = 3.dp),
+                                        .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     CoilLoader(
                                         url = item.logo,
                                         modifier = Modifier
-                                            .size(26.dp)
+                                            .size(22.dp)
                                             .clip(thumbShape)
                                             .background(ios.artworkPlaceholder, thumbShape)
                                             .border(0.5.dp, ios.artworkBorder, thumbShape),
@@ -313,7 +313,7 @@ fun FollowedCirclesGridCard(
                                     Text(
                                         text = item.title.orEmpty(),
                                         style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontSize = 14.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Normal,
                                         ),
                                         color = ios.labelPrimary,
