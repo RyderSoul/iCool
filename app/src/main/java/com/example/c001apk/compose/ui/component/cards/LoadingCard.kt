@@ -13,7 +13,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,8 @@ fun LoadingCard(
     modifier: Modifier = Modifier,
     state: State,
     onClick: (() -> Unit)? = null,
+    onVerifyCaptcha: ((String?) -> Unit)? = null,
+    onOpenWebFallback: (() -> Unit)? = null,
     isFeed: Boolean = false
 ) {
     val ios = LocalIosColors.current
@@ -95,7 +99,24 @@ fun LoadingCard(
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (onClick != null) {
+                if (state.isCaptcha && onVerifyCaptcha != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PrimaryActionPillButton(
+                            label = "完成验证",
+                            icon = Icons.Rounded.VerifiedUser,
+                            onClick = { onVerifyCaptcha(state.captchaType) },
+                        )
+                        if (onClick != null) {
+                            RetryPillButton(
+                                label = "重试",
+                                onClick = onClick,
+                            )
+                        }
+                    }
+                } else if (onClick != null) {
                     RetryPillButton(
                         label = "加载失败，点此重试",
                         onClick = onClick,
@@ -182,9 +203,9 @@ fun LoadingCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.ErrorOutline,
+                        imageVector = if (state.isCaptcha) Icons.Rounded.VerifiedUser else Icons.Outlined.ErrorOutline,
                         contentDescription = null,
-                        tint = ios.accentRed.copy(alpha = 0.85f),
+                        tint = if (state.isCaptcha) ios.accentOrange else ios.accentRed.copy(alpha = 0.85f),
                         modifier = Modifier.size(32.dp),
                     )
                     Text(
@@ -193,7 +214,33 @@ fun LoadingCard(
                         color = ios.labelSecondary,
                         textAlign = TextAlign.Center,
                     )
-                    if (onClick != null) {
+                    if (state.isCaptcha && (onVerifyCaptcha != null || onOpenWebFallback != null)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (onVerifyCaptcha != null) {
+                                PrimaryActionPillButton(
+                                    label = "完成验证",
+                                    icon = Icons.Rounded.VerifiedUser,
+                                    onClick = { onVerifyCaptcha(state.captchaType) },
+                                )
+                            }
+                            if (onOpenWebFallback != null) {
+                                RetryPillButton(
+                                    label = "网页查看",
+                                    icon = Icons.Rounded.OpenInBrowser,
+                                    onClick = onOpenWebFallback,
+                                )
+                            }
+                        }
+                        if (onClick != null) {
+                            RetryPillButton(
+                                label = "已验证，重试加载",
+                                onClick = onClick,
+                            )
+                        }
+                    } else if (onClick != null) {
                         RetryPillButton(
                             label = "轻点重试",
                             onClick = onClick,
@@ -206,8 +253,40 @@ fun LoadingCard(
 }
 
 @Composable
+private fun PrimaryActionPillButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+    }
+}
+
+@Composable
 private fun RetryPillButton(
     label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.Refresh,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -221,7 +300,7 @@ private fun RetryPillButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Refresh,
+                imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp),

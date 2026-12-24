@@ -94,6 +94,7 @@ import com.example.c001apk.compose.logic.state.LoadingState
 import com.example.c001apk.compose.ui.base.LikeType
 import com.example.c001apk.compose.ui.component.ArticleItem
 import com.example.c001apk.compose.ui.component.BackButton
+import com.example.c001apk.compose.ui.component.CaptchaVerificationDialog
 import com.example.c001apk.compose.ui.component.FooterCard
 import com.example.c001apk.compose.ui.component.ItemCard
 import com.example.c001apk.compose.ui.component.cards.FeedCard
@@ -109,6 +110,7 @@ import com.example.c001apk.compose.ui.theme.LocalGlassEffectMode
 import com.example.c001apk.compose.ui.theme.LocalHazeState
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.ui.theme.iosHazeChild
+import com.example.c001apk.compose.ui.theme.usesNativeBlur
 import com.example.c001apk.compose.util.ReportType
 import com.example.c001apk.compose.util.ShareType
 import com.example.c001apk.compose.util.Utils.richToString
@@ -138,6 +140,7 @@ fun FeedScreen(
     onViewUser: (String) -> Unit,
     onViewFeed: (String, Boolean) -> Unit,
     onOpenLink: (String, String?) -> Unit,
+    onOpenWebPage: (String) -> Unit = { url -> onOpenLink(url, null) },
     onCopyText: (String?) -> Unit,
     onReport: (String, ReportType) -> Unit,
     onLogin: () -> Unit = {},
@@ -269,7 +272,7 @@ fun FeedScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (glassMode.isBlurEnabled) {
+                        if (glassMode.usesNativeBlur) {
                             Modifier.iosHazeChild(
                                 state = detailHazeState,
                                 style = topBarHazeStyle,
@@ -430,7 +433,7 @@ fun FeedScreen(
                         .background(bottomScrimBrush)
                 ) {
                     CompositionLocalProvider(
-                        LocalHazeState provides if (glassMode.isBlurEnabled) detailHazeState else null
+                        LocalHazeState provides if (glassMode.usesNativeBlur) detailHazeState else null
                     ) {
                         Row(
                             modifier = Modifier
@@ -558,7 +561,7 @@ fun FeedScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (glassMode.isBlurEnabled) Modifier.haze(state = detailHazeState)
+                    if (glassMode.usesNativeBlur) Modifier.haze(state = detailHazeState)
                     else Modifier
                 )
                 .padding(
@@ -593,12 +596,20 @@ fun FeedScreen(
                 when (viewModel.feedState) {
                     LoadingState.Loading, LoadingState.Empty, is LoadingState.Error -> {
                         item(key = "feedState") {
+                            val feedWebUrl = "https://www.coolapk.com/feed/${viewModel.id.substringBefore("&")}"
                             Box(modifier = Modifier.fillParentMaxSize()) {
                                 LoadingCard(
                                     modifier = Modifier.align(Alignment.Center),
                                     state = viewModel.feedState,
                                     onClick = if (viewModel.feedState is LoadingState.Loading) null
                                     else viewModel::refresh,
+                                    onVerifyCaptcha = { captchaType ->
+                                        viewModel.openCaptchaVerification(
+                                            captchaType = captchaType,
+                                            retryTarget = FeedViewModel.CaptchaRetryTarget.FEED,
+                                        )
+                                    },
+                                    onOpenWebFallback = { onOpenWebPage(feedWebUrl) },
                                     isFeed = true,
                                 )
                             }
@@ -770,12 +781,30 @@ fun FeedScreen(
                             viewModel.replyType = "reply"
                             launchReply()
                         },
+                        onVerifyCaptcha = { captchaType ->
+                            viewModel.openCaptchaVerification(
+                                captchaType = captchaType,
+                                retryTarget = FeedViewModel.CaptchaRetryTarget.REPLY_LIST,
+                            )
+                        },
+                        onOpenWebFallback = {
+                            onOpenWebPage("https://www.coolapk.com/feed/${viewModel.id.substringBefore("&")}")
+                        },
                         compactLoading = true,
                     )
 
                     FooterCard(
                         footerState = viewModel.footerState,
                         loadMore = viewModel::loadMore,
+                        onVerifyCaptcha = { captchaType ->
+                            viewModel.openCaptchaVerification(
+                                captchaType = captchaType,
+                                retryTarget = FeedViewModel.CaptchaRetryTarget.REPLY_FOOTER,
+                            )
+                        },
+                        onOpenWebFallback = {
+                            onOpenWebPage("https://www.coolapk.com/feed/${viewModel.id.substringBefore("&")}")
+                        },
                         isFeed = true
                     )
 
@@ -864,15 +893,52 @@ fun FeedScreen(
                         viewModel.replyType = "reply"
                         launchReply()
                     },
+                    onVerifyCaptcha = { captchaType ->
+                        viewModel.openCaptchaVerification(
+                            captchaType = captchaType,
+                            retryTarget = FeedViewModel.CaptchaRetryTarget.SUB_REPLY,
+                        )
+                    },
+                    onOpenWebFallback = {
+                        resetBottomSheet()
+                        onOpenWebPage("https://www.coolapk.com/feed/${viewModel.id.substringBefore("&")}")
+                    },
                 )
 
                 FooterCard(
                     footerState = viewModel.replyFooterState,
                     loadMore = viewModel::loadMoreReply,
+                    onVerifyCaptcha = { captchaType ->
+                        viewModel.openCaptchaVerification(
+                            captchaType = captchaType,
+                            retryTarget = FeedViewModel.CaptchaRetryTarget.SUB_REPLY,
+                        )
+                    },
+                    onOpenWebFallback = {
+                        resetBottomSheet()
+                        onOpenWebPage("https://www.coolapk.com/feed/${viewModel.id.substringBefore("&")}")
+                    },
                     isFeed = true
                 )
             }
         }
+    }
+
+    if (viewModel.showCaptchaDialog) {
+        val feedWebUrl = "https://www.coolapk.com/feed/${viewModel.id.substringBefore("&")}"
+        CaptchaVerificationDialog(
+            captchaBitmap = viewModel.captchaBitmap,
+            captchaType = viewModel.activeCaptchaType,
+            isLoadingImage = viewModel.isLoadingCaptchaImage,
+            isSubmitting = viewModel.isSubmittingCaptcha,
+            errorMessage = viewModel.captchaErrorText,
+            isLoggedIn = isLogin,
+            onRefreshImage = viewModel::refreshCaptchaImage,
+            onSubmitCode = viewModel::submitManualCaptcha,
+            onOpenWebFallback = { onOpenWebPage(feedWebUrl) },
+            onLoginClick = onLogin,
+            onDismiss = viewModel::dismissCaptchaDialog,
+        )
     }
 
     LaunchedEffect(viewModel.toastText) {

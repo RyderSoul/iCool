@@ -60,6 +60,8 @@ fun LazyListScope.ItemCard(
     onViewChat: ((String, String, String) -> Unit)? = null,
     onDeleteNotice: ((String) -> Unit)? = null,
     onReply: ((String, String, String, String?) -> Unit)? = null,
+    onVerifyCaptcha: ((String?) -> Unit)? = null,
+    onOpenWebFallback: (() -> Unit)? = null,
     compactLoading: Boolean = false,
 ) {
     val horizontalGutter = IosSpacing.ScreenHorizontal
@@ -82,7 +84,9 @@ fun LazyListScope.ItemCard(
                             .padding(horizontal = horizontalGutter),
                         state = loadingState,
                         onClick = if (loadingState is LoadingState.Loading) null
-                        else loadMore
+                        else loadMore,
+                        onVerifyCaptcha = onVerifyCaptcha,
+                        onOpenWebFallback = onOpenWebFallback,
                     )
                 }
             }

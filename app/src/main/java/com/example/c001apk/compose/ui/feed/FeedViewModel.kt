@@ -1,5 +1,7 @@
 package com.example.c001apk.compose.ui.feed
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,29 @@ class FeedViewModel @AssistedInject constructor(
     private var fetchFeedGeneration = 0L
     private var fetchReplyJob: Job? = null
     private var fetchReplyGeneration = 0L
+    private var captchaImageJob: Job? = null
+    private var captchaValidateJob: Job? = null
+
+    enum class CaptchaRetryTarget {
+        FEED,
+        REPLY_LIST,
+        REPLY_FOOTER,
+        SUB_REPLY,
+    }
+
+    var showCaptchaDialog by mutableStateOf(false)
+        private set
+    var activeCaptchaType by mutableStateOf<String?>(null)
+        private set
+    var captchaBitmap by mutableStateOf<Bitmap?>(null)
+        private set
+    var isLoadingCaptchaImage by mutableStateOf(false)
+        private set
+    var isSubmittingCaptcha by mutableStateOf(false)
+        private set
+    var captchaErrorText by mutableStateOf<String?>(null)
+        private set
+    private var pendingCaptchaRetryTarget: CaptchaRetryTarget = CaptchaRetryTarget.REPLY_LIST
 
     var replyType: String = "feed"
     private var discussMode: Int = 1
@@ -361,7 +386,11 @@ class FeedViewModel @AssistedInject constructor(
                             withContext(Dispatchers.Main) {
                                 if (generation != fetchReplyGeneration) return@withContext
                                 if (replyLoadingState is LoadingState.Success) {
-                                    replyFooterState = FooterState.Error(state.errMsg)
+                                    replyFooterState = FooterState.Error(
+                                        errMsg = state.errMsg,
+                                        isCaptcha = state.isCaptcha,
+                                        captchaType = state.captchaType,
+                                    )
                                 } else {
                                     replyLoadingState = state
                                 }
@@ -815,10 +844,125 @@ class FeedViewModel @AssistedInject constructor(
         lastItem = null
     }
 
+    fun openCaptchaVerification(
+        captchaType: String?,
+        retryTarget: CaptchaRetryTarget,
+    ) {
+        activeCaptchaType = captchaType ?: "err_request_captcha"
+        pendingCaptchaRetryTarget = retryTarget
+        captchaErrorText = null
+        showCaptchaDialog = true
+        refreshCaptchaImage()
+    }
+
+    fun refreshCaptchaImage() {
+        captchaImageJob?.cancel()
+        isLoadingCaptchaImage = true
+        captchaErrorText = null
+        val url = "/v6/account/captchaImage?t=${System.currentTimeMillis() / 1000}&w=270&h=113"
+        captchaImageJob = viewModelScope.launch(Dispatchers.IO) {
+            networkRepo.getValidateCaptcha(url)
+                .collect { result ->
+                    val bitmap = result.getOrNull()?.body()?.use { body ->
+                        BitmapFactory.decodeStream(body.byteStream())
+                    }
+                    withContext(Dispatchers.Main) {
+                        isLoadingCaptchaImage = false
+                        if (bitmap != null) {
+                            captchaBitmap = bitmap
+                        } else {
+                            captchaErrorText = "验证码图片加载失败，请点击图片重试或打开官方网页"
+                        }
+                    }
+                }
+        }
+    }
+
+    fun submitManualCaptcha(code: String) {
+        val trimmed = code.trim()
+        if (trimmed.isEmpty() || isSubmittingCaptcha) return
+        isSubmittingCaptcha = true
+        captchaErrorText = null
+        val payload = hashMapOf<String, String?>(
+            "type" to (activeCaptchaType ?: "err_request_captcha"),
+            "code" to trimmed,
+        )
+        captchaValidateJob?.cancel()
+        captchaValidateJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                networkRepo.postRequestValidate(payload)
+                    .collect { result ->
+                        val response = result.getOrNull()
+                        withContext(Dispatchers.Main) {
+                            if (response != null) {
+                                val countMsg = response.data?.count
+                                if (countMsg == "验证通过") {
+                                    showCaptchaDialog = false
+                                    captchaBitmap = null
+                                    captchaErrorText = null
+                                    toastText = "验证通过，正在重新加载"
+                                    retryAfterCaptcha()
+                                } else {
+                                    val msg = response.message?.takeIf { it.isNotBlank() }
+                                        ?: countMsg?.takeIf { it.isNotBlank() }
+                                        ?: "验证未通过，请重试或前往酷安官方网页验证"
+                                    captchaErrorText = msg
+                                    refreshCaptchaImage()
+                                }
+                            } else {
+                                captchaErrorText = result.exceptionOrNull()?.message ?: "提交验证失败，请检查网络"
+                            }
+                        }
+                    }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSubmittingCaptcha = false
+                }
+            }
+        }
+    }
+
+    fun dismissCaptchaDialog() {
+        captchaImageJob?.cancel()
+        captchaValidateJob?.cancel()
+        isLoadingCaptchaImage = false
+        isSubmittingCaptcha = false
+        showCaptchaDialog = false
+        captchaErrorText = null
+    }
+
+    private fun retryAfterCaptcha() {
+        when (pendingCaptchaRetryTarget) {
+            CaptchaRetryTarget.FEED -> {
+                feedState = LoadingState.Loading
+                fetchFeedData()
+            }
+
+            CaptchaRetryTarget.REPLY_LIST -> {
+                loadingState = LoadingState.Loading
+                refresh()
+            }
+
+            CaptchaRetryTarget.REPLY_FOOTER -> {
+                loadMore()
+            }
+
+            CaptchaRetryTarget.SUB_REPLY -> {
+                if (replyLoadingState !is LoadingState.Success) {
+                    replyLoadingState = LoadingState.Loading
+                    fetchTotalReply()
+                } else {
+                    loadMoreReply()
+                }
+            }
+        }
+    }
+
     fun resetState() {
         fetchFeedJob?.cancel()
         fetchFeedJob = null
         fetchFeedGeneration++
+        dismissCaptchaDialog()
         cancelFetch()
         resetReplyState(clearTarget = true)
         id = EMPTY_STRING

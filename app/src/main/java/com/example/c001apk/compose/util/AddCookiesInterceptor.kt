@@ -59,18 +59,19 @@ object AddCookiesInterceptor : Interceptor {
             if (original.body !is MultipartBody && original.header("Content-Type") == null) {
                 header("Content-Type", "application/x-www-form-urlencoded")
             }
-            if (CookieUtil.isLogin) {
-                val safeUid = HeaderSanitizer.sanitizeHeaderValue(CookieUtil.uid)
-                val safeUsername = HeaderSanitizer.sanitizeHeaderValue(CookieUtil.username)
-                val safeToken = HeaderSanitizer.sanitizeHeaderValue(CookieUtil.token)
-                header(
-                    "Cookie",
-                    "uid=$safeUid; username=$safeUsername; token=$safeToken"
-                )
-            } else {
-                header("Cookie", HeaderSanitizer.sanitizeHeaderValue(SESSID))
+            val cookieHeader = SessionCookieStore.buildCoolapkCookieHeader(
+                isLogin = CookieUtil.isLogin,
+                uid = CookieUtil.uid,
+                username = CookieUtil.username,
+                token = CookieUtil.token,
+                sessId = SESSID,
+            )
+            if (cookieHeader.isNotEmpty()) {
+                header("Cookie", cookieHeader)
             }
         }
-        return chain.proceed(builder.build().withReplyApiCompatibility())
+        val response = chain.proceed(builder.build().withReplyApiCompatibility())
+        SessionCookieStore.updateFromSetCookies(response.headers("Set-Cookie"))
+        return response
     }
 }

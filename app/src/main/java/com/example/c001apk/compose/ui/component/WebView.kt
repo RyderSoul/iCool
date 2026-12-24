@@ -30,7 +30,9 @@ import com.example.c001apk.compose.constant.Constants.UTF8
 import com.example.c001apk.compose.logic.providable.LocalUserPreferences
 import com.example.c001apk.compose.ui.theme.LocalIosColors
 import com.example.c001apk.compose.ui.webview.ActionType
+import com.example.c001apk.compose.util.CookieUtil
 import com.example.c001apk.compose.util.HeaderSanitizer
+import com.example.c001apk.compose.util.SessionCookieStore
 import com.example.c001apk.compose.util.WebCookieCleaner
 import com.example.c001apk.compose.util.copyText
 import com.example.c001apk.compose.util.decode
@@ -124,7 +126,9 @@ fun WebView(
                     if (!isReleased) {
                         val cm = CookieManager.getInstance()
                         if (prefs.isLogin) {
-                            cm.setCookie(".coolapk.com", "DID=${prefs.szlmId}")
+                            if (prefs.szlmId.isNotBlank()) {
+                                cm.setCookie(".coolapk.com", "DID=${prefs.szlmId}")
+                            }
                             cm.setCookie(".coolapk.com", "forward=https://www.coolapk.com")
                             cm.setCookie(".coolapk.com", "displayVersion=v14")
                             cm.setCookie(".coolapk.com", "uid=${prefs.uid}")
@@ -132,6 +136,10 @@ fun WebView(
                             cm.setCookie(".coolapk.com", "token=${prefs.token}")
                         } else {
                             WebCookieCleaner.clearCoolapkCookies()
+                        }
+                        val sessId = SessionCookieStore.normalizeSessId(CookieUtil.SESSID)
+                        if (sessId.isNotEmpty()) {
+                            cm.setCookie(".coolapk.com", sessId)
                         }
                         loadUrl(url, mapOf("X-Requested-With" to APP_ID))
                     }
@@ -185,6 +193,16 @@ fun WebView(
                 }
 
                 webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, loadedUrl: String?) {
+                        super.onPageFinished(view, loadedUrl)
+                        if (isReleased || loadedUrl.isNullOrBlank()) return
+                        val host = runCatching { Uri.parse(loadedUrl).host.orEmpty() }.getOrDefault("")
+                        if (host == "coolapk.com" || host.endsWith(".coolapk.com")) {
+                            val cookieStr = CookieManager.getInstance().getCookie(loadedUrl)
+                            SessionCookieStore.updateFromCookieHeader(cookieStr)
+                        }
+                    }
+
                     override fun shouldOverrideUrlLoading(
                         webView: WebView?, request: WebResourceRequest?
                     ): Boolean {
@@ -195,6 +213,7 @@ fun WebView(
 
                             if (isLogin && requestUrl == "https://www.coolapk.com/") {
                                 val cookie = CookieManager.getInstance().getCookie(requestUrl).orEmpty()
+                                SessionCookieStore.updateFromCookieHeader(cookie)
                                 latestOnFinishLogin(cookie)
                             }
 

@@ -127,7 +127,11 @@ abstract class BaseViewModel(
                         withContext(mainDispatcher) {
                             if (generation != fetchGeneration) return@withContext
                             if (loadingState is LoadingState.Success) {
-                                footerState = FooterState.Error(state.errMsg)
+                                footerState = FooterState.Error(
+                                    errMsg = state.errMsg,
+                                    isCaptcha = state.isCaptcha,
+                                    captchaType = state.captchaType,
+                                )
                             } else {
                                 loadingState = state
                             }

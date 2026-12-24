@@ -20,6 +20,7 @@ import com.example.c001apk.compose.util.CookieUtil.feedlike
 import com.example.c001apk.compose.util.CookieUtil.isLogin
 import com.example.c001apk.compose.util.CookieUtil.message
 import com.example.c001apk.compose.util.CookieUtil.uid
+import com.example.c001apk.compose.util.SessionCookieStore
 import com.example.c001apk.compose.util.WebCookieCleaner
 import com.example.c001apk.compose.util.encode
 import dagger.assisted.Assisted
@@ -114,6 +115,7 @@ class MessageViewModel @AssistedInject constructor(
         CookieUtil.contacts_follow = null
         CookieUtil.message = null
         WebCookieCleaner.clearCoolapkCookies()
+        SessionCookieStore.clearSessId()
         fffList = emptyList()
         badgeList = List(5) { null }
         loadingState = LoadingState.Success(emptyList())

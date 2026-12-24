@@ -17,6 +17,7 @@ import com.example.c001apk.compose.util.CookieUtil.isGetCaptcha
 import com.example.c001apk.compose.util.CookieUtil.isGetLoginParam
 import com.example.c001apk.compose.util.CookieUtil.isPreGetLoginParam
 import com.example.c001apk.compose.util.CookieUtil.isTryLogin
+import com.example.c001apk.compose.util.SessionCookieStore
 import com.example.c001apk.compose.util.createRequestHash
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -74,12 +75,15 @@ class LoginViewModel @Inject constructor(
                             }
                         }
                     }
-                    val session = response.headers().values("Set-Cookie")
+                    val session = SessionCookieStore.extractSessIdFromSetCookies(
+                        response.headers().values("Set-Cookie")
+                    ) ?: response.headers().values("Set-Cookie")
                         .firstOrNull()
                         ?.substringBefore(";")
                         ?.takeIf { it.isNotBlank() }
                     if (session != null) {
                         SESSID = session
+                        SessionCookieStore.updateSessId(session)
                     } else {
                         withContext(Dispatchers.Main) {
                             toastText = "无法获取Cookie"
@@ -151,6 +155,7 @@ class LoginViewModel @Inject constructor(
                         if (response != null && login != null) {
                             if (login.status == 1) {
                                 val cookies = response.headers().values("Set-Cookie")
+                                SessionCookieStore.updateFromSetCookies(cookies)
                                 val uid =
                                     cookies.find { it.startsWith("uid=") }?.split(";")
                                         ?.getOrNull(0)

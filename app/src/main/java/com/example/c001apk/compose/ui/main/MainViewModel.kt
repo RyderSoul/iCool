@@ -10,7 +10,7 @@ import com.example.c001apk.compose.logic.repository.NetworkRepo
 import com.example.c001apk.compose.logic.repository.UserPreferencesRepository
 import com.example.c001apk.compose.ui.base.PrefsViewModel
 import com.example.c001apk.compose.util.CookieUtil
-import com.example.c001apk.compose.util.CookieUtil.SESSID
+import com.example.c001apk.compose.util.SessionCookieStore
 import com.example.c001apk.compose.util.WebCookieCleaner
 import com.example.c001apk.compose.util.encode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -85,6 +85,7 @@ class MainViewModel @Inject constructor(
                             if (cleared) {
                                 authSessionCoordinator.nextEpoch()
                                 WebCookieCleaner.clearCoolapkCookies()
+                                SessionCookieStore.clearSessId()
                                 withContext(Dispatchers.Main) {
                                     badge = 0
                                 }
@@ -92,11 +93,7 @@ class MainViewModel @Inject constructor(
                         }
 
                         if (authSessionCoordinator.currentEpoch == requestEpoch) {
-                            response.headers().values("Set-Cookie")
-                                .firstOrNull()
-                                ?.substringBefore(";")
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let { SESSID = it }
+                            SessionCookieStore.updateFromSetCookies(response.headers().values("Set-Cookie"))
                         }
                     }
                 }

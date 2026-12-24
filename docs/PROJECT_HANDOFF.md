@@ -12,9 +12,9 @@
 | 仓库地址 | `https://github.com/RyderSoul/iCool`（Public，AGPL-3.0） |
 | 上游基线 | `bggRGjQaUbCoE/c001apk-compose` @ `d44c471` |
 | 应用包名 | `com.rydersoul.icool`（自 `v1.2.0` 起与上游 `com.example.c001apk.compose` 彻底独立） |
-| 已发布版本 | `v1.2.1`（前序版本 `v1.2.0` @ `8771a14`、`v1.1.0` @ `b26dfd6`、`v1.0.0` @ `47b7593`） |
-| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.2.1` |
-| 直链 APK（**4.65 MiB**，正式签名 + R8 资源与代码深度裁剪） | `https://github.com/RyderSoul/iCool/releases/download/v1.2.1/iCool-v1.2.1.apk` |
+| 已发布版本 | `v1.2.2`（前序版本 `v1.2.1` @ `d2c1322`、`v1.2.0` @ `8771a14`、`v1.1.0` @ `b26dfd6`、`v1.0.0` @ `47b7593`） |
+| Release 页面 | `https://github.com/RyderSoul/iCool/releases/tag/v1.2.2` |
+| 直链 APK（**4.65 MiB**，正式签名 + R8 资源与代码深度裁剪） | `https://github.com/RyderSoul/iCool/releases/download/v1.2.2/iCool-v1.2.2.apk` |
 | 正式签名配置 | 已配置独立永久 Keystore 至 GitHub Secrets（`KEYSTORE_BASE64` 等，本地备份于 `~/.config/icool/icool-release.jks`，不入库），支持 `v1.2.0+` 永久无损覆盖更新 |
 
 ### 本地设备状态
@@ -94,6 +94,17 @@
 - **纯透明前景 SDF 重绘新图标（B3）**：基于用户选定的 **B3 · 流体超椭圆 `C` + 圆珠点**，通过高精度 SDF 渲染输出零绿边纯透明自适应前景、无损顺滑翠绿渐变背景、5 套 `mipmap`、关于页图标与 Android 13+ 单色主题矢量图标。
 - **自动更新实测里程碑**：与 `v1.2.0` 共享 `com.rydersoul.icool` 包名与同一永久正式签名证书，支持 `v1.2.0` 客户端内直接检测并一键覆盖升级到 `v1.2.1`。
 
+### 2026-12-24 `v1.2.2` 会话 `SESSID` 持久化与官方人机验证闭环
+
+- **修复已登录请求漏带与未持久化 `SESSID`**：
+  - 新增 `SessionCookieStore.kt`，将酷安服务端签发的 `SESSID` 持久化至本地 `SharedPreferences`，并在 `C001Application` 启动时初始化恢复。
+  - 修复 `AddCookiesInterceptor.kt` 登录态不发送 `SESSID` 的问题，统一拼接 `SESSID` + 登录 Cookie 并实时回写响应头 `Set-Cookie` 中的新 `SESSID`；同步接入 `MainViewModel`、`MessageViewModel`、`LoginViewModel` 与内置 `WebView`（`.coolapk.com` Cookie 双向同步，仅在退出登录或登录失效时清空）。
+- **动态与评论区官方验证码可见交互闭环**：
+  - 修复 `ReplyViewModel.kt` 验证码图片参数拼写错误（`w=270=` → `w=270`），并在 `LoadingState`、`FooterState`、`NetworkRepo`、`BaseViewModel` 中识别 `err_request_captcha_v2` 等验证码风控错误。
+  - 新增 iOS 26 风格可见弹窗 `CaptchaVerificationDialog.kt`（加载官方 `/v6/account/captchaImage`、手动输入并提交 `/v6/account/requestValidate`、刷新图形码、跳转登录或切换内置网页验证），接入 `FeedScreen`（动态正文、评论首屏、评论分页底栏及楼中楼回复）并在 `MainNavigation.kt` 提供直达 `WebView` 的 `onOpenWebPage` 避免回环路由。
+  - 保留「高级与设备参数」中的 `SZLM ID` 手动配置入口；顺手将 `FeedScreen` 毛玻璃判定对齐为 `usesNativeBlur`。
+- **单测补齐**：新增 `SessionCookieAndCaptchaTest.kt`（5 项 JVM 测试覆盖 `SESSID` 归一化、Header 拼接、响应提取与验证码错误识别），全量单测增至 **16 类 / 74 用例全绿**。
+
 ### 已验证结果（2026-12-23 `v1.2.0` 复核）
 
 - **JVM 单元测试**：`testDebugUnitTest --rerun` **15 类 / 69 用例全绿**（0 失败 / 0 错误 / 0 跳过，新增 `AppVersionComparatorTest` 16 项）。
@@ -108,9 +119,9 @@
 
 - [x] 包名独立为 `com.rydersoul.icool`、配置永久正式签名 Keystore 至 GitHub Secrets、落地应用内 GitHub Releases 自动更新与新图标（方案 B）。
 - [x] 完成热点渲染纯 Compose 化与极致轻量化瘦身（Release APK 降至 `4.65 MiB`），69 项单测与 Android 15 模拟器 R8 实包零崩溃验收通过。
-- [x] 推送 `v1.2.0` 至 `origin/main` 并打标签触发 GitHub Release 自动发版。
-- [ ] 真机首次卸载旧包 `com.example.c001apk.compose` 并安装 `iCool-v1.2.0.apk`（后续版本将通过应用内自动更新无损覆盖升级）。
-- [ ] 真机登录态实测：酷安账号登录、发帖/多图上传、私信收发与下个版本应用内自动更新覆盖安装验证。
+- [x] 推送 `v1.2.0` / `v1.2.1` 至 `origin/main` 并打标签触发 GitHub Release 自动发版。
+- [x] 完成 `v1.2.2` 会话 `SESSID` 持久化与动态/评论区官方人机验证弹窗及内置网页直达闭环（74 项单测与正式签名构建全绿）。
+- [ ] 真机升级 `v1.2.2` 实测：登录态下评论加载、`SESSID` 复用效果、偶发验证码手动验证与内置网页兜底体验。
 - [ ] （可选下一阶段极简瘦身）用轻量正则替代 `jsoup`（~450 KB）、精简 Aliyun OSS SDK 与合并 6 个小 SQLite 数据库。
 
 ---

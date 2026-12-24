@@ -265,6 +265,7 @@ fun MainNavigation(
                     onViewUser = navController::navigateToUser,
                     onViewFeed = ::onViewFeed,
                     onOpenLink = ::onOpenLink,
+                    onOpenWebPage = { webUrl -> navController.navigateToWebView(webUrl) },
                     onCopyText = navController::navigateToCopyText,
                     onReport = ::onReport,
                     onLogin = {
@@ -774,6 +775,7 @@ fun MainNavigation(
                         compatReply = viewReply
                     },
                     onOpenLink = ::onOpenLink,
+                    onOpenWebPage = { webUrl -> navController.navigateToWebView(webUrl) },
                     onCopyText = navController::navigateToCopyText,
                     onReport = ::onReport,
                     onLogin = {

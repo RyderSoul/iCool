@@ -7,5 +7,9 @@ sealed class FooterState : State(){
     data object Loading : FooterState()
     data object End : FooterState()
     data object Success : FooterState()
-    data class Error(val errMsg: String) : FooterState()
+    data class Error(
+        val errMsg: String,
+        val isCaptcha: Boolean = false,
+        val captchaType: String? = null,
+    ) : FooterState()
 }

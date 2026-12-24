@@ -73,7 +73,7 @@ open class ReplyViewModel @Inject constructor(
                                 postFinished.value = true
                             } else {
                                 toastText.value = response.message
-                                if (response.messageStatus == "err_request_captcha") {
+                                if (NetworkRepo.isCaptchaError(response.error, response.messageStatus)) {
                                     onGetValidateCaptcha()
                                 }
                             }
@@ -128,7 +128,7 @@ open class ReplyViewModel @Inject constructor(
 
     private fun onGetValidateCaptcha() {
         vmScope.launch(ioDispatcher) {
-            networkRepo.getValidateCaptcha("/v6/account/captchaImage?${System.currentTimeMillis() / 1000}&w=270=&h=113")
+            networkRepo.getValidateCaptcha("/v6/account/captchaImage?t=${System.currentTimeMillis() / 1000}&w=270&h=113")
                 .collect { result ->
                     val response = result.getOrNull()
                     if (response != null) {
@@ -158,7 +158,7 @@ open class ReplyViewModel @Inject constructor(
                                 postFinished.value = true
                             } else {
                                 toastText.value = response.message
-                                if (response.messageStatus == "err_request_captcha") {
+                                if (NetworkRepo.isCaptchaError(response.error, response.messageStatus)) {
                                     onGetValidateCaptcha()
                                 }
                             }

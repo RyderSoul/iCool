@@ -7,6 +7,7 @@ import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import com.example.c001apk.compose.di.BaseHttpClient
+import com.example.c001apk.compose.util.SessionCookieStore
 import com.example.c001apk.compose.util.dp
 import dagger.hilt.android.HiltAndroidApp
 import me.zhanghai.android.appiconloader.coil.AppIconFetcher
@@ -29,6 +30,7 @@ class C001Application : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         c001Application = this
+        SessionCookieStore.init(this)
     }
 
     override fun newImageLoader(): ImageLoader {

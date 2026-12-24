@@ -355,8 +355,13 @@ class NetworkRepo @Inject constructor(
         val result = try {
             val response = block()
             val isCaptcha = isCaptchaError(response.error, response.messageStatus)
+            val captchaType = extractCaptchaType(response.error, response.messageStatus)
             if (isCaptcha || !response.message.isNullOrEmpty()) {
-                LoadingState.Error(mapServerError(response.error, response.messageStatus, response.message))
+                LoadingState.Error(
+                    errMsg = mapServerError(response.error, response.messageStatus, response.message),
+                    isCaptcha = isCaptcha,
+                    captchaType = captchaType,
+                )
             } else if (!response.data.isNullOrEmpty()) {
                 LoadingState.Success(response.data)
             } else if (response.data?.isEmpty() == true) {
@@ -376,8 +381,13 @@ class NetworkRepo @Inject constructor(
         val result = try {
             val response = block()
             val isCaptcha = isCaptchaError(response.error, response.messageStatus)
+            val captchaType = extractCaptchaType(response.error, response.messageStatus)
             if (isCaptcha || !response.message.isNullOrEmpty()) {
-                LoadingState.Error(mapServerError(response.error, response.messageStatus, response.message))
+                LoadingState.Error(
+                    errMsg = mapServerError(response.error, response.messageStatus, response.message),
+                    isCaptcha = isCaptcha,
+                    captchaType = captchaType,
+                )
             } else if (response.data != null) {
                 LoadingState.Success(response.data)
             } else {
@@ -393,8 +403,12 @@ class NetworkRepo @Inject constructor(
 
     companion object {
         internal fun isCaptchaError(error: String?, messageStatus: String?): Boolean {
-            return error?.startsWith("err_request_captcha", ignoreCase = true) == true ||
-                messageStatus?.startsWith("err_request_captcha", ignoreCase = true) == true
+            return extractCaptchaType(error, messageStatus) != null
+        }
+
+        internal fun extractCaptchaType(error: String?, messageStatus: String?): String? {
+            return messageStatus?.takeIf { it.startsWith("err_request_captcha", ignoreCase = true) }
+                ?: error?.takeIf { it.startsWith("err_request_captcha", ignoreCase = true) }
         }
 
         internal fun mapServerError(
